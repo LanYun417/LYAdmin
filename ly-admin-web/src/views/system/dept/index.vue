@@ -3,8 +3,8 @@
 
 import { ElMessage } from '@/utils/element';
 import { deleteDeptApi, getDeptListApi } from '@/api/dept';
-import { useStatusDict } from '@/composables/useDict';
 import type { DeptNode } from '@/types/api';
+import TablePage from '@/components/TablePage/index.vue';
 import DeptForm from './components/DeptForm.vue';
 
 import { hasPermission } from '@/utils/permission';
@@ -15,9 +15,6 @@ const loading = ref(false);
 const deptTree = ref<DeptNode[]>([]);
 const formVisible = ref(false);
 const editId = ref<number | undefined>(undefined);
-
-/** 状态字典（字典管理 → 通用状态 sys_common_status），用于列表状态列文案 */
-const { statusLabel } = useStatusDict();
 
 /** 部门 / 岗位数量：展平树按 deptType 计数（1 部门 / 2 岗位） */
 const typeCounts = computed(() => {
@@ -65,7 +62,6 @@ function handleEdit(row: DeptNode): void {
   formVisible.value = true;
 }
 
-/** 删除 */
 /** 删除（确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: DeptNode): Promise<void> {
   await deleteDeptApi(row.id);
@@ -79,33 +75,31 @@ onMounted(() => {
 </script>
 
 <template>
+  <!-- 保持单根：AppMain 的 <transition> 要求页面只有一个根元素 -->
   <div class="dept-page">
-    <el-card shadow="never">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <!-- 树表不分页：showPagination 关掉后仍保留统一骨架（卡片头 / 工具位 / 表格撑满） -->
+    <TablePage
+      title="部门 / 岗位列表"
+      :loading="loading"
+      :total="typeCounts.dept + typeCounts.post"
+      :show-pagination="false"
+    >
+      <template #toolbar>
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[15px] font-semibold text-ink">部门 / 岗位列表</span>
           <el-tag type="primary" effect="plain" size="small">部门 {{ typeCounts.dept }}</el-tag>
           <el-tag type="warning" effect="plain" size="small">岗位 {{ typeCounts.post }}</el-tag>
-        </div>
-        <div class="flex items-center gap-2">
           <el-button @click="loadTree">
-            <template #icon><i class="bi bi-arrow-clockwise" /></template>刷新</el-button
-          >
+            <template #icon><i class="bi bi-arrow-clockwise" /></template>
+            刷新
+          </el-button>
           <el-button v-permission="'system:dept:add'" type="primary" @click="handleAdd()">
             <template #icon><i class="bi bi-plus" /></template>
             新增
           </el-button>
         </div>
-      </div>
+      </template>
 
-      <el-table
-        v-loading="loading"
-        :data="deptTree"
-        row-key="id"
-        :tree-props="{ children: 'children' }"
-        default-expand-all
-        border
-      >
+      <el-table :data="deptTree" row-key="id" :tree-props="{ children: 'children' }" default-expand-all border>
         <el-table-column prop="deptName" label="名称" min-width="180" />
         <el-table-column label="类型" width="90" align="center">
           <template #default="{ row }">
@@ -120,9 +114,7 @@ onMounted(() => {
         <el-table-column prop="sort" label="排序" width="80" align="center" />
         <el-table-column label="状态" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ statusLabel(row.status) }}
-            </el-tag>
+            <DictTag dict-type="sys_common_status" :value="row.status" />
           </template>
         </el-table-column>
         <el-table-column
@@ -148,7 +140,7 @@ onMounted(() => {
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </TablePage>
 
     <DeptForm v-model="formVisible" :dept-id="editId" @success="loadTree" />
   </div>

@@ -4,7 +4,7 @@
  * 模块职责：服务账号密钥（API Key）与 Webhook 订阅两个分签的编排与联动。
  */
 
-import { ElMessage, ElMessageBox } from '@/utils/element';
+import { ElMessage } from '@/utils/element';
 import {
   deleteApiKeyApi,
   listApiKeysApi,
@@ -70,15 +70,8 @@ async function handleKeyToggle(row: ApiKey): Promise<void> {
   await loadKeys();
 }
 
-/** 删除 */
+/** 删除密钥（确认与防连点由 ConfirmButton 负责） */
 async function handleKeyDelete(row: ApiKey): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除密钥「${row.name}」吗？删除后使用该密钥的调用将立即失效。`, '提示', {
-      type: 'warning',
-    });
-  } catch {
-    return;
-  }
   await deleteApiKeyApi(row.id);
   ElMessage.success('删除成功');
   await loadKeys();
@@ -131,13 +124,8 @@ function handleHookEdit(row: WebhookItem): void {
   hookFormVisible.value = true;
 }
 
-/** 删除 */
+/** 删除订阅（确认与防连点由 ConfirmButton 负责） */
 async function handleHookDelete(row: WebhookItem): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除订阅「${row.name}」吗？`, '提示', { type: 'warning' });
-  } catch {
-    return;
-  }
   await deleteWebhookApi(row.id);
   ElMessage.success('删除成功');
   await loadHooks();
@@ -290,14 +278,15 @@ onMounted(() => {
                   >
                     {{ row.status === 1 ? '停用' : '启用' }}
                   </el-button>
-                  <el-button
+                  <ConfirmButton
                     v-permission="'system:apiKey:remove'"
+                    text="删除"
                     type="danger"
                     link
-                    @click="handleKeyDelete(row as ApiKey)"
-                  >
-                    删除
-                  </el-button>
+                    :name="(row as ApiKey).name"
+                    confirm-message="确定删除密钥「{name}」吗？删除后使用该密钥的调用将立即失效。"
+                    :on-confirm="() => handleKeyDelete(row as ApiKey)"
+                  />
                 </div>
               </template>
             </el-table-column>
@@ -368,14 +357,14 @@ onMounted(() => {
                   >
                     编辑
                   </el-button>
-                  <el-button
+                  <ConfirmButton
                     v-permission="'system:webhook:remove'"
+                    text="删除"
                     type="danger"
                     link
-                    @click="handleHookDelete(row as WebhookItem)"
-                  >
-                    删除
-                  </el-button>
+                    :name="(row as WebhookItem).name"
+                    :on-confirm="() => handleHookDelete(row as WebhookItem)"
+                  />
                 </div>
               </template>
             </el-table-column>

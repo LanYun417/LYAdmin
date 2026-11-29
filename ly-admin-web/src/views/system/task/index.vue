@@ -6,9 +6,10 @@
  * 任务定义在服务端代码里（唯一事实来源），本页只做「观察 + 手动触发」，
  * 不提供新增/编辑任务——那会让代码与页面出现两套口径。
  */
-import { ElMessage, ElMessageBox } from '@/utils/element';
+import { ElMessage } from '@/utils/element';
 import { getTaskListApi, runTaskApi } from '@/api/task';
 import { formatDateTime, formatDuration } from '@/utils/format';
+import TablePage from '@/components/TablePage/index.vue';
 import type { TaskItem } from '@/types/api';
 import TaskLogDrawer from './components/TaskLogDrawer.vue';
 
@@ -54,15 +55,10 @@ function handleViewLogs(row: TaskItem): void {
 }
 
 /**
- * 手动触发任务。
- * 同步等待服务端执行完毕（任务本身耗时很短），期间禁用该行的按钮。
+ * 手动触发任务：只发请求（确认由 ConfirmButton 负责）。
+ * 同步等待服务端执行完毕（任务本身耗时很短），期间按钮自带 loading。
  */
 async function handleRun(row: TaskItem): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定立即执行「${row.title}」吗？`, '提示', { type: 'warning' });
-  } catch {
-    return;
-  }
   runningName.value = row.name;
   try {
     const result = await runTaskApi(row.name);
@@ -77,17 +73,18 @@ async function handleRun(row: TaskItem): Promise<void> {
 </script>
 
 <template>
+  <!-- 保持单根：AppMain 的 <transition> 要求页面只有一个根元素 -->
   <div class="system-task-page">
-    <el-card shadow="never">
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-y-2">
-        <span class="text-[15px] font-semibold text-ink">定时任务（{{ list.length }}）</span>
+    <!-- 任务列表不分页：showPagination 关掉后仍保留统一骨架 -->
+    <TablePage title="定时任务" :loading="loading" :total="list.length" :show-pagination="false">
+      <template #toolbar>
         <el-button @click="getList">
           <template #icon><i class="bi bi-arrow-clockwise" /></template>
           刷新
         </el-button>
-      </div>
+      </template>
 
-      <el-table v-loading="loading" :data="list">
+      <el-table :data="list">
         <el-table-column label="任务名称" min-width="150">
           <template #default="{ row }">
             <div class="font-medium text-ink">{{ row.title }}</div>
@@ -127,20 +124,19 @@ async function handleRun(row: TaskItem): Promise<void> {
         <el-table-column label="操作" width="170" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleViewLogs(row as TaskItem)">执行记录</el-button>
-            <el-button
+            <ConfirmButton
               v-permission="'system:task:run'"
+              text="立即执行"
               type="success"
               link
-              :loading="runningName === row.name"
+              :name="(row as TaskItem).title"
               :disabled="!row.enabled || row.running"
-              @click="handleRun(row as TaskItem)"
-            >
-              立即执行
-            </el-button>
+              :on-confirm="() => handleRun(row as TaskItem)"
+            />
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </TablePage>
 
     <TaskLogDrawer v-model="logVisible" :task-name="logTaskName" :task-title="logTaskTitle" />
   </div>

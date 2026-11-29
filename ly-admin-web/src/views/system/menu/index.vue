@@ -3,8 +3,8 @@
 
 import { ElMessage } from '@/utils/element';
 import { deleteMenuApi, getMenuListApi } from '@/api/menu';
-import { useStatusDict } from '@/composables/useDict';
 import type { MenuNode } from '@/types/api';
+import TablePage from '@/components/TablePage/index.vue';
 import MenuForm from './components/MenuForm.vue';
 
 import { hasPermission } from '@/utils/permission';
@@ -15,9 +15,6 @@ const loading = ref(false);
 const menuTree = ref<MenuNode[]>([]);
 const formVisible = ref(false);
 const editId = ref<number | undefined>(undefined);
-
-/** 状态字典（字典管理 → 通用状态 sys_common_status），用于列表状态列文案 */
-const { statusLabel } = useStatusDict();
 
 /** 加载菜单树 */
 async function loadTree(): Promise<void> {
@@ -42,7 +39,6 @@ function handleEdit(row: MenuNode): void {
   formVisible.value = true;
 }
 
-/** 删除 */
 /** 删除（确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: MenuNode): Promise<void> {
   await deleteMenuApi(row.id);
@@ -72,35 +68,45 @@ function typeTagType(type: string): 'primary' | 'success' | 'warning' {
   return 'warning';
 }
 
+/** 菜单节点总数（展平计数，用于卡片标题旁的总数展示） */
+const menuCount = computed(() => {
+  let count = 0;
+  const walk = (nodes: MenuNode[]): void => {
+    for (const node of nodes) {
+      count += 1;
+      if (node.children?.length) {
+        walk(node.children);
+      }
+    }
+  };
+  walk(menuTree.value);
+  return count;
+});
+
 onMounted(() => {
   void loadTree();
 });
 </script>
 
 <template>
+  <!-- 保持单根：AppMain 的 <transition> 要求页面只有一个根元素 -->
   <div class="menu-page">
-    <el-card shadow="never">
-      <div class="flex flex-wrap items-center justify-between gap-y-2 mb-3">
-        <span class="text-[15px] font-semibold text-ink">菜单列表</span>
+    <!-- 树表不分页：showPagination 关掉后仍保留统一骨架 -->
+    <TablePage title="菜单列表" :loading="loading" :total="menuCount" :show-pagination="false">
+      <template #toolbar>
         <div class="flex flex-wrap items-center gap-2">
           <el-button @click="loadTree">
-            <template #icon><i class="bi bi-arrow-clockwise" /></template>刷新</el-button
-          >
+            <template #icon><i class="bi bi-arrow-clockwise" /></template>
+            刷新
+          </el-button>
           <el-button v-permission="'system:menu:add'" type="primary" @click="handleAdd">
             <template #icon><i class="bi bi-plus" /></template>
             新增菜单
           </el-button>
         </div>
-      </div>
+      </template>
 
-      <el-table
-        v-loading="loading"
-        :data="menuTree"
-        row-key="id"
-        :tree-props="{ children: 'children' }"
-        default-expand-all
-        border
-      >
+      <el-table :data="menuTree" row-key="id" :tree-props="{ children: 'children' }" default-expand-all border>
         <el-table-column prop="menuName" label="菜单名称" min-width="180" />
         <el-table-column prop="menuNameEn" label="英文名称" min-width="140" show-overflow-tooltip />
         <el-table-column label="类型" width="90" align="center">
@@ -128,9 +134,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="状态" width="80" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-              {{ statusLabel(row.status) }}
-            </el-tag>
+            <DictTag dict-type="sys_common_status" :value="row.status" />
           </template>
         </el-table-column>
         <el-table-column
@@ -156,7 +160,7 @@ onMounted(() => {
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </TablePage>
 
     <MenuForm v-model="formVisible" :menu-id="editId" @success="loadTree" />
   </div>

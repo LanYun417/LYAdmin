@@ -4,7 +4,7 @@
  * 模块职责：通知渠道配置、告警规则、投递记录三个分签的编排与联动。
  */
 
-import { ElMessage, ElMessageBox } from '@/utils/element';
+import { ElMessage } from '@/utils/element';
 import {
   deleteAlertChannelApi,
   deleteAlertRuleApi,
@@ -59,15 +59,8 @@ function handleChannelEdit(row: AlertChannel): void {
   channelFormVisible.value = true;
 }
 
-/** 删除渠道（规则里的引用会在投递时被过滤，这里仅确认） */
+/** 删除渠道（确认与防连点由 ConfirmButton 负责） */
 async function handleChannelDelete(row: AlertChannel): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除渠道「${row.name}」吗？引用它的规则在投递时会跳过该渠道。`, '提示', {
-      type: 'warning',
-    });
-  } catch {
-    return;
-  }
   await deleteAlertChannelApi(row.id);
   ElMessage.success('删除成功');
   await loadChannels();
@@ -127,13 +120,8 @@ function handleRuleEdit(row: AlertRule): void {
   ruleFormVisible.value = true;
 }
 
-/** 删除规则 */
+/** 删除规则（确认与防连点由 ConfirmButton 负责） */
 async function handleRuleDelete(row: AlertRule): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除规则「${row.name}」吗？`, '提示', { type: 'warning' });
-  } catch {
-    return;
-  }
   await deleteAlertRuleApi(row.id);
   ElMessage.success('删除成功');
   await loadRules();
@@ -257,14 +245,15 @@ onMounted(() => {
                   >
                     编辑
                   </el-button>
-                  <el-button
+                  <ConfirmButton
                     v-permission="'system:alert:remove'"
+                    text="删除"
                     type="danger"
                     link
-                    @click="handleChannelDelete(row as AlertChannel)"
-                  >
-                    删除
-                  </el-button>
+                    :name="(row as AlertChannel).name"
+                    confirm-message="确定删除渠道「{name}」吗？引用它的规则在投递时会跳过该渠道。"
+                    :on-confirm="() => handleChannelDelete(row as AlertChannel)"
+                  />
                 </div>
               </template>
             </el-table-column>
@@ -328,14 +317,14 @@ onMounted(() => {
                   >
                     编辑
                   </el-button>
-                  <el-button
+                  <ConfirmButton
                     v-permission="'system:alert:remove'"
+                    text="删除"
                     type="danger"
                     link
-                    @click="handleRuleDelete(row as AlertRule)"
-                  >
-                    删除
-                  </el-button>
+                    :name="(row as AlertRule).name"
+                    :on-confirm="() => handleRuleDelete(row as AlertRule)"
+                  />
                 </div>
               </template>
             </el-table-column>
