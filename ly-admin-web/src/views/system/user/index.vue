@@ -159,7 +159,12 @@ async function handleDelete(row: UserDetail): Promise<void> {
  * 该操作需 system:user:edit 权限；开关位于表格插槽内，且需处理「无权限时回滚视觉状态」，
  * 故用函数显式判定而非 v-permission 指令。操作前二次确认，取消则不变更。
  */
-async function handleStatusChange(row: UserDetail): Promise<void> {
+/**
+ * 切换启用状态：只做请求与列表刷新。
+ * 确认弹窗、失败回滚、防连点由 StatusSwitch 统一负责；
+ * 无权限时组件已经禁用开关，这里的守卫是「接口直调」场景的双保险。
+ */
+async function handleStatusChange(row: UserDetail, next?: boolean): Promise<void> {
   if (row.isSuperAdmin) {
     ElMessage.warning('超级管理员不可禁用');
     return;
@@ -168,22 +173,11 @@ async function handleStatusChange(row: UserDetail): Promise<void> {
     ElMessage.warning('无操作权限，无法修改用户状态');
     return;
   }
-  const next = row.status === 1 ? 0 : 1;
-  try {
-    await ElMessageBox.confirm(`确定要${statusLabel(next)}用户「${row.username}」吗？`, '提示', {
-      type: 'warning',
-    });
-  } catch {
-    // 取消：开关随 :model-value 保持原状，无需额外回滚
-    return;
-  }
-  try {
-    await updateUserStatusApi(row.id, next);
-    row.status = next;
-    ElMessage.success(`已${statusLabel(next)}`);
-  } catch {
-    // 失败保持原状
-  }
+  const status = next === undefined ? (row.status === 1 ? 0 : 1) : next ? 1 : 0;
+  await updateUserStatusApi(row.id, status);
+  row.status = status;
+  ElMessage.success(`已${statusLabel(status)}`);
+  await getList();
 }
 
 /** 重置密码 */
@@ -325,11 +319,11 @@ onMounted(() => {
       </el-table-column>
       <el-table-column v-if="isVisible('status')" label="状态" width="90" align="center">
         <template #default="{ row }">
-          <el-switch
-            :model-value="row.status === 1"
-            :disabled="row.isSuperAdmin"
-            :title="row.isSuperAdmin ? '超级管理员不可禁用' : ''"
-            @change="handleStatusChange(row as UserDetail)"
+          <StatusSwitch
+            :model-value="(row as UserDetail).status === 1"
+            :disabled="(row as UserDetail).isSuperAdmin"
+            fail-message="操作失败"
+            :on-change="(next) => handleStatusChange(row as UserDetail, next)"
           />
         </template>
       </el-table-column>

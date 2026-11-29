@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 字典类型管理页。模块职责：字典类型查询与增删改、启停，并进入字典项抽屉。 */
 
-import { ElMessage, ElMessageBox } from '@/utils/element';
+import { ElMessage } from '@/utils/element';
 import { batchDeleteDictTypesApi, deleteDictTypeApi, getDictTypeListApi, setDictTypeStatusApi } from '@/api/dict';
 import { useTable } from '@/composables/useTable';
 import { useBatchDelete } from '@/composables/useBatchDelete';
@@ -81,23 +81,13 @@ function handleItems(row: DictType): void {
 }
 
 /**
- * 启用 / 禁用字典类型。
- * 类型的启停会影响业务取数结果（禁用后该类型数据不再返回），故弹二次确认。
+ * 启用 / 禁用字典类型：只做请求与刷新。
+ * 二次确认（含「禁用后字典数据不再返回」的警示文案）由 StatusSwitch 负责。
  */
 async function handleToggleStatus(row: DictType): Promise<void> {
   const next = row.status === 1 ? 0 : 1;
-  const action = statusLabel(next);
-  try {
-    await ElMessageBox.confirm(
-      `确定${action}字典类型「${row.dictName}」吗？禁用后其字典数据将不再被业务接口返回。`,
-      '提示',
-      { type: 'warning' },
-    );
-  } catch {
-    return;
-  }
   await setDictTypeStatusApi(row.id, next);
-  ElMessage.success(`已${action}`);
+  ElMessage.success(`已${statusLabel(next)}`);
   clearDictCache(row.dictType);
   await getList();
 }
@@ -165,10 +155,11 @@ async function handleDelete(row: DictType): Promise<void> {
       <el-table-column prop="dictType" label="类型编码" min-width="180" show-overflow-tooltip />
       <el-table-column label="状态" width="100" align="center">
         <template #default="{ row }">
-          <el-switch
-            :model-value="row.status === 1"
+          <StatusSwitch
+            :model-value="(row as DictType).status === 1"
             :disabled="!hasPermission('system:dict:edit')"
-            @change="handleToggleStatus(row as DictType)"
+            confirm-message="确定{action}字典类型「{name}」吗？禁用后其字典数据将不再被业务接口返回。"
+            :on-change="() => handleToggleStatus(row as DictType)"
           />
         </template>
       </el-table-column>

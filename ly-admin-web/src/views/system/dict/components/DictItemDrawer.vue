@@ -208,10 +208,10 @@ watch(
           <el-table-column prop="sort" label="排序" width="80" align="center" />
           <el-table-column label="状态" width="90" align="center">
             <template #default="{ row }">
-              <el-switch
-                :model-value="row.status === 1"
+              <StatusSwitch
+                :model-value="(row as DictItem).status === 1"
                 :disabled="!hasPermission('system:dict:edit')"
-                @change="handleToggleStatus(row as DictItem)"
+                :on-change="() => handleToggleStatus(row as DictItem)"
               />
             </template>
           </el-table-column>
