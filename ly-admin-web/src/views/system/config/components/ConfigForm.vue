@@ -2,9 +2,9 @@
 /** 参数新增 / 编辑弹窗。模块职责：维护参数名称、键名（编辑时不可改）、参数值与备注。 */
 
 import { ElMessage } from '@/utils/element';
-import type { FormInstance, FormRules } from 'element-plus';
+import type { FormRules } from 'element-plus';
 import { createConfigApi, getConfigDetailApi, updateConfigApi } from '@/api/config';
-import BasicDialog from '@/components/BasicDialog/index.vue';
+import FormDialog from '@/components/FormDialog/index.vue';
 import type { ConfigUpsert } from '@/types/api';
 
 defineOptions({ name: 'ConfigForm' });
@@ -21,8 +21,6 @@ const emit = defineEmits<{
   (e: 'success'): void;
 }>();
 
-const formRef = ref<FormInstance>();
-const submitting = ref(false);
 const isEdit = ref(false);
 
 const defaultForm = (): ConfigUpsert => ({
@@ -46,10 +44,9 @@ const rules: FormRules = {
   ],
 };
 
-/** 重置表单 */
+/** 重置表单（校验残留由 FormDialog 在打开时统一清理） */
 function resetForm(): void {
   Object.assign(form, defaultForm());
-  formRef.value?.clearValidate();
 }
 
 /** 加载参数详情 */
@@ -77,60 +74,50 @@ watch(
   },
 );
 
-/** 关闭弹窗 */
-function handleClose(): void {
-  emit('update:modelValue', false);
-}
-
-/** 提交 */
+/**
+ * 提交：只做业务校验与请求。
+ * 校验 / loading / 防连点 / 成功后关闭由 FormDialog 统一负责
+ * （请求失败时它会保持弹窗打开，用户填的内容不丢）。
+ */
 async function handleSubmit(): Promise<void> {
-  if (!formRef.value) {
-    return;
+  if (isEdit.value && props.configId) {
+    const { configKey: _configKey, ...rest } = form;
+    await updateConfigApi(props.configId, rest);
+    ElMessage.success('更新成功');
+  } else {
+    await createConfigApi({ ...form });
+    ElMessage.success('新增成功');
   }
-  const valid = await formRef.value.validate().catch(() => false);
-  if (!valid) {
-    return;
-  }
-  submitting.value = true;
-  try {
-    if (isEdit.value && props.configId) {
-      const { configKey: _configKey, ...rest } = form;
-      await updateConfigApi(props.configId, rest);
-      ElMessage.success('更新成功');
-    } else {
-      await createConfigApi({ ...form });
-      ElMessage.success('新增成功');
-    }
-    emit('success');
-    handleClose();
-  } finally {
-    submitting.value = false;
-  }
+  emit('success');
 }
 </script>
 
 <template>
-  <BasicDialog
+  <!--
+    FormDialog 已内置 <el-form>（负责校验/loading/关闭），故此处只放 form-item，
+    不要再套一层 el-form——双层表单会让校验规则与 clearValidate 全部失效。
+  -->
+  <FormDialog
     :model-value="modelValue"
     :title="isEdit ? '编辑参数' : '新增参数'"
     width="560px"
-    :confirm-loading="submitting"
-    @update:model-value="handleClose"
-    @confirm="handleSubmit"
+    label-width="90px"
+    :form="form"
+    :rules="rules"
+    :on-confirm="handleSubmit"
+    @update:model-value="emit('update:modelValue', $event)"
   >
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
-      <el-form-item label="参数名称" prop="configName">
-        <el-input v-model="form.configName" placeholder="请输入参数名称" />
-      </el-form-item>
-      <el-form-item label="参数键名" prop="configKey">
-        <el-input v-model="form.configKey" :disabled="isEdit" placeholder="如 sys.page.watermark" />
-      </el-form-item>
-      <el-form-item label="参数值" prop="configValue">
-        <el-input v-model="form.configValue" type="textarea" :rows="2" placeholder="请输入参数值" />
-      </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
-      </el-form-item>
-    </el-form>
-  </BasicDialog>
+    <el-form-item label="参数名称" prop="configName">
+      <el-input v-model="form.configName" placeholder="请输入参数名称" />
+    </el-form-item>
+    <el-form-item label="参数键名" prop="configKey">
+      <el-input v-model="form.configKey" :disabled="isEdit" placeholder="如 sys.page.watermark" />
+    </el-form-item>
+    <el-form-item label="参数值" prop="configValue">
+      <el-input v-model="form.configValue" type="textarea" :rows="2" placeholder="请输入参数值" />
+    </el-form-item>
+    <el-form-item label="备注">
+      <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+    </el-form-item>
+  </FormDialog>
 </template>

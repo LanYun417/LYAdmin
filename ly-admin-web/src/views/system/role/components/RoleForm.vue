@@ -2,12 +2,12 @@
 /** 角色新增 / 编辑弹窗。模块职责：维护角色基础信息与数据范围（含「自定义部门」的可见部门选择）。 */
 
 import { ElMessage } from '@/utils/element';
-import type { FormInstance, FormRules } from 'element-plus';
+import type { FormRules } from 'element-plus';
 import { createRoleApi, getRoleListApi, updateRoleApi } from '@/api/role';
 import { getDeptTreeApi } from '@/api/dept';
 import { useStatusDict } from '@/composables/useDict';
 import { hasPermission } from '@/utils/permission';
-import BasicDialog from '@/components/BasicDialog/index.vue';
+import FormDialog from '@/components/FormDialog/index.vue';
 import { DATA_SCOPE_OPTIONS, type DeptNode, type RoleUpsert } from '@/types/api';
 
 defineOptions({ name: 'RoleForm' });
@@ -24,8 +24,6 @@ const emit = defineEmits<{
   (e: 'success'): void;
 }>();
 
-const formRef = ref<FormInstance>();
-const submitting = ref(false);
 const isEdit = ref(false);
 const deptTree = ref<DeptNode[]>([]);
 
@@ -69,10 +67,9 @@ const rulesWithScope: FormRules = {
   deptIds: [{ validator: validateDeptIds, trigger: 'change' }],
 };
 
-/** 重置表单 */
+/** 重置表单（校验残留由 FormDialog 在打开时统一清理） */
 function resetForm(): void {
   Object.assign(form, defaultForm());
-  formRef.value?.clearValidate();
 }
 
 /** 加载角色详情 */
@@ -116,98 +113,85 @@ watch(
   },
 );
 
-/** 关闭 */
-function handleClose(): void {
-  emit('update:modelValue', false);
-}
-
-/** 提交 */
+/**
+ * 提交：只做业务处理。
+ * 校验 / loading / 防连点 / 成功后关闭由 FormDialog 统一负责
+ * （请求失败时它会保持弹窗打开，用户填的内容不丢）。
+ */
 async function handleSubmit(): Promise<void> {
-  if (!formRef.value) {
-    return;
+  // 非自定义部门时清空 deptIds，避免残留脏数据
+  const payload = { ...form, deptIds: form.dataScope === 2 ? (form.deptIds ?? []) : [] };
+  if (isEdit.value && props.roleId) {
+    const { roleCode: _roleCode, ...rest } = payload;
+    await updateRoleApi(props.roleId, rest);
+    ElMessage.success('更新成功');
+  } else {
+    await createRoleApi(payload);
+    ElMessage.success('新增成功');
   }
-  const valid = await formRef.value.validate().catch(() => false);
-  if (!valid) {
-    return;
-  }
-  submitting.value = true;
-  try {
-    // 非自定义部门时清空 deptIds，避免残留脏数据
-    const payload = { ...form, deptIds: form.dataScope === 2 ? (form.deptIds ?? []) : [] };
-    if (isEdit.value && props.roleId) {
-      const { roleCode: _roleCode, ...rest } = payload;
-      await updateRoleApi(props.roleId, rest);
-      ElMessage.success('更新成功');
-    } else {
-      await createRoleApi(payload);
-      ElMessage.success('新增成功');
-    }
-    emit('success');
-    handleClose();
-  } finally {
-    submitting.value = false;
-  }
+  emit('success');
 }
 </script>
 
 <template>
-  <BasicDialog
+  <!-- FormDialog 已内置 <el-form>，此处只放 form-item，不要再套一层 el-form -->
+  <FormDialog
     :model-value="modelValue"
     :title="isEdit ? '编辑角色' : '新增角色'"
     width="520px"
-    :confirm-loading="submitting"
-    @update:model-value="handleClose"
-    @confirm="handleSubmit"
+    label-width="90px"
+    :form="form"
+    :rules="rulesWithScope"
+    :on-confirm="handleSubmit"
+    @update:model-value="emit('update:modelValue', $event)"
   >
-    <el-form ref="formRef" :model="form" :rules="rulesWithScope" label-width="90px">
-      <el-form-item label="角色名称" prop="roleName">
-        <el-input v-model="form.roleName" placeholder="请输入角色名称" />
-      </el-form-item>
-      <el-form-item label="角色编码" prop="roleCode">
-        <el-input v-model="form.roleCode" :disabled="isEdit" placeholder="如 admin" />
-      </el-form-item>
-      <el-form-item label="排序">
-        <el-input-number v-model="form.sort" :min="0" :max="9999" />
-      </el-form-item>
-      <el-form-item label="状态">
-        <el-radio-group v-model="form.status">
-          <el-radio v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item label="数据范围">
-        <el-radio-group v-model="form.dataScope">
-          <el-radio v-for="item in DATA_SCOPE_OPTIONS" :key="item.value" :value="item.value">
-            {{ item.label }}
-          </el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item v-if="form.dataScope === 2" label="可见部门" prop="deptIds">
-        <el-tree-select
-          v-model="form.deptIds"
-          :data="deptTree"
-          :props="{ label: 'deptName', children: 'children' }"
-          node-key="id"
-          multiple
-          show-checkbox
-          check-strictly
-          :render-after-expand="false"
-          placeholder="勾选部门及其全部下级可见"
-          style="width: 100%"
-        />
-      </el-form-item>
-      <el-form-item label="设备上限">
-        <el-input-number
-          v-model="form.maxDevices"
-          :min="0"
-          :max="99"
-          clearable
-          placeholder="留空走全局，0=不限制"
-          style="width: 100%"
-        />
-      </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
-      </el-form-item>
-    </el-form>
-  </BasicDialog>
+    <el-form-item label="角色名称" prop="roleName">
+      <el-input v-model="form.roleName" placeholder="请输入角色名称" />
+    </el-form-item>
+    <el-form-item label="角色编码" prop="roleCode">
+      <el-input v-model="form.roleCode" :disabled="isEdit" placeholder="如 admin" />
+    </el-form-item>
+    <el-form-item label="排序">
+      <el-input-number v-model="form.sort" :min="0" :max="9999" />
+    </el-form-item>
+    <el-form-item label="状态">
+      <el-radio-group v-model="form.status">
+        <el-radio v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</el-radio>
+      </el-radio-group>
+    </el-form-item>
+    <el-form-item label="数据范围">
+      <el-radio-group v-model="form.dataScope">
+        <el-radio v-for="item in DATA_SCOPE_OPTIONS" :key="item.value" :value="item.value">
+          {{ item.label }}
+        </el-radio>
+      </el-radio-group>
+    </el-form-item>
+    <el-form-item v-if="form.dataScope === 2" label="可见部门" prop="deptIds">
+      <el-tree-select
+        v-model="form.deptIds"
+        :data="deptTree"
+        :props="{ label: 'deptName', children: 'children' }"
+        node-key="id"
+        multiple
+        show-checkbox
+        check-strictly
+        :render-after-expand="false"
+        placeholder="勾选部门及其全部下级可见"
+        style="width: 100%"
+      />
+    </el-form-item>
+    <el-form-item label="设备上限">
+      <el-input-number
+        v-model="form.maxDevices"
+        :min="0"
+        :max="99"
+        clearable
+        placeholder="留空走全局，0=不限制"
+        style="width: 100%"
+      />
+    </el-form-item>
+    <el-form-item label="备注">
+      <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+    </el-form-item>
+  </FormDialog>
 </template>

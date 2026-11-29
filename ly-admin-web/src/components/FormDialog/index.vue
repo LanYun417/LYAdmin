@@ -25,6 +25,7 @@
  * ⚠️ onConfirm 用 **prop 回调**而非 `@confirm` emit：emit() 返回 void，
  * 组件拿不到调用方 Promise 的 reject，失败时无法保持弹窗打开（用户填的表会丢）。
  */
+import type { FormRules } from 'element-plus';
 import BasicDialog from '@/components/BasicDialog/index.vue';
 
 defineOptions({ name: 'FormDialog' });
@@ -36,6 +37,13 @@ interface Props {
   width?: string | number;
   /** 显隐双向绑定 */
   modelValue: boolean;
+  /**
+   * 表单数据对象（el-form 的 `:model`）。
+   * 必传：不传则表单校验规则无法关联字段，`validate()` 会全部通过。
+   */
+  form?: Record<string, unknown>;
+  /** 校验规则（el-form 的 `:rules`），直接复用调用方现有的 rules 对象 */
+  rules?: FormRules;
   /** 表单 label 宽度 */
   labelWidth?: string;
   /**
@@ -56,6 +64,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   title: '',
   width: '560px',
+  form: undefined,
+  rules: undefined,
   labelWidth: '90px',
   onConfirm: undefined,
   autoClose: true,
@@ -120,7 +130,10 @@ async function handleConfirm(): Promise<void> {
   }
 }
 
-/** 暴露表单方法给调用方（个别需要手动触发的场景）。 */
+/**
+ * 暴露表单方法给调用方：调用方的 `ref` 拿到的是 FormDialog 实例而非 el-form，
+ * 需要自己调 clearValidate() 的场景（如打开时清掉上次校验残留）会静默失效，故显式透传。
+ */
 defineExpose({ validate: () => formRef.value?.validate(), clearValidate: () => formRef.value?.clearValidate() });
 </script>
 
@@ -135,7 +148,11 @@ defineExpose({ validate: () => formRef.value?.validate(), clearValidate: () => f
     @update:model-value="emit('update:modelValue', $event)"
     @confirm="handleConfirm"
   >
-    <el-form ref="formRef" v-bind="$attrs" :label-width="labelWidth">
+    <!--
+      :model 与 :rules 由 props 传入（不能放在 $attrs：调用方若再传一份 model/rules 会冲突）。
+      slot 内只放 el-form-item——不要再套一层 el-form，双层表单会让校验规则失效。
+    -->
+    <el-form ref="formRef" v-bind="$attrs" :model="form" :rules="rules" :label-width="labelWidth">
       <slot />
     </el-form>
   </BasicDialog>

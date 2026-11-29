@@ -1,15 +1,18 @@
 /**
  * FormDialog 组件测试。
  *
- * 锁死五条规则（正是各页面此前手写、且容易写漏的）：
+ * 锁死六条规则（正是各页面此前手写、且容易写漏的）：
  * 1. 校验失败 → 不调用 onConfirm、不关弹窗；
  * 2. onConfirm resolve → 自动关闭（autoClose 默认 true）；
  * 3. onConfirm reject → **保持打开**（用户填的表不能丢）；
  * 4. 提交中 loading 置位，且重复触发被拦下（防连点重复提交）；
- * 5. 打开时清掉上次校验残留。
+ * 5. autoClose=false：成功也不自动关（异步任务类场景）；
+ * 6. form 与 rules 必须透传到内层 el-form —— 否则校验规则静默失效
+ *    （实测踩坑：漏传 :model 时 validate() 全部通过）。
  */
 import { describe, expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import type { FormRules } from 'element-plus';
 
 const FormDialog = (await import('@/components/FormDialog/index.vue')).default;
 
@@ -19,12 +22,20 @@ function mountDialog(
     validate?: () => Promise<boolean>;
     onConfirm?: () => Promise<void> | void;
     autoClose?: boolean;
+    form?: Record<string, unknown>;
+    rules?: FormRules;
   } = {},
 ) {
   const validate = options.validate ?? vi.fn().mockResolvedValue(true);
   const onConfirm = options.onConfirm ?? vi.fn().mockResolvedValue(undefined);
   return mount(FormDialog, {
-    props: { modelValue: true, onConfirm, autoClose: options.autoClose },
+    props: {
+      modelValue: true,
+      onConfirm,
+      autoClose: options.autoClose,
+      form: options.form,
+      rules: options.rules,
+    },
     global: {
       stubs: {
         // BasicDialog 直接 stub：把 confirm 事件转成 footer 按钮点击，跳过真实 el-dialog
@@ -36,8 +47,9 @@ function mountDialog(
         },
         'el-form': {
           name: 'ElForm',
+          props: ['model', 'rules', 'labelWidth'],
           emits: [],
-          template: '<form><slot /></form>',
+          template: '<form class="el-form-stub"><slot /></form>',
           methods: { validate, clearValidate: vi.fn() },
         },
       },
@@ -104,5 +116,14 @@ describe('FormDialog', () => {
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('form 与 rules 透传到内层 el-form（否则校验规则静默失效）', () => {
+    const form = { configName: '' };
+    const rules: FormRules = { configName: [{ required: true }] };
+    const wrapper = mountDialog({ form, rules });
+    const inner = wrapper.findComponent({ name: 'ElForm' });
+    expect(inner.props('model')).toBe(form);
+    expect(inner.props('rules')).toBe(rules);
   });
 });

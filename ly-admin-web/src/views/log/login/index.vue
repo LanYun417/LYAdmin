@@ -112,14 +112,7 @@ async function handleAsyncExport(): Promise<void> {
 
       <template #filterAdvanced>
         <el-form-item label="登录时间">
-          <el-date-picker
-            v-model="dateRange"
-            type="datetimerange"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            range-separator="至"
-            start-placeholder="开始时间"
-            end-placeholder="结束时间"
-          />
+          <DateRangePicker v-model="dateRange" />
         </el-form-item>
       </template>
 

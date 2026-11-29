@@ -2,10 +2,10 @@
 /** 字典类型新增 / 编辑弹窗。模块职责：维护字典名称、类型编码（创建后不可改）与状态。 */
 
 import { ElMessage } from '@/utils/element';
-import type { FormInstance, FormRules } from 'element-plus';
+import type { FormRules } from 'element-plus';
 import { createDictTypeApi, updateDictTypeApi } from '@/api/dict';
 import { clearDictCache, useStatusDict } from '@/composables/useDict';
-import BasicDialog from '@/components/BasicDialog/index.vue';
+import FormDialog from '@/components/FormDialog/index.vue';
 import type { DictType, DictTypeUpsert } from '@/types/api';
 
 defineOptions({ name: 'DictTypeForm' });
@@ -22,8 +22,6 @@ const emit = defineEmits<{
   (e: 'success'): void;
 }>();
 
-const formRef = ref<FormInstance>();
-const submitting = ref(false);
 const isEdit = ref(false);
 
 /** 状态选项：来自字典管理中的「通用状态」（sys_common_status） */
@@ -50,10 +48,9 @@ const rules: FormRules = {
   ],
 };
 
-/** 重置表单 */
+/** 重置表单（校验残留由 FormDialog 在打开时统一清理） */
 function resetForm(): void {
   Object.assign(form, defaultForm());
-  formRef.value?.clearValidate();
 }
 
 watch(
@@ -75,68 +72,54 @@ watch(
   },
 );
 
-/** 关闭 */
-function handleClose(): void {
-  emit('update:modelValue', false);
-}
-
-/** 提交 */
+/**
+ * 提交：只做业务处理。
+ * 校验 / loading / 防连点 / 成功后关闭由 FormDialog 统一负责。
+ */
 async function handleSubmit(): Promise<void> {
-  if (!formRef.value) {
-    return;
+  if (isEdit.value && props.row) {
+    // 类型编码不可修改，编辑时不提交 dictType
+    await updateDictTypeApi(props.row.id, {
+      dictName: form.dictName,
+      status: form.status,
+      remark: form.remark,
+    });
+    ElMessage.success('更新成功');
+  } else {
+    await createDictTypeApi({ ...form });
+    ElMessage.success('新增成功');
   }
-  const valid = await formRef.value.validate().catch(() => false);
-  if (!valid) {
-    return;
-  }
-  submitting.value = true;
-  try {
-    if (isEdit.value && props.row) {
-      // 类型编码不可修改，编辑时不提交 dictType
-      await updateDictTypeApi(props.row.id, {
-        dictName: form.dictName,
-        status: form.status,
-        remark: form.remark,
-      });
-      ElMessage.success('更新成功');
-    } else {
-      await createDictTypeApi({ ...form });
-      ElMessage.success('新增成功');
-    }
-    // 类型的启停会直接影响业务取数结果，清空字典缓存
-    clearDictCache();
-    emit('success');
-    handleClose();
-  } finally {
-    submitting.value = false;
-  }
+  // 类型的启停会直接影响业务取数结果，清空字典缓存
+  clearDictCache();
+  emit('success');
 }
 </script>
 
 <template>
-  <BasicDialog
+  <!-- FormDialog 已内置 <el-form>，此处只放 form-item，不要再套一层 el-form -->
+  <FormDialog
     :model-value="modelValue"
     :title="isEdit ? '编辑字典类型' : '新增字典类型'"
     width="520px"
-    :confirm-loading="submitting"
-    @update:model-value="handleClose"
-    @confirm="handleSubmit"
+    label-width="110px"
+    :form="form"
+    :rules="rules"
+    :on-confirm="handleSubmit"
+    @update:model-value="emit('update:modelValue', $event)"
   >
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
-      <el-form-item label="字典名称" prop="dictName">
-        <el-input v-model="form.dictName" placeholder="请输入字典名称，如 用户性别" />
-      </el-form-item>
-      <el-form-item label="类型编码" prop="dictType">
-        <el-input v-model="form.dictType" :disabled="isEdit" placeholder="如 sys_user_sex（创建后不可修改）" />
-      </el-form-item>
-      <el-form-item label="状态">
-        <el-radio-group v-model="form.status">
-          <el-radio v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item label="备注">
-        <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
-      </el-form-item>
-    </el-form>
-  </BasicDialog>
+    <el-form-item label="字典名称" prop="dictName">
+      <el-input v-model="form.dictName" placeholder="请输入字典名称，如 用户性别" />
+    </el-form-item>
+    <el-form-item label="类型编码" prop="dictType">
+      <el-input v-model="form.dictType" :disabled="isEdit" placeholder="如 sys_user_sex（创建后不可修改）" />
+    </el-form-item>
+    <el-form-item label="状态">
+      <el-radio-group v-model="form.status">
+        <el-radio v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</el-radio>
+      </el-radio-group>
+    </el-form-item>
+    <el-form-item label="备注">
+      <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+    </el-form-item>
+  </FormDialog>
 </template>
