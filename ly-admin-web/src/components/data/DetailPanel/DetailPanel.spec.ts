@@ -8,7 +8,7 @@
  * 4. 空值统一占位 '-'，可用 placeholder 覆盖；
  * 5. type=date 调用调用方 format，type=json 折叠渲染。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 
 // DetailField 经 @/utils/element 拉 element-plus 样式，测试环境不解析 css，

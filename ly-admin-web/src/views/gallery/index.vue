@@ -14,6 +14,9 @@ import DetailPanel from '@/components/data/DetailPanel/index.vue';
 import type { DetailSection } from '@/components/data/DetailPanel/index.vue';
 import TabBar, { type TabItem } from '@/components/layout/TabBar/index.vue';
 import { formatDateTime } from '@/utils/format';
+import Result from '@/components/feedback/Result/index.vue';
+import Skeleton from '@/components/feedback/Skeleton/index.vue';
+import Watermark from '@/components/feedback/Watermark/index.vue';
 
 defineOptions({ name: 'Gallery' });
 
@@ -22,6 +25,7 @@ const CATEGORIES = [
   { id: 'chart', title: '图表容器', icon: 'bi-bar-chart-line' },
   { id: 'data', title: '数据展示', icon: 'bi-table' },
   { id: 'layout', title: '布局交互', icon: 'bi-layout-sidebar' },
+  { id: 'feedback', title: '反馈与占位', icon: 'bi-chat-square-text' },
 ];
 
 /* ------------------------------- ChartCard demo ------------------------------- */
@@ -105,6 +109,26 @@ function handleTabCloseRight(path: string): void {
   const index = tabs.value.findIndex((tab) => tab.path === path);
   tabs.value = tabs.value.filter((tab, i) => tab.affix || i <= index);
 }
+
+/* ---------------------------- Result demo 状态 ---------------------------- */
+
+const resultStatuses = ['success', 'warning', 'error', 'info', '403', '404', '500'];
+const resultStatus = ref('success');
+const resultTitles: Record<string, string> = {
+  success: '操作成功',
+  warning: '注意事项',
+  error: '操作失败',
+  info: '信息提示',
+  '403': '无访问权限',
+  '404': '页面不存在',
+  '500': '服务器繁忙',
+};
+
+/* --------------------------- Skeleton demo 状态 --------------------------- */
+
+const skeletonPresets = ['text', 'title', 'table', 'image'] as const;
+const activePreset = ref<(typeof skeletonPresets)[number]>('table');
+const skeletonAnimated = ref(true);
 
 function handleTabRefresh(path: string): void {
   const target = tabs.value.find((tab) => tab.path === path);
@@ -245,6 +269,122 @@ function handleTabRefresh(path: string): void {
           </div>
         </div>
       </section>
+
+      <!-- ========================== 反馈与占位 ========================== -->
+      <section id="feedback" class="gallery-section">
+        <h2 class="gallery-section__title"><i class="bi bi-chat-square-text" /> 反馈与占位</h2>
+
+        <div class="demo-block">
+          <div class="demo-block__head">
+            <h3>Result 结果页</h3>
+            <p class="demo-block__desc">
+              操作终态 / 404 / 403 / 500 的统一形态：状态图标 + 标题 + 描述 + 操作区。Element Plus 无内置，
+              每个页面手写一遍图标配色很容易做出四种风格。
+            </p>
+          </div>
+          <div class="demo-block__stage">
+            <div class="mb-3 flex flex-wrap gap-2">
+              <el-button
+                v-for="st in resultStatuses"
+                :key="st"
+                size="small"
+                :type="resultStatus === st ? 'primary' : ''"
+                @click="resultStatus = st"
+              >
+                {{ st }}
+              </el-button>
+            </div>
+            <el-card shadow="never">
+              <Result
+                :status="resultStatus"
+                :title="resultTitles[resultStatus]"
+                :description="resultTitles[resultStatus] + '——这是描述文案。'"
+              >
+                <template #actions>
+                  <el-button type="primary">返回列表</el-button>
+                  <el-button>查看详情</el-button>
+                </template>
+              </Result>
+            </el-card>
+          </div>
+          <div class="demo-block__notes">
+            <h4>使用要点</h4>
+            <ul>
+              <li>status：success / warning / error / info / 404 / 403 / 500，映射内置图标与配色</li>
+              <li>
+                三个插槽：<code>icon</code> / <code>description</code> / <code>actions</code> 都可覆盖；<code
+                  >default</code
+                >
+                是操作区下方的附加内容
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block__head">
+            <h3>Skeleton 骨架屏</h3>
+            <p class="demo-block__desc">
+              内容加载占位。四种预设（文本 / 标题段落 / 表格 / 图片网格）+ 可组合的 SkeletonBlock 单元。
+            </p>
+          </div>
+          <div class="demo-block__stage">
+            <div class="mb-3 flex flex-wrap gap-2">
+              <el-button
+                v-for="p in skeletonPresets"
+                :key="p"
+                size="small"
+                :type="activePreset === p ? 'primary' : ''"
+                @click="activePreset = p"
+              >
+                {{ p }}
+              </el-button>
+              <el-switch v-model="skeletonAnimated" active-text="动画" />
+            </div>
+            <el-card shadow="never">
+              <Skeleton :preset="activePreset" :rows="4" :animated="skeletonAnimated" />
+            </el-card>
+          </div>
+          <div class="demo-block__notes">
+            <h4>使用要点</h4>
+            <ul>
+              <li>自定义组合：用默认插槽包多个 <code>SkeletonBlock</code>（可设 width/height/radius）</li>
+              <li>与 ChartCard 内建骨架的区别：ChartCard 是图表条专用，本组件面向任意内容区</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block__head">
+            <h3>Watermark 水印</h3>
+            <p class="demo-block__desc">
+              防截图溯源 / 内网标识。SVG data-URI 作 background 而非 DOM 层——DOM 层会拦鼠标事件，
+              且大量重复节点拖慢渲染。
+            </p>
+          </div>
+          <div class="demo-block__stage">
+            <Watermark
+              text="内部资料, 严禁外传"
+              :gap="130"
+              style="border: 1px dashed var(--el-border-color); border-radius: 8px"
+            >
+              <div class="watermark-demo-inner">
+                <p class="font-semibold">这是被保护的内容区</p>
+                <p class="text-sm text-muted mt-2">水印铺满容器且不可选中；按钮、表单照常可点可填。</p>
+                <el-button class="mt-3" size="small">区域内的按钮依然可点</el-button>
+              </div>
+            </Watermark>
+          </div>
+          <div class="demo-block__notes">
+            <h4>使用要点</h4>
+            <ul>
+              <li><code>fullscreen</code> 铺满视口（fixed），否则铺满父容器（父级需 position: relative）</li>
+              <li>文字做 XML 转为，含 <code>&</code> <code>&lt;</code> 等字符 background 仍然有效</li>
+              <li>Props（gap/fontSize/rotate/opacity）变化会重新生成 background，无需手动刷新</li>
+            </ul>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 </template>
@@ -294,6 +434,13 @@ function handleTabRefresh(path: string): void {
 .gallery-nav__item:hover {
   color: var(--el-color-primary);
   border-color: var(--el-color-primary);
+}
+
+.watermark-demo-inner {
+  position: relative;
+  z-index: 1;
+  padding: 32px 20px;
+  text-align: center;
 }
 
 .gallery-section + .gallery-section {

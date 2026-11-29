@@ -80,13 +80,17 @@ declare module 'vue' {
     IconPicker: typeof import('./src/components/IconPicker/index.vue')['default']
     MenuTree: typeof import('./src/components/MenuTree/index.vue')['default']
     Pagination: typeof import('./src/components/Pagination/index.vue')['default']
+    Result: typeof import('./src/components/feedback/Result/index.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SearchForm: typeof import('./src/components/SearchForm/index.vue')['default']
+    Skeleton: typeof import('./src/components/feedback/Skeleton/index.vue')['default']
+    SkeletonBlock: typeof import('./src/components/feedback/Skeleton/SkeletonBlock.vue')['default']
     StatusSwitch: typeof import('./src/components/StatusSwitch/index.vue')['default']
     TabBar: typeof import('./src/components/layout/TabBar/index.vue')['default']
     TablePage: typeof import('./src/components/TablePage/index.vue')['default']
     VditorEditor: typeof import('./src/components/VditorEditor/index.vue')['default']
+    Watermark: typeof import('./src/components/feedback/Watermark/index.vue')['default']
   }
   export interface GlobalDirectives {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']
