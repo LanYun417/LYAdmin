@@ -4,7 +4,7 @@
  * 模块职责：文件上传（哈希预检秒传）、条件查询、缩略图预览、下载与删除。
  */
 
-import { ElMessage, ElMessageBox, ElLoading } from '@/utils/element';
+import { ElMessage, ElLoading } from '@/utils/element';
 import type { UploadRequestOptions } from 'element-plus';
 import {
   checkFileApi,
@@ -20,8 +20,8 @@ import { downloadFileResumable } from '@/utils/download';
 import { sha256Hex } from '@/utils/hash';
 import { formatFileSize, formatDateTime } from '@/utils/format';
 import type { FileItem, FileQuota, FileUploaderOption } from '@/types/api';
-import Pagination from '@/components/Pagination/index.vue';
 import SearchForm from '@/components/SearchForm/index.vue';
+import TablePage from '@/components/TablePage/index.vue';
 import ChunkUploadDialog from './components/ChunkUploadDialog.vue';
 import { withUploadToken } from '@/utils/uploadToken';
 
@@ -174,14 +174,8 @@ async function handleDownload(row: FileItem): Promise<void> {
 }
 
 /** 删除文件 */
+/** 删除文件（确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: FileItem): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除文件「${row.originName}」吗？`, '提示', {
-      type: 'warning',
-    });
-  } catch {
-    return;
-  }
   await deleteFileApi(row.id);
   ElMessage.success('删除成功');
   await getList();
@@ -280,14 +274,7 @@ onMounted(() => {
         <el-input-number v-model="query.bizId" :min="1" :controls="false" placeholder="业务主键" style="width: 130px" />
       </el-form-item>
       <el-form-item label="上传时间">
-        <el-date-picker
-          v-model="dateRange"
-          type="datetimerange"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          range-separator="至"
-          start-placeholder="开始时间"
-          end-placeholder="结束时间"
-        />
+        <DateRangePicker v-model="dateRange" />
       </el-form-item>
       <el-form-item label="大小(KB)">
         <div class="flex items-center gap-1">
@@ -310,16 +297,27 @@ onMounted(() => {
       </el-form-item>
     </SearchForm>
 
-    <el-card shadow="never" class="mt-4">
-      <template #header>
-        <div class="flex items-center justify-between">
-          <span>文件列表</span>
-          <el-button size="small" @click="getList">
-            <template #icon><i class="bi bi-arrow-clockwise" /></template>刷新</el-button
-          >
-        </div>
+    <!-- 列表走 TablePage 骨架：统一卡片头/工具位/分页；上传卡片与筛选栏保持原样 -->
+    <TablePage
+      v-model:current-page="query.page"
+      v-model:page-size="query.pageSize"
+      class="mt-4"
+      title="文件列表"
+      :loading="loading"
+      :data="fileList"
+      :total="total"
+      :page-sizes="[10, 20, 50]"
+      pagination-layout="total, sizes, prev, pager, next"
+      @size-change="changePageSize"
+      @current-change="changePage"
+    >
+      <template #toolbar>
+        <el-button size="small" @click="getList">
+          <template #icon><i class="bi bi-arrow-clockwise" /></template>刷新
+        </el-button>
       </template>
-      <el-table v-loading="loading" :data="fileList" border>
+
+      <el-table :data="fileList" border>
         <el-table-column label="预览" width="88" align="center">
           <template #default="{ row }">
             <el-image
@@ -361,7 +359,7 @@ onMounted(() => {
         <el-table-column label="上传时间" width="180">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <el-link type="primary" :href="withUploadToken(row.fileUrl)" target="_blank" rel="noopener" class="mr-3">
               查看
@@ -369,22 +367,18 @@ onMounted(() => {
             <el-button v-permission="'file:download'" type="success" link @click="handleDownload(row as FileItem)">
               下载
             </el-button>
-            <el-button v-permission="'file:remove'" type="danger" link @click="handleDelete(row as FileItem)">
-              删除
-            </el-button>
+            <ConfirmButton
+              v-permission="'file:remove'"
+              text="删除"
+              type="danger"
+              link
+              :name="(row as FileItem).originName"
+              :on-confirm="() => handleDelete(row as FileItem)"
+            />
           </template>
         </el-table-column>
       </el-table>
-      <Pagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :total="total"
-        :page-sizes="[10, 20, 50]"
-        layout="total, sizes, prev, pager, next"
-        @size-change="changePageSize"
-        @current-change="changePage"
-      />
-    </el-card>
+    </TablePage>
 
     <ChunkUploadDialog v-model="chunkDialogVisible" @uploaded="handleChunkUploaded" />
   </div>
