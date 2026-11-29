@@ -17,6 +17,11 @@ import { formatDateTime } from '@/utils/format';
 import Result from '@/components/feedback/Result/index.vue';
 import Skeleton from '@/components/feedback/Skeleton/index.vue';
 import Watermark from '@/components/feedback/Watermark/index.vue';
+import PieChart from '@/components/chart/PieChart/index.vue';
+import FunnelChart from '@/components/chart/FunnelChart/index.vue';
+import GaugeChart from '@/components/chart/GaugeChart/index.vue';
+import Timeline from '@/components/data/Timeline/index.vue';
+import type { TimelineNode } from '@/components/data/Timeline/index.vue';
 
 defineOptions({ name: 'Gallery' });
 
@@ -130,6 +135,60 @@ const skeletonPresets = ['text', 'title', 'table', 'image'] as const;
 const activePreset = ref<(typeof skeletonPresets)[number]>('table');
 const skeletonAnimated = ref(true);
 
+/* ---------------------------- 图表 demo 状态 ---------------------------- */
+
+const pieData = ref([
+  { name: '登录', value: 402 },
+  { name: '新增', value: 351 },
+  { name: '批量删除', value: 297 },
+  { name: '上传', value: 234 },
+]);
+const pieDoughnut = ref(true);
+const pieEmpty = ref(false);
+const funnelData = ref([
+  { name: '访问', value: 1000 },
+  { name: '注册', value: 620 },
+  { name: '激活', value: 410 },
+  { name: '付费', value: 96 },
+]);
+const gaugeValue = ref(68);
+
+/* --------------------------- Timeline demo 状态 --------------------------- */
+
+const timelineNodes = ref<TimelineNode[]>([
+  {
+    key: 1,
+    title: '创建任务',
+    status: 'done',
+    time: '2026-11-20T09:00:00',
+    description: '由 admin 创建，类型：data.import',
+  },
+  {
+    key: 2,
+    title: '开始处理',
+    status: 'done',
+    time: new Date(Date.now() - 3_600_000).toISOString(),
+    timeFormat: 'relative' as const,
+    description: '实例 node-1 领取',
+  },
+  {
+    key: 3,
+    title: '执行失败，进入退避重试',
+    status: 'error',
+    time: new Date(Date.now() - 1_800_000).toISOString(),
+    timeFormat: 'relative' as const,
+    description: '连接超时，60s 后第 2 次尝试',
+  },
+  {
+    key: 4,
+    title: '重试成功',
+    status: 'active',
+    time: new Date(Date.now() - 120_000).toISOString(),
+    timeFormat: 'relative' as const,
+  },
+  { key: 5, title: '等待归档', status: 'pending' },
+]);
+
 function handleTabRefresh(path: string): void {
   const target = tabs.value.find((tab) => tab.path === path);
   if (target) {
@@ -202,6 +261,81 @@ function handleTabRefresh(path: string): void {
             </ul>
           </div>
         </div>
+
+        <div class="demo-block">
+          <div class="demo-block__head">
+            <h3>PieChart 饼图 / 环形图</h3>
+            <p class="demo-block__desc">占比类数据：内置色板、环形图中心合计、扇区点击事件。</p>
+          </div>
+          <div class="demo-block__stage">
+            <ChartCard title="操作类型分布" height="300px" :empty="pieEmpty">
+              <template #extra>
+                <el-radio-group v-model="pieDoughnut" size="small">
+                  <el-radio-button :value="true">环形</el-radio-button>
+                  <el-radio-button :value="false">饼图</el-radio-button>
+                </el-radio-group>
+              </template>
+              <PieChart :data="pieData" :doughnut="pieDoughnut" />
+            </ChartCard>
+            <div class="mt-2 flex gap-2">
+              <el-button size="small" @click="pieEmpty = !pieEmpty">切换空态</el-button>
+            </div>
+          </div>
+          <div class="demo-block__notes">
+            <h4>使用要点</h4>
+            <ul>
+              <li><code>doughnut</code> 默认开：中心合计数字与标题自动计算</li>
+              <li>扇区点击 emit <code>click(name)</code>，可做下钻</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block__head">
+            <h3>FunnelChart 漏斗图</h3>
+            <p class="demo-block__desc">转化 / 流失分析：tooltip 输出相对首项的转化率。</p>
+          </div>
+          <div class="demo-block__stage">
+            <ChartCard title="注册转化漏斗" height="300px">
+              <FunnelChart :data="funnelData" />
+            </ChartCard>
+          </div>
+          <div class="demo-block__notes">
+            <h4>使用要点</h4>
+            <ul>
+              <li><code>sort: none</code>：传入顺序即漏斗层级，不自动排序</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block__head">
+            <h3>GaugeChart 仪表盘</h3>
+            <p class="demo-block__desc">单指标图形化：阈值自动变色（&lt;60 红 / 60-85 黄 / ≥85 绿）</p>
+          </div>
+          <div class="demo-block__stage">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <ChartCard title="磁盘使用率" height="220px">
+                <GaugeChart name="磁盘" :value="gaugeValue" unit="%" />
+              </ChartCard>
+              <ChartCard title="CPU QPS（0-2000）" height="220px">
+                <GaugeChart name="QPS" :value="gaugeValue * 18" :min="0" :max="2000" unit=" qps" />
+              </ChartCard>
+              <ChartCard title="健康分" height="220px">
+                <GaugeChart name="健康分" :value="92" :min="0" :max="100" unit=" 分" />
+              </ChartCard>
+            </div>
+            <div class="mt-2">
+              <el-slider v-model="gaugeValue" :min="0" :max="100" style="max-width: 320px" />
+            </div>
+          </div>
+          <div class="demo-block__notes">
+            <h4>使用要点</h4>
+            <ul>
+              <li><code>min/max/digits/unit</code> 全可配；指针隐藏，用进度条 + 中心数值</li>
+            </ul>
+          </div>
+        </div>
       </section>
 
       <!-- ============================ 数据展示 ============================ -->
@@ -231,6 +365,33 @@ function handleTabRefresh(path: string): void {
               </li>
               <li><code>span</code> 控制占列数（1-3），<code>column</code> 控制整行列数</li>
               <li>空值统一占位 <code>-</code>，可用 <code>placeholder</code> 覆盖</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="demo-block">
+          <div class="demo-block__head">
+            <h3>Timeline 时间线</h3>
+            <p class="demo-block__desc">
+              流程 / 操作记录的纵向时间轴：状态着色（完成/进行中/失败/未开始）+ 相对时间 （刚刚 / N 分钟前 /
+              ...）。典型场景：变更留痕、订单流程、审批流。
+            </p>
+          </div>
+          <div class="demo-block__stage">
+            <Timeline :nodes="timelineNodes" />
+          </div>
+          <div class="demo-block__notes">
+            <h4>使用要点</h4>
+            <ul>
+              <li>
+                <code>status</code>：<code>done</code> / <code>active</code> / <code>error</code> /
+                <code>pending</code>，映射 EP item type
+              </li>
+              <li>
+                <code>timeFormat="relative"</code> 走 <code>utils/relative-time</code>（超 30
+                天回落本地日期，未来时间显示「刚刚」）
+              </li>
+              <li>节点顺序由 <code>nodes</code> 数组决定，组件不重排</li>
             </ul>
           </div>
         </div>
