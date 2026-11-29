@@ -20,7 +20,7 @@ defineOptions({ name: 'SystemRole' });
 const appStore = useAppStore();
 
 /** 状态字典（字典管理 → 通用状态 sys_common_status），驱动状态筛选与标签文案 */
-const { statusOptions, statusLabel } = useStatusDict();
+const { statusOptions } = useStatusDict();
 
 /** 数据范围标签 */
 function dataScopeLabel(value?: number): string {
@@ -73,11 +73,6 @@ const { selected, deleting, handleSelectionChange, removeSelected } = useBatchDe
 });
 
 async function handleDelete(row: Role): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除角色「${row.roleName}」吗？`, '提示', { type: 'warning' });
-  } catch {
-    return;
-  }
   await deleteRoleApi(row.id);
   ElMessage.success('删除成功');
   await getList();
@@ -170,9 +165,7 @@ async function handleResetMenus(row: Role): Promise<void> {
       <el-table-column prop="sort" label="排序" width="80" align="center" />
       <el-table-column label="状态" width="90" align="center">
         <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
-            {{ statusLabel(row.status) }}
-          </el-tag>
+          <DictTag dict-type="sys_common_status" :value="row.status" />
         </template>
       </el-table-column>
       <el-table-column label="数据范围" width="130" align="center">
@@ -217,7 +210,13 @@ async function handleResetMenus(row: Role): Promise<void> {
                       <el-button type="info" link @click="handleResetMenus(row as Role)">恢复默认授权</el-button>
                     </el-dropdown-item>
                     <el-dropdown-item v-permission="'system:role:remove'" divided>
-                      <el-button type="danger" link @click="handleDelete(row as Role)">删除</el-button>
+                      <ConfirmButton
+                        text="删除"
+                        type="danger"
+                        link
+                        :name="(row as Role).roleName"
+                        :on-confirm="() => handleDelete(row as Role)"
+                      />
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -240,9 +239,14 @@ async function handleResetMenus(row: Role): Promise<void> {
               >
                 恢复默认
               </el-button>
-              <el-button v-permission="'system:role:remove'" type="danger" link @click="handleDelete(row as Role)">
-                删除
-              </el-button>
+              <ConfirmButton
+                v-permission="'system:role:remove'"
+                text="删除"
+                type="danger"
+                link
+                :name="(row as Role).roleName"
+                :on-confirm="() => handleDelete(row as Role)"
+              />
             </template>
           </div>
         </template>

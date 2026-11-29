@@ -1289,3 +1289,13 @@ export interface LdapTestResult {
   ok: boolean;
   message: string;
 }
+
+/* ------------------------------ 时间范围快捷选项 ------------------------------ */
+
+/** 时间范围选择器的快捷选项（el-date-picker shortcuts 的语义化结构）。 */
+export interface DateRangeShortcut {
+  /** 选项文案 */
+  text: string;
+  /** 取值的函数：返回 [开始, 结束]（组件在点击该选项时调用） */
+  value: () => [Date, Date];
+}
