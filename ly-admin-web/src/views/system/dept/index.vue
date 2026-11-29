@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 部门 / 岗位管理页。模块职责：以树表展示部门与岗位并支持新增、编辑、删除；新增时可指定类型为部门或岗位。 */
 
-import { ElMessage, ElMessageBox } from '@/utils/element';
+import { ElMessage } from '@/utils/element';
 import { deleteDeptApi, getDeptListApi } from '@/api/dept';
 import { useStatusDict } from '@/composables/useDict';
 import type { DeptNode } from '@/types/api';
@@ -66,12 +66,8 @@ function handleEdit(row: DeptNode): void {
 }
 
 /** 删除 */
+/** 删除（确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: DeptNode): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除「${row.deptName}」吗？`, '提示', { type: 'warning' });
-  } catch {
-    return;
-  }
   await deleteDeptApi(row.id);
   ElMessage.success('删除成功');
   await loadTree();
@@ -140,9 +136,14 @@ onMounted(() => {
               <el-button v-permission="'system:dept:edit'" type="primary" link @click="handleEdit(row as DeptNode)">
                 编辑
               </el-button>
-              <el-button v-permission="'system:dept:remove'" type="danger" link @click="handleDelete(row as DeptNode)">
-                删除
-              </el-button>
+              <ConfirmButton
+                v-permission="'system:dept:remove'"
+                text="删除"
+                type="danger"
+                link
+                :name="(row as DeptNode).deptName"
+                :on-confirm="() => handleDelete(row as DeptNode)"
+              />
             </div>
           </template>
         </el-table-column>

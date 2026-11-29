@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 菜单管理页。模块职责：以树表展示菜单并支持新增、编辑、删除。 */
 
-import { ElMessage, ElMessageBox } from '@/utils/element';
+import { ElMessage } from '@/utils/element';
 import { deleteMenuApi, getMenuListApi } from '@/api/menu';
 import { useStatusDict } from '@/composables/useDict';
 import type { MenuNode } from '@/types/api';
@@ -43,12 +43,8 @@ function handleEdit(row: MenuNode): void {
 }
 
 /** 删除 */
+/** 删除（确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: MenuNode): Promise<void> {
-  try {
-    await ElMessageBox.confirm(`确定删除菜单「${row.menuName}」吗？`, '提示', { type: 'warning' });
-  } catch {
-    return;
-  }
   await deleteMenuApi(row.id);
   ElMessage.success('删除成功');
   await loadTree();
@@ -148,9 +144,14 @@ onMounted(() => {
               <el-button v-permission="'system:menu:edit'" type="primary" link @click="handleEdit(row as MenuNode)">
                 编辑
               </el-button>
-              <el-button v-permission="'system:menu:remove'" type="danger" link @click="handleDelete(row as MenuNode)">
-                删除
-              </el-button>
+              <ConfirmButton
+                v-permission="'system:menu:remove'"
+                text="删除"
+                type="danger"
+                link
+                :name="(row as MenuNode).menuName"
+                :on-confirm="() => handleDelete(row as MenuNode)"
+              />
             </div>
           </template>
         </el-table-column>

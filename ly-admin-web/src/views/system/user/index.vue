@@ -14,7 +14,7 @@ import {
 } from '@/api/user';
 import { getDeptTreeApi } from '@/api/dept';
 import { getAllRolesApi } from '@/api/role';
-import { useDict, useStatusDict } from '@/composables/useDict';
+import { useStatusDict } from '@/composables/useDict';
 import { useBatchDelete } from '@/composables/useBatchDelete';
 import { useTableColumns } from '@/composables/useTableColumns';
 import { useTable } from '@/composables/useTable';
@@ -37,9 +37,6 @@ const appStore = useAppStore();
 
 const roleOptions = ref<RoleBrief[]>([]);
 const deptTree = ref<DeptNode[]>([]);
-
-/** 性别字典（字典管理 → 用户性别 sys_user_sex），用于列表把值渲染成标签 */
-const { labelOf: genderLabel } = useDict('sys_user_sex');
 
 /** 状态字典（字典管理 → 通用状态 sys_common_status），驱动状态筛选与提示文案 */
 const { statusOptions, statusLabel } = useStatusDict();
@@ -146,14 +143,10 @@ const {
   { key: 'action', label: '操作', fixed: true },
 ]);
 
+/** 删除用户（确认与防连点由 ConfirmButton 负责）。 */
 async function handleDelete(row: UserDetail): Promise<void> {
   if (row.isSuperAdmin) {
     ElMessage.warning('超级管理员不可删除');
-    return;
-  }
-  try {
-    await ElMessageBox.confirm(`确定删除用户「${row.username}」吗？`, '提示', { type: 'warning' });
-  } catch {
     return;
   }
   await deleteUserApi(row.id);
@@ -327,7 +320,7 @@ onMounted(() => {
       <el-table-column v-if="isVisible('phone')" prop="phone" label="手机号" width="130" />
       <el-table-column v-if="isVisible('gender')" label="性别" width="80" align="center">
         <template #default="{ row }">
-          <span>{{ genderLabel(row.gender) || '-' }}</span>
+          <DictTag dict-type="sys_user_sex" :value="row.gender" />
         </template>
       </el-table-column>
       <el-table-column v-if="isVisible('status')" label="状态" width="90" align="center">
@@ -390,14 +383,14 @@ onMounted(() => {
                       <el-button type="info" link @click="handleResetPwd(row as UserDetail)">重置密码</el-button>
                     </el-dropdown-item>
                     <el-dropdown-item v-permission="'system:user:remove'" divided :disabled="row.isSuperAdmin">
-                      <el-button
+                      <ConfirmButton
+                        text="删除"
                         type="danger"
                         link
-                        :disabled="row.isSuperAdmin"
-                        @click="handleDelete(row as UserDetail)"
-                      >
-                        删除
-                      </el-button>
+                        :disabled="(row as UserDetail).isSuperAdmin"
+                        :name="(row as UserDetail).username"
+                        :on-confirm="() => handleDelete(row as UserDetail)"
+                      />
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -428,16 +421,15 @@ onMounted(() => {
               >
                 重置
               </el-button>
-              <el-button
+              <ConfirmButton
                 v-permission="'system:user:remove'"
+                text="删除"
                 type="danger"
                 link
-                :disabled="row.isSuperAdmin"
-                :title="row.isSuperAdmin ? '超级管理员不可删除' : ''"
-                @click="handleDelete(row as UserDetail)"
-              >
-                删除
-              </el-button>
+                :disabled="(row as UserDetail).isSuperAdmin"
+                :name="(row as UserDetail).username"
+                :on-confirm="() => handleDelete(row as UserDetail)"
+              />
             </template>
           </div>
         </template>

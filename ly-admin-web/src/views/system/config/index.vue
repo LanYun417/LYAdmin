@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 参数配置页。模块职责：系统参数查询与增删改，内置参数禁止删除。 */
 
-import { ElMessage, ElMessageBox } from '@/utils/element';
+import { ElMessage } from '@/utils/element';
 import { deleteConfigApi, getConfigListApi } from '@/api/config';
 import { useTable } from '@/composables/useTable';
 import type { SysConfigItem } from '@/types/api';
@@ -38,15 +38,10 @@ function handleEdit(row: SysConfigItem): void {
   formVisible.value = true;
 }
 
-/** 删除 */
+/** 删除（确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: SysConfigItem): Promise<void> {
   if (row.systemFlag === 1) {
     ElMessage.warning('内置参数不可删除');
-    return;
-  }
-  try {
-    await ElMessageBox.confirm(`确定删除参数「${row.configName}」吗？`, '提示', { type: 'warning' });
-  } catch {
     return;
   }
   await deleteConfigApi(row.id);
@@ -118,15 +113,15 @@ function handleFormSuccess(): void {
             >
               编辑
             </el-button>
-            <el-button
+            <ConfirmButton
               v-if="row.systemFlag !== 1"
               v-permission="'system:config:remove'"
+              text="删除"
               type="danger"
               link
-              @click="handleDelete(row as SysConfigItem)"
-            >
-              删除
-            </el-button>
+              :name="(row as SysConfigItem).configName"
+              :on-confirm="() => handleDelete(row as SysConfigItem)"
+            />
           </div>
         </template>
       </el-table-column>

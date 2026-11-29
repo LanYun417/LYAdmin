@@ -102,17 +102,8 @@ async function handleToggleStatus(row: DictType): Promise<void> {
   await getList();
 }
 
-/** 删除（连带删除其下字典项） */
+/** 删除（连带删除其下字典项；确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: DictType): Promise<void> {
-  try {
-    await ElMessageBox.confirm(
-      `确定删除字典类型「${row.dictName}」吗？该类型下的所有字典项将一并删除，且不可恢复。`,
-      '提示',
-      { type: 'warning' },
-    );
-  } catch {
-    return;
-  }
   await deleteDictTypeApi(row.id);
   ElMessage.success('删除成功');
   clearDictCache(row.dictType);
@@ -206,7 +197,13 @@ async function handleDelete(row: DictType): Promise<void> {
                       <el-button type="warning" link @click="handleItems(row as DictType)">字典项</el-button>
                     </el-dropdown-item>
                     <el-dropdown-item v-permission="'system:dict:remove'" divided>
-                      <el-button type="danger" link @click="handleDelete(row as DictType)">删除</el-button>
+                      <ConfirmButton
+                        text="删除"
+                        type="danger"
+                        link
+                        :name="(row as DictType).dictName"
+                        :on-confirm="() => handleDelete(row as DictType)"
+                      />
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -216,9 +213,14 @@ async function handleDelete(row: DictType): Promise<void> {
               <el-button v-permission="'system:dict:list'" type="warning" link @click="handleItems(row as DictType)">
                 字典项
               </el-button>
-              <el-button v-permission="'system:dict:remove'" type="danger" link @click="handleDelete(row as DictType)">
-                删除
-              </el-button>
+              <ConfirmButton
+                v-permission="'system:dict:remove'"
+                text="删除"
+                type="danger"
+                link
+                :name="(row as DictType).dictName"
+                :on-confirm="() => handleDelete(row as DictType)"
+              />
             </template>
           </div>
         </template>
