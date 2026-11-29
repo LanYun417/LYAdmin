@@ -64,7 +64,19 @@ export const constantRoutes: RouteRecordRaw[] = [
     component: Layout,
     redirect: '/home',
     meta: { hidden: true },
-    children: [],
+    children: [
+      {
+        /**
+         * 组件库展示页（Showroom）。
+         * 静态注册而非菜单种子：它面向「取用组件」的开发者，不属于业务菜单，
+         * 且不应依赖种子是否执行（全新库迁移后没种子也能直接看示例）。
+         */
+        path: '/gallery',
+        name: 'Gallery',
+        component: () => import('@/views/gallery/index.vue'),
+        meta: { title: '组件库', hidden: true },
+      },
+    ],
   },
   {
     /**

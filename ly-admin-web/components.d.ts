@@ -11,10 +11,15 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    BarChart: typeof import('./src/components/chart/BarChart/index.vue')['default']
     BasicDialog: typeof import('./src/components/BasicDialog/index.vue')['default']
+    ChartCard: typeof import('./src/components/chart/ChartCard/index.vue')['default']
+    ChartEmpty: typeof import('./src/components/chart/ChartCard/ChartEmpty.vue')['default']
     ColumnSettings: typeof import('./src/components/ColumnSettings/index.vue')['default']
     ConfirmButton: typeof import('./src/components/ConfirmButton/index.vue')['default']
     DateRangePicker: typeof import('./src/components/DateRangePicker/index.vue')['default']
+    DetailField: typeof import('./src/components/data/DetailPanel/DetailField.vue')['default']
+    DetailPanel: typeof import('./src/components/data/DetailPanel/index.vue')['default']
     DictTag: typeof import('./src/components/DictTag/index.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElAvatar: typeof import('element-plus/es')['ElAvatar']
@@ -79,6 +84,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SearchForm: typeof import('./src/components/SearchForm/index.vue')['default']
     StatusSwitch: typeof import('./src/components/StatusSwitch/index.vue')['default']
+    TabBar: typeof import('./src/components/layout/TabBar/index.vue')['default']
     TablePage: typeof import('./src/components/TablePage/index.vue')['default']
     VditorEditor: typeof import('./src/components/VditorEditor/index.vue')['default']
   }
