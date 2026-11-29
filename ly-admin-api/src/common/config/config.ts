@@ -271,6 +271,22 @@ export const config = {
     /** 单窗口内单 IP 的默认上限（登录/验证码/文档等敏感接口另有收紧值，见中间件） */
     max: toNumber(process.env.RATE_LIMIT_MAX, 300),
   },
+  /**
+   * 登录失败锁定（按 IP：连续失败 N 次 / 窗口 → 锁定一段时间，返回 429）。
+   * 默认 5 次 / 5 分钟 → 锁 15 分钟。
+   * 可配置的理由：e2e 与联调场景会在同一分钟内多次登录（含故意失败用例），
+   * 硬编码阈值会把后续请求全部 429，表现为「随机假失败」；
+   * 测试环境用 LOGIN_LOCK_ENABLED=false 或调高 maxFailures 即可解。
+   */
+  loginLock: {
+    enabled: toBoolean(process.env.LOGIN_LOCK_ENABLED, true),
+    /** 窗口内允许的失败次数 */
+    maxFailures: toNumber(process.env.LOGIN_LOCK_MAX_FAILURES, 5),
+    /** 计数窗口（ms） */
+    windowMs: toNumber(process.env.LOGIN_LOCK_WINDOW_MS, 5 * 60_000),
+    /** 锁定时长（ms） */
+    lockMs: toNumber(process.env.LOGIN_LOCK_MS, 15 * 60_000),
+  },
   /** IP 访问控制（黑名单拦截 / 白名单放行，规则来自 sys_ip_rule 表） */
   ipAccess: {
     enabled: toBoolean(process.env.IP_ACCESS_ENABLED, true),

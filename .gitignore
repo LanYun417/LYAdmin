@@ -60,3 +60,6 @@ coverage/
 ly-admin-web/e2e/.auth/
 ly-admin-web/playwright-report/
 ly-admin-web/test-results/
+
+# AI 助手本地工作数据
+.agent/

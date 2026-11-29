@@ -15,6 +15,6 @@ export default defineConfig({
      * 表现为随机的 429 假失败。限流逻辑本身有专门的单测（test/rate-limit.spec.ts），
      * 不依赖 e2e 覆盖。
      */
-    env: { RATE_LIMIT_ENABLED: 'false' },
+    env: { RATE_LIMIT_ENABLED: 'false', LOGIN_LOCK_ENABLED: 'false' },
   },
 });

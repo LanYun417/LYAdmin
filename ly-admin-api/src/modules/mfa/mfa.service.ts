@@ -23,6 +23,10 @@ import { config } from '../../common/config/config.js';
 const RECOVERY_CODE_COUNT = 10;
 /** 恢复码分组显示宽度（展示用，存储用完整串）。 */
 const RECOVERY_GROUP_SIZE = 4;
+/** 恢复码分组数量。 */
+const RECOVERY_GROUP_COUNT = 3;
+/** 恢复码字符集（剔除易混淆的 0/O、1/I/L，降低人工抄写误判）。 */
+const RECOVERY_CODE_CHARSET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** 对外状态（不含种子本身）。 */
 export interface MfaStatus {
@@ -191,14 +195,26 @@ export class MfaService {
     const codes: string[] = [];
     const hashes: string[] = [];
     for (let i = 0; i < RECOVERY_CODE_COUNT; i += 1) {
-      const code = randomBytes(9)
-        .toString('base64url')
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '')
-        .slice(0, 12);
-      const grouped = (code.match(new RegExp(`.{1,${RECOVERY_GROUP_SIZE}}`, 'g')) ?? [code]).join('-');
-      codes.push(grouped);
-      hashes.push(await hashPassword(grouped));
+      // 从随机字节直接按位映射到字符集，**每个字符都确定有效**：
+      // 旧实现用 base64url 再剔除非法字符，长度会随机缩水（出现过 4-4-3 的残缺码，
+      // 用户拿到手却无法通过校验），这里改为「取足 N 个字符」，杜绝长度不足。
+      const chars: string[] = [];
+      while (chars.length < RECOVERY_GROUP_SIZE * RECOVERY_GROUP_COUNT) {
+        const bytes = randomBytes(RECOVERY_GROUP_SIZE * RECOVERY_GROUP_COUNT - chars.length);
+        for (const byte of bytes) {
+          chars.push(RECOVERY_CODE_CHARSET[byte % RECOVERY_CODE_CHARSET.length] ?? 'A');
+          if (chars.length >= RECOVERY_GROUP_SIZE * RECOVERY_GROUP_COUNT) {
+            break;
+          }
+        }
+      }
+      const grouped: string[] = [];
+      for (let offset = 0; offset < chars.length; offset += RECOVERY_GROUP_SIZE) {
+        grouped.push(chars.slice(offset, offset + RECOVERY_GROUP_SIZE).join(''));
+      }
+      const code = grouped.join('-');
+      codes.push(code);
+      hashes.push(await hashPassword(code));
     }
     return { codes, hashes };
   }

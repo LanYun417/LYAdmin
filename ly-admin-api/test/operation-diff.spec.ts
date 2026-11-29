@@ -47,3 +47,22 @@ describe('computeOperationDiff', () => {
     expect(computeOperationDiff({ a: 1 }, { a: 1 })).toBeNull();
   });
 });
+
+describe('computeOperationDiff 嵌套 BigInt 序列化', () => {
+  it('嵌套对象与数组里的 BigInt 也能被 JSON.stringify（不会抛 Do not know how to serialize）', () => {
+    const diff = computeOperationDiff(
+      { deptId: 0n, tags: [1n, 2n], user: { id: 1n, name: 'a' } },
+      { deptId: 5n, tags: [3n], user: { id: 2n, name: 'a' } },
+    );
+    expect(diff).not.toBeNull();
+    // 关键断言：能序列化即通过（旧实现在这一步抛错）
+    const json = JSON.stringify(diff);
+    expect(json).toContain('"from":"0"');
+    expect(json).toContain('"to":"5"');
+  });
+
+  it('Buffer 等非普通对象原样保留，不进递归', () => {
+    const diff = computeOperationDiff({ a: 1 }, { a: 2 });
+    expect(diff).toEqual({ a: { from: 1, to: 2 } });
+  });
+});

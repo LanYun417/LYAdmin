@@ -14,13 +14,34 @@ export const DIFF_ADDED = '__added__';
 /** 删除字段标记值。 */
 export const DIFF_DELETED = '__deleted__';
 
-/** 归一化单值：Date → ISO；BigInt → 十进制串；其余原样。 */
+/**
+ * 归一化单值：Date → ISO；BigInt → 十进制串；**递归进数组与普通对象**。
+ *
+ * 递归是必须的：快照里 `{ deptId: { id: 1n } }` 这类嵌套很常见，
+ * 只归一顶层会让内层 BigInt 原样进入 `JSON.stringify` 并抛
+ * 「Do not know how to serialize a BigInt」——写操作日志因此整体失败
+ * （该异常被 catch 吞掉，表现为审计记录凭空缺失）。
+ */
 function normalize(value: unknown): unknown {
   if (value instanceof Date) {
     return value.toISOString();
   }
   if (typeof value === 'bigint') {
     return value.toString();
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => normalize(item));
+  }
+  if (value !== null && typeof value === 'object') {
+    // 只处理普通对象；Buffer / Map / class 实例等原样返回（业务快照里不会出现）
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      const out: Record<string, unknown> = {};
+      for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+        out[key] = normalize(item);
+      }
+      return out;
+    }
   }
   return value;
 }

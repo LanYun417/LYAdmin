@@ -10,12 +10,14 @@ import type { Request } from 'express';
 import { AppException } from '../exception/app.exception.js';
 import { RedisService } from '../redis/redis.service.js';
 
-/** 窗口内允许的失败次数。 */
-const MAX_FAILURES = 5;
+import { config } from '../config/config.js';
+
+/** 窗口内允许的失败次数（默认值来自 config.loginLock）。 */
+const MAX_FAILURES = config.loginLock.maxFailures;
 /** 计数窗口（毫秒）。 */
-const WINDOW_MS = 5 * 60 * 1000;
+const WINDOW_MS = config.loginLock.windowMs;
 /** 锁定时长（毫秒）。 */
-const LOCK_MS = 15 * 60 * 1000;
+const LOCK_MS = config.loginLock.lockMs;
 
 /** Redis 键前缀。 */
 const REDIS_PREFIX = 'auth:login:fail:';
@@ -55,6 +57,9 @@ export class LoginRateLimiterService {
    * 检查该客户端是否处于锁定期；锁定中抛 429。
    */
   async assertNotLocked(req: Request): Promise<void> {
+    if (!config.loginLock.enabled) {
+      return;
+    }
     const key = this.clientKey(req);
 
     if (this.redis.isReady()) {
@@ -74,6 +79,9 @@ export class LoginRateLimiterService {
 
   /** 记录一次登录失败；达到阈值则锁定。 */
   async recordFailure(req: Request): Promise<void> {
+    if (!config.loginLock.enabled) {
+      return;
+    }
     const key = this.clientKey(req);
 
     if (this.redis.isReady()) {
