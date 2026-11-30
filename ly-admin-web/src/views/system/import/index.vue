@@ -88,7 +88,12 @@ const STATUS_MAP: Record<string, { label: string; type: 'success' | 'warning' | 
         <el-select v-model="activeType" placeholder="选择导入类型" style="width: 200px">
           <el-option v-for="item in types" :key="item.type" :label="item.title" :value="item.type" />
         </el-select>
-        <el-upload :show-file-list="false" :before-upload="beforeUpload" :http-request="handleUpload">
+        <el-upload
+          v-permission="'system:import:add'"
+          :show-file-list="false"
+          :before-upload="beforeUpload"
+          :http-request="handleUpload"
+        >
           <el-button type="primary" :loading="uploading">
             <template #icon><i class="bi bi-upload" /></template>
             上传 CSV 并入队

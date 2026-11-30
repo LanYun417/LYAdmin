@@ -5943,7 +5943,9 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "GET",
         "path": "/api/queue/jobs",
         "summary": "任务分页列表",
-        "permission": [],
+        "permission": [
+          "system:queue:query"
+        ],
         "isPublic": false,
         "action": "",
         "params": [
@@ -5994,7 +5996,9 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "POST",
         "path": "/api/queue/consume",
         "summary": "手动触发一次消费（运维排障用，绕过调度周期）",
-        "permission": [],
+        "permission": [
+          "system:queue:add"
+        ],
         "isPublic": false,
         "action": "任务队列 · 手动消费",
         "examples": {
@@ -6005,7 +6009,9 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "POST",
         "path": "/api/queue/jobs",
         "summary": "入队（幂等键命中时直接返回已有任务，不重复执行）",
-        "permission": [],
+        "permission": [
+          "system:queue:add"
+        ],
         "isPublic": false,
         "action": "任务队列 · 入队",
         "params": [
@@ -6065,7 +6071,9 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "PUT",
         "path": "/api/queue/jobs/:id/replay",
         "summary": "重放（dead / done → pending 重新执行）",
-        "permission": [],
+        "permission": [
+          "system:queue:replay"
+        ],
         "isPublic": false,
         "action": "任务队列 · 重放",
         "params": [
@@ -7400,7 +7408,9 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "GET",
         "path": "/api/import/records",
         "summary": "导入记录分页",
-        "permission": [],
+        "permission": [
+          "system:import:query"
+        ],
         "isPublic": false,
         "action": "",
         "params": [
@@ -7451,7 +7461,9 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "GET",
         "path": "/api/import/types",
         "summary": "已注册的导入类型（前端下拉）",
-        "permission": [],
+        "permission": [
+          "system:import:query"
+        ],
         "isPublic": false,
         "action": "",
         "params": [
@@ -7484,7 +7496,9 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "POST",
         "path": "/api/import/submit",
         "summary": "上传并入队（立即返回，执行进度见导入记录）",
-        "permission": [],
+        "permission": [
+          "system:import:add"
+        ],
         "isPublic": false,
         "action": "数据导入 · 上传",
         "params": [

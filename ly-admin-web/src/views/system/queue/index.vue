@@ -87,7 +87,7 @@ async function handleConsume(): Promise<void> {
       </template>
 
       <template #toolbar>
-        <el-button @click="handleConsume">
+        <el-button v-permission="'system:queue:add'" @click="handleConsume">
           <template #icon><i class="bi bi-play" /></template>
           手动消费
         </el-button>
@@ -121,6 +121,7 @@ async function handleConsume(): Promise<void> {
         <template #default="{ row }">
           <ConfirmButton
             v-if="row.status === 'dead' || row.status === 'done'"
+            v-permission="'system:queue:replay'"
             text="重放"
             type="primary"
             link
