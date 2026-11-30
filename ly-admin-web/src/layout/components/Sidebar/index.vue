@@ -3,6 +3,7 @@ import { useAppStore } from '@/store/modules/app';
 import { useUserStore } from '@/store/modules/user';
 import SidebarItem from './SidebarItem.vue';
 import Logo from './Logo.vue';
+import type { MenuNode } from '@/types/api';
 
 defineOptions({ name: 'Sidebar' });
 
@@ -10,10 +11,37 @@ const route = useRoute();
 const appStore = useAppStore();
 const userStore = useUserStore();
 
+/**
+ * 固定菜单项：组件库（/gallery）。
+ *
+ * 为什么是前端静态项而不是数据库种子：
+ * - 它不是业务功能，而是「供项目取用公有组件」的展示页，不应受菜单授权控制
+ *   （任何登录角色都该能看到——包括只读访客）；
+ * - 存库就要多一次迁移 + 种子，且每次改展示都要动数据，成本高于收益；
+ * - 与 routes.ts 里的 /gallery 静态路由对应：路由静态注册、菜单静态渲染，
+ *   两边都不依赖种子是否执行（全新库迁移后没种子也能看到入口）。
+ */
+const STATIC_MENUS: MenuNode[] = [
+  {
+    id: -1,
+    parentId: 0,
+    menuName: '组件库',
+    menuNameEn: 'Components',
+    menuType: 'M',
+    path: '/gallery',
+    icon: 'bi-grid-1x2',
+    sort: 9999,
+    visible: 1,
+    status: 1,
+    keepAlive: 1,
+  },
+];
+
 /** 顶层可见菜单：过滤按钮、禁用项，以及 visible=0 的隐藏项（如个人中心，仍可从头像下拉进入） */
-const menus = computed(() =>
-  (userStore.menus ?? []).filter((menu) => menu.menuType !== 'F' && menu.status !== 0 && menu.visible !== 0),
-);
+const menus = computed(() => [
+  ...(userStore.menus ?? []).filter((menu) => menu.menuType !== 'F' && menu.status !== 0 && menu.visible !== 0),
+  ...STATIC_MENUS,
+]);
 
 /** 当前高亮菜单 */
 const activeMenu = computed(() => (route.meta.activeMenu as string) || route.path);
