@@ -63,7 +63,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.spec.ts'],
+    include: ['{src,test}/**/*.spec.ts'],
     // Pinia / Day.js 等模块已自带浏览器/ node 兼容实现，无需额外 mock。
     css: false,
   },

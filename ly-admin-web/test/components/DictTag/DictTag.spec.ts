@@ -14,7 +14,7 @@ const getDictDataApi = vi.fn();
 vi.mock('@/api/dict', () => ({ getDictDataApi: (...args: unknown[]) => getDictDataApi(...args) }));
 
 const { clearDictCache } = await import('@/composables/useDict');
-const DictTag = (await import('./index.vue')).default;
+const DictTag = (await import('@/components/DictTag/index.vue')).default;
 
 /**
  * 挂载 DictTag。

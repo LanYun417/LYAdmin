@@ -29,7 +29,7 @@ vi.mock('@/utils/echarts', () => ({
   },
 }));
 
-import RequestTrendChart from './RequestTrendChart.vue';
+import RequestTrendChart from '@/views/home/components/RequestTrendChart.vue';
 
 describe('RequestTrendChart', () => {
   it('空数据首帧后接到真实数据：清除空态图层并显式替换 graphic', async () => {
