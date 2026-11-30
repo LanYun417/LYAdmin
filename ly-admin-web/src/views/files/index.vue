@@ -35,7 +35,6 @@ const typeOptions = ref<string[]>([]);
 /** 上传人选项：库内 uploader_id 去重后关联用户表，动态生成 */
 const uploaderOptions = ref<FileUploaderOption[]>([]);
 /** 上传时间范围（与日志模块一致：value-format 直接产出字符串） */
-const dateRange = ref<string[]>([]);
 /** 当前用户的上传配额（null = 尚未取到，不渲染，避免闪出 0/0） */
 const quota = ref<FileQuota | null>(null);
 
@@ -62,8 +61,8 @@ const {
       originName: p.originName.trim() || undefined,
       mimeType: p.mimeType || undefined,
       uploaderId: p.uploaderId,
-      startTime: dateRange.value[0] || undefined,
-      endTime: dateRange.value[1] || undefined,
+      startTime: p.dateRange[0] || undefined,
+      endTime: p.dateRange[1] || undefined,
       minSize: p.minSizeKB === undefined ? undefined : Math.round(p.minSizeKB * BYTES_PER_KB),
       maxSize: p.maxSizeKB === undefined ? undefined : Math.round(p.maxSizeKB * BYTES_PER_KB),
       bizType: p.bizType.trim() || undefined,
@@ -77,6 +76,7 @@ const {
     maxSizeKB: undefined as number | undefined,
     bizType: '',
     bizId: undefined as number | undefined,
+    dateRange: [] as string[],
   },
 );
 
@@ -274,7 +274,7 @@ onMounted(() => {
         <el-input-number v-model="query.bizId" :min="1" :controls="false" placeholder="业务主键" style="width: 130px" />
       </el-form-item>
       <el-form-item label="上传时间">
-        <DateRangePicker v-model="dateRange" />
+        <DateRangePicker v-model="query.dateRange" />
       </el-form-item>
       <el-form-item label="大小(KB)">
         <div class="flex items-center gap-1">

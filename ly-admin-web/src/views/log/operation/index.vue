@@ -15,7 +15,6 @@ import TablePage from '@/components/TablePage/index.vue';
 defineOptions({ name: 'LogOperation' });
 
 const exporting = ref(false);
-const dateRange = ref<string[]>([]);
 
 /* ------------------------------ 变更留痕 ------------------------------ */
 
@@ -101,10 +100,10 @@ const { loading, list, total, query, getList, search, reset, changePage, changeP
       module: p.module || undefined,
       username: p.username || undefined,
       result: p.result,
-      startTime: dateRange.value[0] || undefined,
-      endTime: dateRange.value[1] || undefined,
+      startTime: p.dateRange[0] || undefined,
+      endTime: p.dateRange[1] || undefined,
     }),
-  { module: '', username: '', result: undefined as number | undefined },
+  { module: '', username: '', result: undefined as number | undefined, dateRange: [] as string[] },
 );
 
 /** 单条 / 多选删除（二次确认、删除后回退空页） */
@@ -129,8 +128,8 @@ async function handleExport(): Promise<void> {
       module: query.module || undefined,
       username: query.username || undefined,
       result: query.result,
-      startTime: dateRange.value[0] || undefined,
-      endTime: dateRange.value[1] || undefined,
+      startTime: query.dateRange[0] || undefined,
+      endTime: query.dateRange[1] || undefined,
     });
     downloadBlob(blob, `操作日志_${formatDate(new Date(), 'YYYYMMDD_HHmmss')}.csv`);
     ElMessage.success('导出成功');
@@ -154,8 +153,8 @@ async function handleAsyncExport(): Promise<void> {
       module: query.module || undefined,
       username: query.username || undefined,
       result: query.result,
-      startTime: dateRange.value[0] || undefined,
-      endTime: dateRange.value[1] || undefined,
+      startTime: query.dateRange[0] || undefined,
+      endTime: query.dateRange[1] || undefined,
     });
   } finally {
     asyncExporting.value = false;
@@ -214,7 +213,7 @@ function methodTag(method: string): EpTagType {
           </el-select>
         </el-form-item>
         <el-form-item label="操作时间">
-          <DateRangePicker v-model="dateRange" />
+          <DateRangePicker v-model="query.dateRange" />
         </el-form-item>
       </template>
 

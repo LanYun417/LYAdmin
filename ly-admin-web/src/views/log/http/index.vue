@@ -27,7 +27,6 @@ import TablePage from '@/components/TablePage/index.vue';
 defineOptions({ name: 'LogHttp' });
 
 const exporting = ref(false);
-const dateRange = ref<string[]>([]);
 const deptTree = ref<DeptNode[]>([]);
 /** 展开行详情（请求/响应体按需加载，列表不携带） */
 const detailMap = ref<Record<number, HttpLog>>({});
@@ -40,12 +39,18 @@ const { loading, list, total, query, getList, search, reset, changePage, changeP
       pageSize: p.pageSize,
       method: p.method || undefined,
       statusCode: p.statusCode,
-      startTime: dateRange.value[0] || undefined,
-      endTime: dateRange.value[1] || undefined,
+      startTime: p.dateRange[0] || undefined,
+      endTime: p.dateRange[1] || undefined,
       username: p.username.trim() || undefined,
       deptId: p.deptId,
     }),
-  { method: '', statusCode: undefined as number | undefined, username: '', deptId: undefined as number | undefined },
+  {
+    method: '',
+    statusCode: undefined as number | undefined,
+    username: '',
+    deptId: undefined as number | undefined,
+    dateRange: [] as string[],
+  },
 );
 
 /** 单条 / 多选删除（删除后一并清掉展开行详情缓存） */
@@ -80,8 +85,8 @@ async function handleExport(): Promise<void> {
     const blob = await exportHttpLogsApi({
       method: query.method || undefined,
       statusCode: query.statusCode,
-      startTime: dateRange.value[0] || undefined,
-      endTime: dateRange.value[1] || undefined,
+      startTime: query.dateRange[0] || undefined,
+      endTime: query.dateRange[1] || undefined,
       username: query.username.trim() || undefined,
       deptId: query.deptId,
     });
@@ -106,8 +111,8 @@ async function handleAsyncExport(): Promise<void> {
     await createAsyncExport('http-log', {
       method: query.method || undefined,
       statusCode: query.statusCode,
-      startTime: dateRange.value[0] || undefined,
-      endTime: dateRange.value[1] || undefined,
+      startTime: query.dateRange[0] || undefined,
+      endTime: query.dateRange[1] || undefined,
       username: query.username.trim() || undefined,
       deptId: query.deptId,
     });
@@ -294,7 +299,7 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item label="时间范围">
-          <DateRangePicker v-model="dateRange" />
+          <DateRangePicker v-model="query.dateRange" />
         </el-form-item>
       </template>
 

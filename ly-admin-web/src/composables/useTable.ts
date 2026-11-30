@@ -2,6 +2,15 @@
  * 列表分页查询通用 hook：统一收口列表数据、loading、分页、条件查询与重置。
  */
 
+/** 深拷贝默认筛选条件。
+ * 为什么不用展开 / Object.assign 的浅拷贝：query 与 defaultQuery 会共享
+ * 嵌套对象/数组引用（如 dateRange），页面侧对 query.dateRange 的任何原地
+ * 修改都会污染默认值，reset 只是把脏引用赋回去——表现为「重置后筛选条件
+ * 仍残留」。structuredClone 保留 undefined 键（JSON 方案会丢键导致旧值残留）。 */
+function cloneDefault<T>(source: T): T {
+  return typeof structuredClone === 'function' ? structuredClone(source) : { ...source };
+}
+
 import { debounce } from 'lodash-es';
 import type { PageResult } from '@/types/api';
 
@@ -40,7 +49,7 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
   const loading = ref(false);
   const list = ref<T[]>([]) as Ref<T[]>;
   const total = ref(0);
-  const query = reactive({ ...defaultQuery, page: 1, pageSize: defaultPageSize }) as Q & {
+  const query = reactive({ ...cloneDefault(defaultQuery), page: 1, pageSize: defaultPageSize }) as Q & {
     page: number;
     pageSize: number;
   };
@@ -77,7 +86,8 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
 
   /** 重置筛选条件并回到第一页重新拉取（pageSize 保持不变） */
   const reset = (): void => {
-    Object.assign(query, defaultQuery);
+    // 深拷贝：每个字段（含嵌套数组）都恢复为干净的默认值，不与 defaultQuery 共享引用
+    Object.assign(query, cloneDefault(defaultQuery));
     query.page = 1;
     void getList();
   };
