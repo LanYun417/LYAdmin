@@ -35,6 +35,9 @@ function handleToggle(): void {
     appStore.toggleSidebar();
   }
 }
+
+/** 组件库入口（路由表静态注册，所有登录用户可达） */
+const router = useRouter();
 </script>
 
 <template>
@@ -59,6 +62,20 @@ function handleToggle(): void {
     </div>
     <!-- 右侧控件组固定尺寸：不参与 flex 收缩，避免头像等被挤扁 -->
     <div class="flex shrink-0 items-center gap-3">
+      <!-- 组件库入口（/gallery，meta.hidden 不进菜单）：公共组件展示页，
+           对所有登录用户开放，供取用现成组件 / 查 props 用法 -->
+      <el-tooltip content="组件库" placement="bottom">
+        <el-icon
+          class="shrink-0 text-lg text-ink cursor-pointer"
+          role="button"
+          tabindex="0"
+          aria-label="组件库"
+          data-testid="gallery-entry"
+          @click="router.push('/gallery')"
+        >
+          <i class="bi bi-grid-1x2" />
+        </el-icon>
+      </el-tooltip>
       <LocaleSwitcher />
       <NoticeBell />
       <Avatar />
