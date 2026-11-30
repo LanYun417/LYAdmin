@@ -19,6 +19,7 @@ import type { Router } from 'vue-router';
 import { ElMessage } from '@/utils/element';
 import type { ApiResponse, RefreshResult } from '@/types/api';
 import { getAccessToken, getRefreshToken, removeToken, setToken } from '@/utils/auth';
+import { storage } from '@/utils/storage';
 
 /** 业务成功码 */
 const SUCCESS_CODE = 200;
@@ -26,9 +27,6 @@ const SUCCESS_CODE = 200;
 const UNAUTHORIZED_CODE = 401;
 /** 业务无权限码 */
 const FORBIDDEN_CODE = 403;
-/** 持久化 Store 的 key（登出时需一并清理） */
-const USER_PERSIST_KEY = 'ly_admin_user';
-
 // 顶部进度条参数：关闭右上角转圈；trickle 略调快，让长请求看起来更「在动」
 NProgress.configure({ showSpinner: false, trickleSpeed: 120 });
 
@@ -207,7 +205,9 @@ function handleAuthFailure(): void {
   isRefreshing = false;
   pendingQueue = [];
   removeToken();
-  localStorage.removeItem(USER_PERSIST_KEY);
+  // 按前缀清理：user（pinia persist）+ token + 列显隐 + 标签页等 ly_admin_ 前缀的本地状态。
+  // 主题（ly_admin_theme）在 storage 的默认保留清单里：用户级偏好跟着账号走，登出不该重置。
+  storage.clearByPrefix();
   const fullPath = currentFullPath();
   if (!fullPath.startsWith('/login')) {
     ElMessage.error('登录状态已失效，请重新登录');

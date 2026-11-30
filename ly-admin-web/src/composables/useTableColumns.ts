@@ -7,9 +7,12 @@
  *
  * 约定：
  * - `fixed: true` 的列不可隐藏（如操作列、账号列），避免用户把关键列关掉后无从恢复；
- * - 配置按 `storageKey` 分页面存储，键名统一带 `ly-admin:columns:` 前缀；
+ * - 配置按 `storageKey` 分页面存储，经 `utils/storage` 统一读写（JSON 透明 /
+ *   隐私模式降级 / 统一 `ly_admin_` 前缀，登出时随 clearByPrefix 一并清理）；
  * - 读取时做「与当前列定义求交集」：列定义删除/改名后陈旧配置不会残留、也不会因缺键而隐藏新列。
  */
+
+import { storage } from '@/utils/storage';
 
 export interface TableColumnOption {
   /** 列标识（与页面里的 isVisible('xxx') 对应） */
@@ -22,8 +25,8 @@ export interface TableColumnOption {
   defaultVisible?: boolean;
 }
 
-/** localStorage 键前缀（统一前缀便于清理与排查） */
-const STORAGE_PREFIX = 'ly-admin:columns:';
+/** storage 键前缀片段（最终键为 ly_admin_ + columns:<storageKey>） */
+const STORAGE_PREFIX = 'columns:';
 
 export function useTableColumns(storageKey: string, columns: TableColumnOption[]) {
   /** 默认可见性（列定义即默认值） */
@@ -38,35 +41,21 @@ export function useTableColumns(storageKey: string, columns: TableColumnOption[]
   /** 读取已保存配置：只接受当前列定义里存在的键，其余忽略 */
   function load(): Record<string, boolean> {
     const base = defaults();
-    try {
-      const raw = localStorage.getItem(`${STORAGE_PREFIX}${storageKey}`);
-      if (!raw) {
-        return base;
+    // storage 已处理 JSON 解析失败 / 隐私模式降级：一律回落 fallback（此处为 {}）
+    const saved = storage.get<Record<string, unknown>>(`${STORAGE_PREFIX}${storageKey}`, {});
+    for (const [key, value] of Object.entries(saved)) {
+      if (key in base && typeof value === 'boolean') {
+        base[key] = value;
       }
-      const saved: unknown = JSON.parse(raw);
-      if (saved === null || typeof saved !== 'object') {
-        return base;
-      }
-      for (const [key, value] of Object.entries(saved as Record<string, unknown>)) {
-        if (key in base && typeof value === 'boolean') {
-          base[key] = value;
-        }
-      }
-    } catch {
-      // 配置损坏（手工改过 / 隐私模式禁用存储）不该影响页面渲染，退回默认
     }
     return base;
   }
 
   const visible = ref<Record<string, boolean>>(load());
 
-  /** 持久化（写失败忽略：隐私模式下 localStorage 可能直接抛错） */
+  /** 持久化（storage 内部已兜住写失败：隐私模式降级为内存，会话内仍生效） */
   function persist(): void {
-    try {
-      localStorage.setItem(`${STORAGE_PREFIX}${storageKey}`, JSON.stringify(visible.value));
-    } catch {
-      // 忽略
-    }
+    storage.set(`${STORAGE_PREFIX}${storageKey}`, visible.value);
   }
 
   /** 该列当前是否显示（未声明的列默认显示，避免漏配导致列消失） */
@@ -87,11 +76,7 @@ export function useTableColumns(storageKey: string, columns: TableColumnOption[]
   /** 恢复默认（清掉持久化配置） */
   function reset(): void {
     visible.value = defaults();
-    try {
-      localStorage.removeItem(`${STORAGE_PREFIX}${storageKey}`);
-    } catch {
-      // 忽略
-    }
+    storage.remove(`${STORAGE_PREFIX}${storageKey}`);
   }
 
   /**
