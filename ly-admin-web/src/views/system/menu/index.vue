@@ -92,7 +92,16 @@ onMounted(() => {
   <!-- 保持单根：AppMain 的 <transition> 要求页面只有一个根元素 -->
   <div class="menu-page">
     <!-- 树表不分页：showPagination 关掉后仍保留统一骨架 -->
-    <TablePage title="菜单列表" :loading="loading" :total="menuCount" :show-pagination="false">
+    <TablePage
+      title="菜单列表"
+      :loading="loading"
+      :total="menuCount"
+      :show-pagination="false"
+      :data="menuTree"
+      row-key="id"
+      :tree-props="{ children: 'children' }"
+      default-expand-all
+    >
       <template #toolbar>
         <div class="flex flex-wrap items-center gap-2">
           <el-button @click="loadTree">
@@ -106,60 +115,58 @@ onMounted(() => {
         </div>
       </template>
 
-      <el-table :data="menuTree" row-key="id" :tree-props="{ children: 'children' }" default-expand-all border>
-        <el-table-column prop="menuName" label="菜单名称" min-width="180" />
-        <el-table-column prop="menuNameEn" label="英文名称" min-width="140" show-overflow-tooltip />
-        <el-table-column label="类型" width="90" align="center">
-          <template #default="{ row }">
-            <el-tag :type="typeTagType(row.menuType)" size="small">
-              {{ typeLabel(row.menuType) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="图标" width="80" align="center">
-          <template #default="{ row }">
-            <el-icon v-if="row.icon" aria-hidden="true"><i :class="`bi bi-${row.icon}`" /></el-icon>
-          </template>
-        </el-table-column>
-        <el-table-column prop="path" label="路由路径" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="component" label="组件路径" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="permission" label="权限标识" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="sort" label="排序" width="80" align="center" />
-        <el-table-column label="显示" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.visible === 1 ? 'success' : 'info'" size="small">
-              {{ row.visible === 1 ? '显示' : '隐藏' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="80" align="center">
-          <template #default="{ row }">
-            <DictTag dict-type="sys_common_status" :value="row.status" />
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="hasPermission(['system:menu:edit', 'system:menu:remove'])"
-          label="操作"
-          width="150"
-          fixed="right"
-        >
-          <template #default="{ row }">
-            <div class="table-action">
-              <el-button v-permission="'system:menu:edit'" type="primary" link @click="handleEdit(row as MenuNode)">
-                编辑
-              </el-button>
-              <ConfirmButton
-                v-permission="'system:menu:remove'"
-                text="删除"
-                type="danger"
-                link
-                :name="(row as MenuNode).menuName"
-                :on-confirm="() => handleDelete(row as MenuNode)"
-              />
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-table-column prop="menuName" label="菜单名称" min-width="180" />
+      <el-table-column prop="menuNameEn" label="英文名称" min-width="140" show-overflow-tooltip />
+      <el-table-column label="类型" width="90" align="center">
+        <template #default="{ row }">
+          <el-tag :type="typeTagType(row.menuType)" size="small">
+            {{ typeLabel(row.menuType) }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="图标" width="80" align="center">
+        <template #default="{ row }">
+          <el-icon v-if="row.icon" aria-hidden="true"><i :class="`bi bi-${row.icon}`" /></el-icon>
+        </template>
+      </el-table-column>
+      <el-table-column prop="path" label="路由路径" min-width="150" show-overflow-tooltip />
+      <el-table-column prop="component" label="组件路径" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="permission" label="权限标识" min-width="160" show-overflow-tooltip />
+      <el-table-column prop="sort" label="排序" width="80" align="center" />
+      <el-table-column label="显示" width="80" align="center">
+        <template #default="{ row }">
+          <el-tag :type="row.visible === 1 ? 'success' : 'info'" size="small">
+            {{ row.visible === 1 ? '显示' : '隐藏' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" width="80" align="center">
+        <template #default="{ row }">
+          <DictTag dict-type="sys_common_status" :value="row.status" />
+        </template>
+      </el-table-column>
+      <el-table-column
+        v-if="hasPermission(['system:menu:edit', 'system:menu:remove'])"
+        label="操作"
+        width="150"
+        fixed="right"
+      >
+        <template #default="{ row }">
+          <div class="table-action">
+            <el-button v-permission="'system:menu:edit'" type="primary" link @click="handleEdit(row as MenuNode)">
+              编辑
+            </el-button>
+            <ConfirmButton
+              v-permission="'system:menu:remove'"
+              text="删除"
+              type="danger"
+              link
+              :name="(row as MenuNode).menuName"
+              :on-confirm="() => handleDelete(row as MenuNode)"
+            />
+          </div>
+        </template>
+      </el-table-column>
     </TablePage>
 
     <MenuForm v-model="formVisible" :menu-id="editId" @success="loadTree" />

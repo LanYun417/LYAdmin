@@ -317,67 +317,65 @@ onMounted(() => {
         </el-button>
       </template>
 
-      <el-table :data="fileList" border>
-        <el-table-column label="预览" width="88" align="center">
-          <template #default="{ row }">
-            <el-image
-              v-if="row.mimeType?.startsWith('image/')"
-              class="block w-12 h-12 overflow-hidden border border-line-lighter rounded-md cursor-zoom-in"
-              :src="withUploadToken(thumbUrl(row.fileUrl))"
-              :preview-src-list="[withUploadToken(row.fileUrl)]"
-              preview-teleported
-              fit="cover"
-              lazy
-            >
-              <template #error>
-                <div class="w-full h-full flex-center text-[22px] text-muted bg-fill-light rounded-md">
-                  <el-icon aria-hidden="true"><i class="bi bi-file-earmark-image" /></el-icon>
-                </div>
-              </template>
-            </el-image>
-            <div
-              v-else
-              class="w-12 h-12 flex-center text-[22px] text-muted bg-fill-light border border-line-lighter rounded-md"
-            >
-              <el-icon aria-hidden="true"><i class="bi bi-file-earmark" /></el-icon>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="originName" label="文件名" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="mimeType" label="类型" width="160" show-overflow-tooltip />
-        <el-table-column label="大小" width="110">
-          <template #default="{ row }">{{ formatFileSize(row.size) }}</template>
-        </el-table-column>
-        <el-table-column label="业务归属" width="180" show-overflow-tooltip>
-          <template #default="{ row }">
-            <span v-if="row.bizType"
-              >{{ row.bizType }}<span v-if="row.bizId"> / #{{ row.bizId }}</span></span
-            >
-            <span v-else class="text-faint">-</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="上传时间" width="180">
-          <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
-          <template #default="{ row }">
-            <el-link type="primary" :href="withUploadToken(row.fileUrl)" target="_blank" rel="noopener" class="mr-3">
-              查看
-            </el-link>
-            <el-button v-permission="'file:download'" type="success" link @click="handleDownload(row as FileItem)">
-              下载
-            </el-button>
-            <ConfirmButton
-              v-permission="'file:remove'"
-              text="删除"
-              type="danger"
-              link
-              :name="(row as FileItem).originName"
-              :on-confirm="() => handleDelete(row as FileItem)"
-            />
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-table-column label="预览" width="88" align="center">
+        <template #default="{ row }">
+          <el-image
+            v-if="row.mimeType?.startsWith('image/')"
+            class="block w-12 h-12 overflow-hidden border border-line-lighter rounded-md cursor-zoom-in"
+            :src="withUploadToken(thumbUrl(row.fileUrl))"
+            :preview-src-list="[withUploadToken(row.fileUrl)]"
+            preview-teleported
+            fit="cover"
+            lazy
+          >
+            <template #error>
+              <div class="w-full h-full flex-center text-[22px] text-muted bg-fill-light rounded-md">
+                <el-icon aria-hidden="true"><i class="bi bi-file-earmark-image" /></el-icon>
+              </div>
+            </template>
+          </el-image>
+          <div
+            v-else
+            class="w-12 h-12 flex-center text-[22px] text-muted bg-fill-light border border-line-lighter rounded-md"
+          >
+            <el-icon aria-hidden="true"><i class="bi bi-file-earmark" /></el-icon>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column prop="originName" label="文件名" min-width="200" show-overflow-tooltip />
+      <el-table-column prop="mimeType" label="类型" width="160" show-overflow-tooltip />
+      <el-table-column label="大小" width="110">
+        <template #default="{ row }">{{ formatFileSize(row.size) }}</template>
+      </el-table-column>
+      <el-table-column label="业务归属" width="180" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span v-if="row.bizType"
+            >{{ row.bizType }}<span v-if="row.bizId"> / #{{ row.bizId }}</span></span
+          >
+          <span v-else class="text-faint">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="上传时间" width="180">
+        <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="230" fixed="right">
+        <template #default="{ row }">
+          <el-link type="primary" :href="withUploadToken(row.fileUrl)" target="_blank" rel="noopener" class="mr-3">
+            查看
+          </el-link>
+          <el-button v-permission="'file:download'" type="success" link @click="handleDownload(row as FileItem)">
+            下载
+          </el-button>
+          <ConfirmButton
+            v-permission="'file:remove'"
+            text="删除"
+            type="danger"
+            link
+            :name="(row as FileItem).originName"
+            :on-confirm="() => handleDelete(row as FileItem)"
+          />
+        </template>
+      </el-table-column>
     </TablePage>
 
     <ChunkUploadDialog v-model="chunkDialogVisible" @uploaded="handleChunkUploaded" />

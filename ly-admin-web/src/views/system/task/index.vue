@@ -76,7 +76,7 @@ async function handleRun(row: TaskItem): Promise<void> {
   <!-- 保持单根：AppMain 的 <transition> 要求页面只有一个根元素 -->
   <div class="system-task-page">
     <!-- 任务列表不分页：showPagination 关掉后仍保留统一骨架 -->
-    <TablePage title="定时任务" :loading="loading" :total="list.length" :show-pagination="false">
+    <TablePage title="定时任务" :loading="loading" :total="list.length" :show-pagination="false" :data="list">
       <template #toolbar>
         <el-button @click="getList">
           <template #icon><i class="bi bi-arrow-clockwise" /></template>
@@ -84,58 +84,56 @@ async function handleRun(row: TaskItem): Promise<void> {
         </el-button>
       </template>
 
-      <el-table :data="list">
-        <el-table-column label="任务名称" min-width="150">
-          <template #default="{ row }">
-            <div class="font-medium text-ink">{{ row.title }}</div>
-            <div class="mt-0.5 text-xs text-faint">{{ row.name }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="说明" prop="description" min-width="240" show-overflow-tooltip />
-        <el-table-column label="调度表达式" width="150">
-          <template #default="{ row }">
-            <code class="rounded bg-fill-light px-1.5 py-0.5 text-xs text-ink-regular">{{ row.cron }}</code>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="!row.enabled" type="info" size="small">已停用</el-tag>
-            <el-tag v-else-if="row.running" type="warning" size="small">执行中</el-tag>
-            <el-tag v-else type="success" size="small">运行中</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="下次执行" width="170">
-          <template #default="{ row }">
-            <span v-if="row.nextRunAt">{{ formatDateTime(row.nextRunAt) }}</span>
-            <span v-else class="text-faint">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="上次执行" width="180">
-          <template #default="{ row }">
-            <div v-if="row.lastRun" class="flex items-center gap-1.5">
-              <el-tag :type="STATUS_TAG[row.lastRun.status]?.type ?? 'primary'" size="small">
-                {{ STATUS_TAG[row.lastRun.status]?.label ?? '未知' }}
-              </el-tag>
-              <span class="text-xs text-muted">{{ formatDateTime(row.lastRun.startedAt) }}</span>
-            </div>
-            <span v-else class="text-faint">从未执行</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right" align="center">
-          <template #default="{ row }">
-            <el-button type="primary" link @click="handleViewLogs(row as TaskItem)">执行记录</el-button>
-            <ConfirmButton
-              v-permission="'system:task:run'"
-              text="立即执行"
-              type="success"
-              link
-              :name="(row as TaskItem).title"
-              :disabled="!row.enabled || row.running"
-              :on-confirm="() => handleRun(row as TaskItem)"
-            />
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-table-column label="任务名称" min-width="150">
+        <template #default="{ row }">
+          <div class="font-medium text-ink">{{ row.title }}</div>
+          <div class="mt-0.5 text-xs text-faint">{{ row.name }}</div>
+        </template>
+      </el-table-column>
+      <el-table-column label="说明" prop="description" min-width="240" show-overflow-tooltip />
+      <el-table-column label="调度表达式" width="150">
+        <template #default="{ row }">
+          <code class="rounded bg-fill-light px-1.5 py-0.5 text-xs text-ink-regular">{{ row.cron }}</code>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" width="100" align="center">
+        <template #default="{ row }">
+          <el-tag v-if="!row.enabled" type="info" size="small">已停用</el-tag>
+          <el-tag v-else-if="row.running" type="warning" size="small">执行中</el-tag>
+          <el-tag v-else type="success" size="small">运行中</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="下次执行" width="170">
+        <template #default="{ row }">
+          <span v-if="row.nextRunAt">{{ formatDateTime(row.nextRunAt) }}</span>
+          <span v-else class="text-faint">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="上次执行" width="180">
+        <template #default="{ row }">
+          <div v-if="row.lastRun" class="flex items-center gap-1.5">
+            <el-tag :type="STATUS_TAG[row.lastRun.status]?.type ?? 'primary'" size="small">
+              {{ STATUS_TAG[row.lastRun.status]?.label ?? '未知' }}
+            </el-tag>
+            <span class="text-xs text-muted">{{ formatDateTime(row.lastRun.startedAt) }}</span>
+          </div>
+          <span v-else class="text-faint">从未执行</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="170" fixed="right" align="center">
+        <template #default="{ row }">
+          <el-button type="primary" link @click="handleViewLogs(row as TaskItem)">执行记录</el-button>
+          <ConfirmButton
+            v-permission="'system:task:run'"
+            text="立即执行"
+            type="success"
+            link
+            :name="(row as TaskItem).title"
+            :disabled="!row.enabled || row.running"
+            :on-confirm="() => handleRun(row as TaskItem)"
+          />
+        </template>
+      </el-table-column>
     </TablePage>
 
     <TaskLogDrawer v-model="logVisible" :task-name="logTaskName" :task-title="logTaskTitle" />

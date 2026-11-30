@@ -29,7 +29,9 @@ const STATIC_MENUS: MenuNode[] = [
     menuNameEn: 'Components',
     menuType: 'M',
     path: '/gallery',
-    icon: 'bi-grid-1x2',
+    // ⚠️ icon 值**不带 bi- 前缀**：SidebarItem 渲染 `bi bi-${item.icon}`，
+    // 带前缀会拼出 bi-bi-grid-1x2 导致图标不显示（踩过）。
+    icon: 'grid-1x2',
     sort: 9999,
     visible: 1,
     status: 1,

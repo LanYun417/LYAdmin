@@ -83,6 +83,10 @@ onMounted(() => {
       :loading="loading"
       :total="typeCounts.dept + typeCounts.post"
       :show-pagination="false"
+      :data="deptTree"
+      row-key="id"
+      :tree-props="{ children: 'children' }"
+      default-expand-all
     >
       <template #toolbar>
         <div class="flex flex-wrap items-center gap-2">
@@ -99,47 +103,45 @@ onMounted(() => {
         </div>
       </template>
 
-      <el-table :data="deptTree" row-key="id" :tree-props="{ children: 'children' }" default-expand-all border>
-        <el-table-column prop="deptName" label="名称" min-width="180" />
-        <el-table-column label="类型" width="90" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.deptType === 2 ? 'warning' : 'primary'" size="small">
-              {{ row.deptType === 2 ? '岗位' : '部门' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="leader" label="负责人" min-width="120" show-overflow-tooltip />
-        <el-table-column prop="phone" label="联系电话" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="sort" label="排序" width="80" align="center" />
-        <el-table-column label="状态" width="90" align="center">
-          <template #default="{ row }">
-            <DictTag dict-type="sys_common_status" :value="row.status" />
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="hasPermission(['system:dept:edit', 'system:dept:remove'])"
-          label="操作"
-          width="150"
-          fixed="right"
-        >
-          <template #default="{ row }">
-            <div class="table-action">
-              <el-button v-permission="'system:dept:edit'" type="primary" link @click="handleEdit(row as DeptNode)">
-                编辑
-              </el-button>
-              <ConfirmButton
-                v-permission="'system:dept:remove'"
-                text="删除"
-                type="danger"
-                link
-                :name="(row as DeptNode).deptName"
-                :on-confirm="() => handleDelete(row as DeptNode)"
-              />
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-table-column prop="deptName" label="名称" min-width="180" />
+      <el-table-column label="类型" width="90" align="center">
+        <template #default="{ row }">
+          <el-tag :type="row.deptType === 2 ? 'warning' : 'primary'" size="small">
+            {{ row.deptType === 2 ? '岗位' : '部门' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="leader" label="负责人" min-width="120" show-overflow-tooltip />
+      <el-table-column prop="phone" label="联系电话" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="sort" label="排序" width="80" align="center" />
+      <el-table-column label="状态" width="90" align="center">
+        <template #default="{ row }">
+          <DictTag dict-type="sys_common_status" :value="row.status" />
+        </template>
+      </el-table-column>
+      <el-table-column
+        v-if="hasPermission(['system:dept:edit', 'system:dept:remove'])"
+        label="操作"
+        width="150"
+        fixed="right"
+      >
+        <template #default="{ row }">
+          <div class="table-action">
+            <el-button v-permission="'system:dept:edit'" type="primary" link @click="handleEdit(row as DeptNode)">
+              编辑
+            </el-button>
+            <ConfirmButton
+              v-permission="'system:dept:remove'"
+              text="删除"
+              type="danger"
+              link
+              :name="(row as DeptNode).deptName"
+              :on-confirm="() => handleDelete(row as DeptNode)"
+            />
+          </div>
+        </template>
+      </el-table-column>
     </TablePage>
 
     <DeptForm v-model="formVisible" :dept-id="editId" @success="loadTree" />
