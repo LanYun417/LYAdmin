@@ -38,7 +38,7 @@ const store = {
       return row;
     }),
     update: vi.fn(async (args: { data: Record<string, unknown> }) => {
-      Object.assign(row, args.data);
+      Object.assign(row!, args.data);
       return row;
     }),
     deleteMany: vi.fn(async () => ({ count: 1 })),
