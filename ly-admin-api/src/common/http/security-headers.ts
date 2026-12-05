@@ -17,7 +17,9 @@
  * - `Strict-Transport-Security`：仅在 `SECURITY_HSTS` / production 时下发
  *   （HTTP 部署下浏览器本就忽略，但避免误导运维）；
  * - `Content-Security-Policy`：**默认不下发**，需用 `CSP_POLICY` 显式配置。原因是前端为 SPA，
- *   Element Plus 与 Tailwind 会写内联样式，ECharts 用 canvas，过严策略会白屏。
+ *   Element Plus 与 Tailwind 会写内联样式，ECharts 用 canvas，过严策略会白屏；
+ * - `Content-Security-Policy-Report-Only`：**默认不下发**，用 `CSP_REPORT_ONLY` 配置观察策略。
+ *   只上报违规、不拦截资源，是正式启用 CSP 前的安全过渡手段。
  *
  * 不下发 `Cross-Origin-Resource-Policy`：它会影响 `/static` 资源的跨站引用，
  * 而静态资源是否可访问已由静态鉴权 + 防盗链决定，不在这里叠加一层易误伤的策略。
@@ -51,6 +53,15 @@ export function securityHeaders(): (req: Request, res: Response, next: NextFunct
     }
     if (config.security.csp) {
       res.setHeader('Content-Security-Policy', config.security.csp);
+    }
+    if (config.security.cspReportOnly) {
+      // 自动追加 report-uri（除非策略里已自带），指向本服务的免登录上报端点。
+      // 观察模式只上报不拦截，即使策略写错也不会影响页面渲染。
+      const policy = config.security.cspReportOnly;
+      const withReportUri = /report-uri\s+/.test(policy)
+        ? policy
+        : `${policy.replace(/;\s*$/, '')}; report-uri /api/security/csp-report`;
+      res.setHeader('Content-Security-Policy-Report-Only', withReportUri);
     }
     next();
   };

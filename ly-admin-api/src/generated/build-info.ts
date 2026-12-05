@@ -6,10 +6,10 @@
  */
 export const BUILD_INFO = {
   "version": "1.0.0",
-  "commit": "9e5d50c24ec36847446d86c65a1d355b83b79596",
-  "shortCommit": "9e5d50c",
+  "commit": "067c3e21d0f24c2cc425d1290ed5dde914f53ebb",
+  "shortCommit": "067c3e2",
   "branch": "main",
-  "buildTime": "2026-11-30T01:47:41.664Z",
+  "buildTime": "2026-12-05T14:38:34.644Z",
   "node": "v24.22.3"
 } as const;
 

@@ -16,6 +16,7 @@
     "stylelint:fix": "stylelint \"**/*.{css,scss,vue}\" --fix",
     "guard:deps": "node scripts/deps-guard.mjs",
     "guard:deps:update": "node scripts/deps-guard.mjs --update",
+    "guard:audit": "node scripts/deps-audit.mjs",
     "guard:imports": "node scripts/check-tracked-imports.mjs",
     "guard:locale": "node scripts/check-locale-keys.mjs",
     "guard:bundle": "node scripts/bundle-budget.mjs",

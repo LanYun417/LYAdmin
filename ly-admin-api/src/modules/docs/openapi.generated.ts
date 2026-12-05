@@ -74,6 +74,30 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       "name": "SSO 配置"
     },
     {
+      "name": "安全中心"
+    },
+    {
+      "name": "部门/岗位管理"
+    },
+    {
+      "name": "告警中心"
+    },
+    {
+      "name": "开放 API"
+    },
+    {
+      "name": "任务队列"
+    },
+    {
+      "name": "数据导入"
+    },
+    {
+      "name": "下载中心"
+    },
+    {
+      "name": "CspReport"
+    },
+    {
       "name": "IP 访问控制"
     },
     {
@@ -81,27 +105,6 @@ export const OPENAPI_DOC: Record<string, unknown> = {
     },
     {
       "name": "Sse"
-    },
-    {
-      "name": "下载中心"
-    },
-    {
-      "name": "任务队列"
-    },
-    {
-      "name": "告警中心"
-    },
-    {
-      "name": "安全中心"
-    },
-    {
-      "name": "开放 API"
-    },
-    {
-      "name": "数据导入"
-    },
-    {
-      "name": "部门/岗位管理"
     }
   ],
   "paths": {
@@ -8542,29 +8545,325 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         }
       }
     },
-    "/api/ip-rules": {
+    "/api/mfa/status": {
       "get": {
         "tags": [
-          "IP 访问控制"
+          "安全中心"
         ],
-        "summary": "规则分页列表",
-        "operationId": "get__api_ip_rules",
+        "summary": "当前 MFA 状态",
+        "operationId": "get__api_mfa_status",
         "parameters": [
           {
-            "name": "ip",
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mfa/disable": {
+      "post": {
+        "tags": [
+          "安全中心"
+        ],
+        "summary": "解绑（需登录口令）",
+        "operationId": "post__api_mfa_disable",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaDisableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MfaDisableDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mfa/enable": {
+      "post": {
+        "tags": [
+          "安全中心"
+        ],
+        "summary": "确认绑定：校验动态码后启用，返回一次性恢复码",
+        "operationId": "post__api_mfa_enable",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaEnableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MfaEnableDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mfa/setup": {
+      "post": {
+        "tags": [
+          "安全中心"
+        ],
+        "summary": "开始绑定：返回种子与 otpauth URL（需登录口令）",
+        "operationId": "post__api_mfa_setup",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaSetupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MfaSetupDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/mfa/recovery": {
+      "put": {
+        "tags": [
+          "安全中心"
+        ],
+        "summary": "重新签发恢复码（需一次动态码校验，旧码作废）",
+        "operationId": "put__api_mfa_recovery",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaEnableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MfaEnableDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/depts": {
+      "get": {
+        "tags": [
+          "部门/岗位管理"
+        ],
+        "summary": "部门列表（tree=1 时返回树）",
+        "operationId": "get__api_depts",
+        "parameters": [
+          {
+            "name": "deptName",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string"
-            },
-            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
-          },
-          {
-            "name": "ruleType",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
             },
             "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
           },
@@ -8578,6 +8877,15 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
           },
           {
+            "name": "tree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -8655,16 +8963,16 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       },
       "post": {
         "tags": [
-          "IP 访问控制"
+          "部门/岗位管理"
         ],
-        "summary": "新增规则",
-        "operationId": "post__api_ip_rules",
+        "summary": "新增部门",
+        "operationId": "post__api_depts",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateIpRuleDto"
+                "$ref": "#/components/schemas/DeptUpsertDto"
               }
             }
           }
@@ -8687,7 +8995,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "example": "success"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/CreateIpRuleDto"
+                      "$ref": "#/components/schemas/DeptUpsertDto"
                     }
                   },
                   "required": [
@@ -8707,13 +9015,13 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
-    "/api/ip-rules/{id}": {
+    "/api/depts/{id}": {
       "get": {
         "tags": [
-          "IP 访问控制"
+          "部门/岗位管理"
         ],
-        "summary": "规则详情",
-        "operationId": "get__api_ip_rules__id",
+        "summary": "部门详情",
+        "operationId": "get__api_depts__id",
         "parameters": [
           {
             "name": "id",
@@ -8782,10 +9090,10 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       },
       "put": {
         "tags": [
-          "IP 访问控制"
+          "部门/岗位管理"
         ],
-        "summary": "编辑规则（IP 不可改）",
-        "operationId": "put__api_ip_rules__id",
+        "summary": "编辑部门",
+        "operationId": "put__api_depts__id",
         "parameters": [
           {
             "name": "id",
@@ -8802,7 +9110,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateIpRuleDto"
+                "$ref": "#/components/schemas/DeptUpsertDto"
               }
             }
           }
@@ -8825,7 +9133,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "example": "success"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/UpdateIpRuleDto"
+                      "$ref": "#/components/schemas/DeptUpsertDto"
                     }
                   },
                   "required": [
@@ -8846,10 +9154,10 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       },
       "delete": {
         "tags": [
-          "IP 访问控制"
+          "部门/岗位管理"
         ],
-        "summary": "删除规则",
-        "operationId": "delete__api_ip_rules__id",
+        "summary": "删除部门",
+        "operationId": "delete__api_depts__id",
         "parameters": [
           {
             "name": "id",
@@ -8897,121 +9205,13 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
-    "/api/ip-rules/{id}/hit-reset": {
-      "put": {
-        "tags": [
-          "IP 访问控制"
-        ],
-        "summary": "清空命中计数",
-        "operationId": "put__api_ip_rules__id_hit_reset",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "路径参数 id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/ip-rules/{id}/status": {
-      "put": {
-        "tags": [
-          "IP 访问控制"
-        ],
-        "summary": "启停规则",
-        "operationId": "put__api_ip_rules__id_status",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "路径参数 id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/ldap/config": {
+    "/api/depts/tree": {
       "get": {
         "tags": [
-          "LDAP"
+          "部门/岗位管理"
         ],
-        "summary": "配置视图（bindPassword 只回「是否已设置」）",
-        "operationId": "get__api_ldap_config",
+        "summary": "完整部门树（上级选择）",
+        "operationId": "get__api_depts_tree",
         "parameters": [
           {
             "name": "page",
@@ -9072,836 +9272,6 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                         }
                       }
                     }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "LDAP"
-        ],
-        "summary": "保存配置（停用时允许留空，见服务的校验口径）",
-        "operationId": "put__api_ldap_config",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveLdapConfigDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/SaveLdapConfigDto"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "LDAP"
-        ],
-        "summary": "清空配置（整行删除，回到「未配置 + 停用」初始态；含口令一并抹除）",
-        "operationId": "delete__api_ldap_config",
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/ldap/test": {
-      "post": {
-        "tags": [
-          "LDAP"
-        ],
-        "summary": "用已保存配置测试连接（只读：不落库）",
-        "operationId": "post__api_ldap_test",
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/ldap/test-preview": {
-      "post": {
-        "tags": [
-          "LDAP"
-        ],
-        "summary": "用表单里的参数测试连接（保存前校验，不落库）",
-        "operationId": "post__api_ldap_test_preview",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TestLdapConfigDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/TestLdapConfigDto"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/sse/online-count": {
-      "get": {
-        "tags": [
-          "Sse"
-        ],
-        "summary": "当前在线连接数（健康检查用：前端可对比判断 SSE 是否已断）",
-        "operationId": "get__api_sse_online_count",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 1
-            },
-            "description": "页码"
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 10
-            },
-            "description": "每页条数"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "list": {
-                          "type": "array",
-                          "items": {}
-                        },
-                        "total": {
-                          "type": "integer",
-                          "example": 0
-                        },
-                        "page": {
-                          "type": "integer",
-                          "example": 1
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "example": 10
-                        }
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/sse/stream": {
-      "get": {
-        "tags": [
-          "Sse"
-        ],
-        "summary": "SSE 连接入口：`GET /sse/stream?token=<accessToken>`。 前端 `new EventSource(url)` 即可；断线由浏览器自动重连（onerror 里兜底退避）",
-        "operationId": "get__api_sse_stream",
-        "responses": {
-          "200": {
-            "description": "文件流（CSV / ZIP / 附件），响应体为二进制，无 JSON 信封",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/sse/topics": {
-      "post": {
-        "tags": [
-          "Sse"
-        ],
-        "summary": "订阅 / 退订主题（当前仅 metrics；前端监控页挂载/卸载时调用）",
-        "operationId": "post__api_sse_topics",
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/export-tasks": {
-      "get": {
-        "tags": [
-          "下载中心"
-        ],
-        "summary": "我的导出任务（分页）",
-        "operationId": "get__api_export_tasks",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "example": 1
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "example": 1
-            }
-          },
-          {
-            "name": "module",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "example": "示例值"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "list": {
-                          "type": "array",
-                          "items": {}
-                        },
-                        "total": {
-                          "type": "integer",
-                          "example": 0
-                        },
-                        "page": {
-                          "type": "integer",
-                          "example": 1
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "example": 10
-                        }
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "下载中心"
-        ],
-        "summary": "创建导出任务（秒回；生成与通知在后台进行）",
-        "operationId": "post__api_export_tasks",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateExportTaskDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/CreateExportTaskDto"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/export-tasks/{id}/download": {
-      "get": {
-        "tags": [
-          "下载中心"
-        ],
-        "summary": "下载导出文件（res.download 底层 send 库，Range 断点续传天然支持）",
-        "operationId": "get__api_export_tasks__id_download",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "路径参数 id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "文件流（CSV / ZIP / 附件），响应体为二进制，无 JSON 信封",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/export-tasks/{id}": {
-      "delete": {
-        "tags": [
-          "下载中心"
-        ],
-        "summary": "删除任务（记录与文件一并删除）",
-        "operationId": "delete__api_export_tasks__id",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "路径参数 id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/queue/jobs": {
-      "get": {
-        "tags": [
-          "任务队列"
-        ],
-        "summary": "任务分页列表",
-        "operationId": "get__api_queue_jobs",
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "example": "示例值"
-            }
-          },
-          {
-            "name": "type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "example": "示例值"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "example": 1
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "number",
-              "example": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "list": {
-                          "type": "array",
-                          "items": {}
-                        },
-                        "total": {
-                          "type": "integer",
-                          "example": 0
-                        },
-                        "page": {
-                          "type": "integer",
-                          "example": 1
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "example": 10
-                        }
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "任务队列"
-        ],
-        "summary": "入队（幂等键命中时直接返回已有任务，不重复执行）",
-        "operationId": "post__api_queue_jobs",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnqueueJobDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/EnqueueJobDto"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/queue/consume": {
-      "post": {
-        "tags": [
-          "任务队列"
-        ],
-        "summary": "手动触发一次消费（运维排障用，绕过调度周期）",
-        "operationId": "post__api_queue_consume",
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/queue/jobs/{id}/replay": {
-      "put": {
-        "tags": [
-          "任务队列"
-        ],
-        "summary": "重放（dead / done → pending 重新执行）",
-        "operationId": "put__api_queue_jobs__id_replay",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "路径参数 id"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {}
                   },
                   "required": [
                     "code",
@@ -10695,311 +10065,6 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "example": "success"
                     },
                     "data": {}
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/mfa/status": {
-      "get": {
-        "tags": [
-          "安全中心"
-        ],
-        "summary": "当前 MFA 状态",
-        "operationId": "get__api_mfa_status",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 1
-            },
-            "description": "页码"
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 10
-            },
-            "description": "每页条数"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "list": {
-                          "type": "array",
-                          "items": {}
-                        },
-                        "total": {
-                          "type": "integer",
-                          "example": 0
-                        },
-                        "page": {
-                          "type": "integer",
-                          "example": 1
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "example": 10
-                        }
-                      }
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/mfa/disable": {
-      "post": {
-        "tags": [
-          "安全中心"
-        ],
-        "summary": "解绑（需登录口令）",
-        "operationId": "post__api_mfa_disable",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MfaDisableDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MfaDisableDto"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/mfa/enable": {
-      "post": {
-        "tags": [
-          "安全中心"
-        ],
-        "summary": "确认绑定：校验动态码后启用，返回一次性恢复码",
-        "operationId": "post__api_mfa_enable",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MfaEnableDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MfaEnableDto"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/mfa/setup": {
-      "post": {
-        "tags": [
-          "安全中心"
-        ],
-        "summary": "开始绑定：返回种子与 otpauth URL（需登录口令）",
-        "operationId": "post__api_mfa_setup",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MfaSetupDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MfaSetupDto"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/mfa/recovery": {
-      "put": {
-        "tags": [
-          "安全中心"
-        ],
-        "summary": "重新签发恢复码（需一次动态码校验，旧码作废）",
-        "operationId": "put__api_mfa_recovery",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MfaEnableDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "成功（统一信封 { code, message, data }）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0,
-                      "description": "业务码，0 表示成功"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "success"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/MfaEnableDto"
-                    }
                   },
                   "required": [
                     "code",
@@ -11890,6 +10955,257 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
+    "/api/queue/jobs": {
+      "get": {
+        "tags": [
+          "任务队列"
+        ],
+        "summary": "任务分页列表",
+        "operationId": "get__api_queue_jobs",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "示例值"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "示例值"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "example": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "任务队列"
+        ],
+        "summary": "入队（幂等键命中时直接返回已有任务，不重复执行）",
+        "operationId": "post__api_queue_jobs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnqueueJobDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/EnqueueJobDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/consume": {
+      "post": {
+        "tags": [
+          "任务队列"
+        ],
+        "summary": "手动触发一次消费（运维排障用，绕过调度周期）",
+        "operationId": "post__api_queue_consume",
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/queue/jobs/{id}/replay": {
+      "put": {
+        "tags": [
+          "任务队列"
+        ],
+        "summary": "重放（dead / done → pending 重新执行）",
+        "operationId": "put__api_queue_jobs__id_replay",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/import/records": {
       "get": {
         "tags": [
@@ -12130,20 +11446,303 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
-    "/api/depts": {
+    "/api/export-tasks": {
       "get": {
         "tags": [
-          "部门/岗位管理"
+          "下载中心"
         ],
-        "summary": "部门列表（tree=1 时返回树）",
-        "operationId": "get__api_depts",
+        "summary": "我的导出任务（分页）",
+        "operationId": "get__api_export_tasks",
         "parameters": [
           {
-            "name": "deptName",
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "example": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "example": 1
+            }
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "示例值"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "下载中心"
+        ],
+        "summary": "创建导出任务（秒回；生成与通知在后台进行）",
+        "operationId": "post__api_export_tasks",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExportTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CreateExportTaskDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/export-tasks/{id}/download": {
+      "get": {
+        "tags": [
+          "下载中心"
+        ],
+        "summary": "下载导出文件（res.download 底层 send 库，Range 断点续传天然支持）",
+        "operationId": "get__api_export_tasks__id_download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文件流（CSV / ZIP / 附件），响应体为二进制，无 JSON 信封",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/export-tasks/{id}": {
+      "delete": {
+        "tags": [
+          "下载中心"
+        ],
+        "summary": "删除任务（记录与文件一并删除）",
+        "operationId": "delete__api_export_tasks__id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/security/csp-report": {
+      "post": {
+        "tags": [
+          "CspReport"
+        ],
+        "operationId": "post__api_security_csp_report",
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ip-rules": {
+      "get": {
+        "tags": [
+          "IP 访问控制"
+        ],
+        "summary": "规则分页列表",
+        "operationId": "get__api_ip_rules",
+        "parameters": [
+          {
+            "name": "ip",
             "in": "query",
             "required": false,
             "schema": {
               "type": "string"
+            },
+            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
+          },
+          {
+            "name": "ruleType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
             },
             "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
           },
@@ -12153,15 +11752,6 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "required": false,
             "schema": {
               "type": "integer"
-            },
-            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
-          },
-          {
-            "name": "tree",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
             },
             "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
           },
@@ -12243,16 +11833,16 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       },
       "post": {
         "tags": [
-          "部门/岗位管理"
+          "IP 访问控制"
         ],
-        "summary": "新增部门",
-        "operationId": "post__api_depts",
+        "summary": "新增规则",
+        "operationId": "post__api_ip_rules",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeptUpsertDto"
+                "$ref": "#/components/schemas/CreateIpRuleDto"
               }
             }
           }
@@ -12275,7 +11865,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "example": "success"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/DeptUpsertDto"
+                      "$ref": "#/components/schemas/CreateIpRuleDto"
                     }
                   },
                   "required": [
@@ -12295,13 +11885,13 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
-    "/api/depts/{id}": {
+    "/api/ip-rules/{id}": {
       "get": {
         "tags": [
-          "部门/岗位管理"
+          "IP 访问控制"
         ],
-        "summary": "部门详情",
-        "operationId": "get__api_depts__id",
+        "summary": "规则详情",
+        "operationId": "get__api_ip_rules__id",
         "parameters": [
           {
             "name": "id",
@@ -12370,10 +11960,10 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       },
       "put": {
         "tags": [
-          "部门/岗位管理"
+          "IP 访问控制"
         ],
-        "summary": "编辑部门",
-        "operationId": "put__api_depts__id",
+        "summary": "编辑规则（IP 不可改）",
+        "operationId": "put__api_ip_rules__id",
         "parameters": [
           {
             "name": "id",
@@ -12390,7 +11980,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeptUpsertDto"
+                "$ref": "#/components/schemas/UpdateIpRuleDto"
               }
             }
           }
@@ -12413,7 +12003,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "example": "success"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/DeptUpsertDto"
+                      "$ref": "#/components/schemas/UpdateIpRuleDto"
                     }
                   },
                   "required": [
@@ -12434,10 +12024,10 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       },
       "delete": {
         "tags": [
-          "部门/岗位管理"
+          "IP 访问控制"
         ],
-        "summary": "删除部门",
-        "operationId": "delete__api_depts__id",
+        "summary": "删除规则",
+        "operationId": "delete__api_ip_rules__id",
         "parameters": [
           {
             "name": "id",
@@ -12485,13 +12075,121 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
-    "/api/depts/tree": {
+    "/api/ip-rules/{id}/hit-reset": {
+      "put": {
+        "tags": [
+          "IP 访问控制"
+        ],
+        "summary": "清空命中计数",
+        "operationId": "put__api_ip_rules__id_hit_reset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ip-rules/{id}/status": {
+      "put": {
+        "tags": [
+          "IP 访问控制"
+        ],
+        "summary": "启停规则",
+        "operationId": "put__api_ip_rules__id_status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ldap/config": {
       "get": {
         "tags": [
-          "部门/岗位管理"
+          "LDAP"
         ],
-        "summary": "完整部门树（上级选择）",
-        "operationId": "get__api_depts_tree",
+        "summary": "配置视图（bindPassword 只回「是否已设置」）",
+        "operationId": "get__api_ldap_config",
         "parameters": [
           {
             "name": "page",
@@ -12552,6 +12250,348 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                         }
                       }
                     }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "LDAP"
+        ],
+        "summary": "保存配置（停用时允许留空，见服务的校验口径）",
+        "operationId": "put__api_ldap_config",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLdapConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SaveLdapConfigDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "LDAP"
+        ],
+        "summary": "清空配置（整行删除，回到「未配置 + 停用」初始态；含口令一并抹除）",
+        "operationId": "delete__api_ldap_config",
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ldap/test": {
+      "post": {
+        "tags": [
+          "LDAP"
+        ],
+        "summary": "用已保存配置测试连接（只读：不落库）",
+        "operationId": "post__api_ldap_test",
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ldap/test-preview": {
+      "post": {
+        "tags": [
+          "LDAP"
+        ],
+        "summary": "用表单里的参数测试连接（保存前校验，不落库）",
+        "operationId": "post__api_ldap_test_preview",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestLdapConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TestLdapConfigDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/sse/online-count": {
+      "get": {
+        "tags": [
+          "Sse"
+        ],
+        "summary": "当前在线连接数（健康检查用：前端可对比判断 SSE 是否已断）",
+        "operationId": "get__api_sse_online_count",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/sse/stream": {
+      "get": {
+        "tags": [
+          "Sse"
+        ],
+        "summary": "SSE 连接入口：`GET /sse/stream?token=<accessToken>`。 前端 `new EventSource(url)` 即可；断线由浏览器自动重连（onerror 里兜底退避）",
+        "operationId": "get__api_sse_stream",
+        "responses": {
+          "200": {
+            "description": "文件流（CSV / ZIP / 附件），响应体为二进制，无 JSON 信封",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sse/topics": {
+      "post": {
+        "tags": [
+          "Sse"
+        ],
+        "summary": "订阅 / 退订主题（当前仅 metrics；前端监控页挂载/卸载时调用）",
+        "operationId": "post__api_sse_topics",
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
                   },
                   "required": [
                     "code",
@@ -13566,6 +13606,332 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "ticket"
         ]
       },
+      "MfaDisableDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "example": "123456"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "MfaEnableDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "示例值"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "MfaSetupDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "example": "123456"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "DeptUpsertDto": {
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": "number",
+            "example": 1
+          },
+          "deptType": {
+            "type": "number",
+            "description": "类型：1 部门 / 2 岗位（岗位为叶子节点，不能再挂下级）",
+            "example": 1
+          },
+          "deptName": {
+            "type": "string",
+            "example": "示例部门"
+          },
+          "leader": {
+            "type": "string",
+            "example": "张三"
+          },
+          "phone": {
+            "type": "string",
+            "example": "13800138000"
+          },
+          "email": {
+            "type": "string",
+            "example": "demo@example.com"
+          },
+          "sort": {
+            "type": "number",
+            "example": 1
+          },
+          "status": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "deptType",
+          "deptName"
+        ]
+      },
+      "AlertChannelDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "示例值"
+          },
+          "name": {
+            "type": "string",
+            "example": "log-archive"
+          },
+          "config": {
+            "type": "string",
+            "description": "渠道配置 JSON（邮件 host/port/secure/user/pass/from/to；Webhook 类 webhook/url/secret）",
+            "example": "示例值"
+          },
+          "status": {
+            "type": "number",
+            "example": 1
+          },
+          "sort": {
+            "type": "number",
+            "example": 1
+          },
+          "remark": {
+            "type": "string",
+            "example": "示例备注"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "config"
+        ]
+      },
+      "AlertRuleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "log-archive"
+          },
+          "eventType": {
+            "type": "string",
+            "description": "事件类型（如 export.failed / login.bruteForce / monitor.disk）",
+            "example": "示例值"
+          },
+          "level": {
+            "type": "string",
+            "example": "示例值"
+          },
+          "channelIds": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "渠道 id 列表",
+            "example": []
+          },
+          "cooldownSeconds": {
+            "type": "number",
+            "description": "冷却秒数（0 = 不冷却）",
+            "example": 1
+          },
+          "status": {
+            "type": "number",
+            "example": 1
+          },
+          "remark": {
+            "type": "string",
+            "example": "示例备注"
+          }
+        },
+        "required": [
+          "name",
+          "eventType",
+          "level",
+          "channelIds"
+        ]
+      },
+      "CreateApiKeyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "log-archive"
+          },
+          "userId": {
+            "type": "number",
+            "description": "所属用户 id：Key 以该用户身份调用接口",
+            "example": 1
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "权限范围：空 = 与所属用户一致；否则在其权限内取交集",
+            "example": []
+          },
+          "allowIps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "允许的调用 IP / CIDR；空 = 不限制",
+            "example": []
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "过期时间 ISO 串；缺省 = 永久",
+            "example": "示例值"
+          },
+          "remark": {
+            "type": "string",
+            "example": "示例备注"
+          }
+        },
+        "required": [
+          "name",
+          "userId"
+        ]
+      },
+      "WebhookDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "log-archive"
+          },
+          "url": {
+            "type": "string",
+            "example": "https://example.com"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "订阅事件名列表；空 = 全部事件",
+            "example": []
+          },
+          "secret": {
+            "type": "string",
+            "description": "签名密钥（更新时留空 = 不修改）",
+            "example": "示例值"
+          },
+          "status": {
+            "type": "number",
+            "example": 1
+          },
+          "remark": {
+            "type": "string",
+            "example": "示例备注"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "UpdateApiKeyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "log-archive"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": []
+          },
+          "allowIps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": []
+          },
+          "expiresAt": {
+            "type": "string",
+            "example": "示例值"
+          },
+          "remark": {
+            "type": "string",
+            "example": "示例备注"
+          }
+        }
+      },
+      "EnqueueJobDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "示例值"
+          },
+          "title": {
+            "type": "string",
+            "example": "示例值"
+          },
+          "payload": {
+            "type": "string",
+            "description": "任务负载（处理器按 type 解释）",
+            "example": "示例值"
+          },
+          "idemKey": {
+            "type": "string",
+            "description": "幂等键：同键已在库直接返回已有任务（空 = 不去重）",
+            "example": "示例值"
+          },
+          "maxAttempts": {
+            "type": "number",
+            "description": "最大尝试次数（含首次，默认 3）",
+            "example": 1
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "payload"
+        ]
+      },
+      "CreateExportTaskDto": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string",
+            "description": "导出模块（决定用哪类日志的查询与表头）。",
+            "example": "示例值"
+          },
+          "query": {
+            "type": "string",
+            "description": "筛选条件快照：前端把列表页当前的查询原样传来，后台按同一套 where 导出。 限深限长：只接受「键字符集合法 + 值为原始类型」的浅层对象， 拒绝嵌套对象/数组（导出条件不需要复杂结构，拒绝可防意外与滥用）。",
+            "example": "示例值"
+          },
+          "timezoneOffset": {
+            "type": "number",
+            "description": "时区偏移（分钟）：CSV 时间列按此时区格式化，与请求头同一口径。",
+            "example": 1
+          }
+        },
+        "required": [
+          "module"
+        ]
+      },
       "CreateIpRuleDto": {
         "type": "object",
         "properties": {
@@ -13716,332 +14082,6 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "url",
           "bindDn",
           "baseDn"
-        ]
-      },
-      "CreateExportTaskDto": {
-        "type": "object",
-        "properties": {
-          "module": {
-            "type": "string",
-            "description": "导出模块（决定用哪类日志的查询与表头）。",
-            "example": "示例值"
-          },
-          "query": {
-            "type": "string",
-            "description": "筛选条件快照：前端把列表页当前的查询原样传来，后台按同一套 where 导出。 限深限长：只接受「键字符集合法 + 值为原始类型」的浅层对象， 拒绝嵌套对象/数组（导出条件不需要复杂结构，拒绝可防意外与滥用）。",
-            "example": "示例值"
-          },
-          "timezoneOffset": {
-            "type": "number",
-            "description": "时区偏移（分钟）：CSV 时间列按此时区格式化，与请求头同一口径。",
-            "example": 1
-          }
-        },
-        "required": [
-          "module"
-        ]
-      },
-      "EnqueueJobDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "example": "示例值"
-          },
-          "title": {
-            "type": "string",
-            "example": "示例值"
-          },
-          "payload": {
-            "type": "string",
-            "description": "任务负载（处理器按 type 解释）",
-            "example": "示例值"
-          },
-          "idemKey": {
-            "type": "string",
-            "description": "幂等键：同键已在库直接返回已有任务（空 = 不去重）",
-            "example": "示例值"
-          },
-          "maxAttempts": {
-            "type": "number",
-            "description": "最大尝试次数（含首次，默认 3）",
-            "example": 1
-          }
-        },
-        "required": [
-          "type",
-          "title",
-          "payload"
-        ]
-      },
-      "AlertChannelDto": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "example": "示例值"
-          },
-          "name": {
-            "type": "string",
-            "example": "log-archive"
-          },
-          "config": {
-            "type": "string",
-            "description": "渠道配置 JSON（邮件 host/port/secure/user/pass/from/to；Webhook 类 webhook/url/secret）",
-            "example": "示例值"
-          },
-          "status": {
-            "type": "number",
-            "example": 1
-          },
-          "sort": {
-            "type": "number",
-            "example": 1
-          },
-          "remark": {
-            "type": "string",
-            "example": "示例备注"
-          }
-        },
-        "required": [
-          "type",
-          "name",
-          "config"
-        ]
-      },
-      "AlertRuleDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "log-archive"
-          },
-          "eventType": {
-            "type": "string",
-            "description": "事件类型（如 export.failed / login.bruteForce / monitor.disk）",
-            "example": "示例值"
-          },
-          "level": {
-            "type": "string",
-            "example": "示例值"
-          },
-          "channelIds": {
-            "type": "array",
-            "items": {
-              "type": "number"
-            },
-            "description": "渠道 id 列表",
-            "example": []
-          },
-          "cooldownSeconds": {
-            "type": "number",
-            "description": "冷却秒数（0 = 不冷却）",
-            "example": 1
-          },
-          "status": {
-            "type": "number",
-            "example": 1
-          },
-          "remark": {
-            "type": "string",
-            "example": "示例备注"
-          }
-        },
-        "required": [
-          "name",
-          "eventType",
-          "level",
-          "channelIds"
-        ]
-      },
-      "MfaDisableDto": {
-        "type": "object",
-        "properties": {
-          "password": {
-            "type": "string",
-            "example": "123456"
-          }
-        },
-        "required": [
-          "password"
-        ]
-      },
-      "MfaEnableDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "example": "示例值"
-          }
-        },
-        "required": [
-          "code"
-        ]
-      },
-      "MfaSetupDto": {
-        "type": "object",
-        "properties": {
-          "password": {
-            "type": "string",
-            "example": "123456"
-          }
-        },
-        "required": [
-          "password"
-        ]
-      },
-      "CreateApiKeyDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "log-archive"
-          },
-          "userId": {
-            "type": "number",
-            "description": "所属用户 id：Key 以该用户身份调用接口",
-            "example": 1
-          },
-          "scopes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "权限范围：空 = 与所属用户一致；否则在其权限内取交集",
-            "example": []
-          },
-          "allowIps": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "允许的调用 IP / CIDR；空 = 不限制",
-            "example": []
-          },
-          "expiresAt": {
-            "type": "string",
-            "description": "过期时间 ISO 串；缺省 = 永久",
-            "example": "示例值"
-          },
-          "remark": {
-            "type": "string",
-            "example": "示例备注"
-          }
-        },
-        "required": [
-          "name",
-          "userId"
-        ]
-      },
-      "WebhookDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "log-archive"
-          },
-          "url": {
-            "type": "string",
-            "example": "https://example.com"
-          },
-          "events": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "订阅事件名列表；空 = 全部事件",
-            "example": []
-          },
-          "secret": {
-            "type": "string",
-            "description": "签名密钥（更新时留空 = 不修改）",
-            "example": "示例值"
-          },
-          "status": {
-            "type": "number",
-            "example": 1
-          },
-          "remark": {
-            "type": "string",
-            "example": "示例备注"
-          }
-        },
-        "required": [
-          "name",
-          "url"
-        ]
-      },
-      "UpdateApiKeyDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "log-archive"
-          },
-          "scopes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "example": []
-          },
-          "allowIps": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "example": []
-          },
-          "expiresAt": {
-            "type": "string",
-            "example": "示例值"
-          },
-          "remark": {
-            "type": "string",
-            "example": "示例备注"
-          }
-        }
-      },
-      "DeptUpsertDto": {
-        "type": "object",
-        "properties": {
-          "parentId": {
-            "type": "number",
-            "example": 1
-          },
-          "deptType": {
-            "type": "number",
-            "description": "类型：1 部门 / 2 岗位（岗位为叶子节点，不能再挂下级）",
-            "example": 1
-          },
-          "deptName": {
-            "type": "string",
-            "example": "示例部门"
-          },
-          "leader": {
-            "type": "string",
-            "example": "张三"
-          },
-          "phone": {
-            "type": "string",
-            "example": "13800138000"
-          },
-          "email": {
-            "type": "string",
-            "example": "demo@example.com"
-          },
-          "sort": {
-            "type": "number",
-            "example": 1
-          },
-          "status": {
-            "type": "number",
-            "example": 1
-          }
-        },
-        "required": [
-          "deptType",
-          "deptName"
         ]
       }
     }

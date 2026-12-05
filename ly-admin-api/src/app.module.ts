@@ -40,6 +40,7 @@ import { AlertModule } from './modules/alert/alert.module.js';
 import { ApiKeyModule } from './modules/api-key/api-key.module.js';
 import { QueueModule } from './common/queue/queue.module.js';
 import { ImportModule } from './common/queue/import/import.module.js';
+import { SecurityModule } from './modules/security/security.module.js';
 
 @Module({
   imports: [
@@ -74,6 +75,7 @@ import { ImportModule } from './common/queue/import/import.module.js';
     ApiKeyModule,
     QueueModule,
     ImportModule,
+    SecurityModule,
   ],
   providers: [
     // 守卫顺序：先鉴权（挂 req.user），再校验权限码

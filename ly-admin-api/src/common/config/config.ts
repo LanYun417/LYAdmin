@@ -258,6 +258,14 @@ export const config = {
      */
     csp: process.env.CSP_POLICY ?? '',
     /**
+     * CSP 观察模式（Report-Only）：只上报违规、不拦截任何资源，默认空 = 不下发。
+     *
+     * 落地路径：先用 Report-Only + report-uri 收集真实违规（见 modules/security），
+     * 确认无误报后再把策略填进 CSP_POLICY 正式启用。这样切换 CSP 不会让 SPA 白屏。
+     * 值为完整策略字符串（可不带 report-uri，中间件会自动追加本服务的上报端点）。
+     */
+    cspReportOnly: process.env.CSP_REPORT_ONLY ?? '',
+    /**
      * 是否下发 HSTS。仅在部署于 HTTPS 反向代理之后才有意义，
      * 故默认跟随 NODE_ENV=production，可由 SECURITY_HSTS 覆盖。
      */

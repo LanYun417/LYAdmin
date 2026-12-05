@@ -5,10 +5,15 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { OperationLog } from '../../common/log/operation-log.decorator.js';
 import { RequirePermissions } from '../../common/auth/permission.guard.js';
+import { AppException } from '../../common/exception/app.exception.js';
 import type { ResponseEnvelope } from '../../common/http/response.interceptor.js';
 import { IdParamDto } from '../../common/dto/id-param.dto.js';
 import { ConfigService } from './config.service.js';
 import { CreateConfigDto, UpdateConfigDto } from './dto/config.dto.js';
+
+/** 敏感参数键名特征：口令 / 密钥 / 令牌 / 凭证。命中即拒绝经「仅需登录」的取值接口读取。 */
+const SENSITIVE_CONFIG_KEY =
+  /(^|[._-])(password|passwd|pwd|secret|token|credential|apikey|api_key|privatekey|private_key|accesskey|access_key)([._-]|$)/i;
 
 @Controller('configs')
 export class ConfigController {
@@ -30,11 +35,15 @@ export class ConfigController {
     return { __raw: true, data, message: '新增成功' };
   }
 
-  /**
-   * 按键取参数值（业务取数，仅需登录、不设权限码）。
-   */
+  /** 按键取参数值（业务取数，仅需登录、不设权限码）。 */
   @Get('data/:configKey')
   data(@Param('configKey') configKey: string): Promise<unknown> {
+    // 该接口不对权限码设限（前端各处业务取数要用），故在此挡一层敏感键：
+    // 即使运维误把口令/令牌当「系统参数」存进表里，只读访客也无法通过本接口读到。
+    // 内置参数键名均为 sys.* 且非敏感，不受影响。
+    if (SENSITIVE_CONFIG_KEY.test(configKey)) {
+      throw AppException.forbidden('该参数不允许通过此接口读取');
+    }
     return this.configService.getConfigData(configKey);
   }
 
