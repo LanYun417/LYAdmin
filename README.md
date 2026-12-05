@@ -319,26 +319,28 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 
 ### 根目录
 
-| 命令                         | 说明                                                       |
-| ---------------------------- | ---------------------------------------------------------- |
-| `pnpm run dev`               | 有序启动前后端（后端就绪后才起前端，见 `scripts/dev.mjs`） |
-| `pnpm run dev:api`           | 仅启动后端                                                 |
-| `pnpm run dev:web`           | 仅启动前端                                                 |
-| `pnpm run lint`              | 全仓 ESLint 检查（`--max-warnings 0`）                     |
-| `pnpm run lint:fix`          | 全仓 ESLint 自动修复                                       |
-| `pnpm run format`            | 全仓 Prettier 格式化                                       |
-| `pnpm run format:check`      | 全仓 Prettier 格式校验（不写文件）                         |
-| `pnpm run stylelint`         | 全仓 Stylelint 检查                                        |
-| `pnpm run stylelint:fix`     | 全仓 Stylelint 自动修复                                    |
-| `pnpm run guard:deps`        | 校验三处 `package.json` 的运行时依赖与基线一致             |
-| `pnpm run guard:deps:update` | 依赖基线有变更时，先生成新基线再提交                       |
-| `pnpm run guard:imports`     | 校验已入库文件的相对导入可解析（干净克隆可构建）           |
-| `pnpm run guard:locale`      | 校验 zh-CN / en-US 语言包 key 与占位符一致                 |
-| `pnpm run guard:bundle`      | 前端产物体积预算门禁（超预算即失败，见下）                 |
-| `pnpm run slow-sql`          | 慢 SQL 聚合报告（读 `ly-admin-api/logs/db-*.log`）         |
-| `pnpm run backup:db`         | 数据库备份（mysqldump → gzip，默认保留 7 份）              |
-| `pnpm run commit`            | cz-git 交互式生成规范提交                                  |
-| `pnpm run prepare`           | 装配 husky 钩子（`pnpm install` 后自动执行）               |
+| 命令                         | 说明                                                         |
+| ---------------------------- | ------------------------------------------------------------ |
+| `pnpm run dev`               | 有序启动前后端（后端就绪后才起前端，见 `scripts/dev.mjs`）   |
+| `pnpm run dev:api`           | 仅启动后端                                                   |
+| `pnpm run dev:web`           | 仅启动前端                                                   |
+| `pnpm run lint`              | 全仓 ESLint 检查（`--max-warnings 0`）                       |
+| `pnpm run lint:fix`          | 全仓 ESLint 自动修复                                         |
+| `pnpm run format`            | 全仓 Prettier 格式化                                         |
+| `pnpm run format:check`      | 全仓 Prettier 格式校验（不写文件）                           |
+| `pnpm run stylelint`         | 全仓 Stylelint 检查                                          |
+| `pnpm run stylelint:fix`     | 全仓 Stylelint 自动修复                                      |
+| `pnpm run guard:deps`        | 校验三处 `package.json` 的运行时依赖与基线一致               |
+| `pnpm run guard:deps:update` | 依赖基线有变更时，先生成新基线再提交                         |
+| `pnpm run guard:audit`       | 依赖漏洞审计（非阻断告警；`--strict` 转阻断）                |
+| `pnpm run guard:imports`     | 校验已入库文件的相对导入可解析（干净克隆可构建）             |
+| `pnpm run guard:locale`      | 校验 zh-CN / en-US 语言包 key 与占位符一致                   |
+| `pnpm run guard:perf`        | 前端性能反模式门禁（包根全量引入 / 命令 API / 路由静态引用） |
+| `pnpm run guard:bundle`      | 前端产物体积预算门禁（超预算即失败，见下）                   |
+| `pnpm run slow-sql`          | 慢 SQL 聚合报告（读 `ly-admin-api/logs/db-*.log`）           |
+| `pnpm run backup:db`         | 数据库备份（mysqldump → gzip，默认保留 7 份）                |
+| `pnpm run commit`            | cz-git 交互式生成规范提交                                    |
+| `pnpm run prepare`           | 装配 husky 钩子（`pnpm install` 后自动执行）                 |
 
 ### 前端 `ly-admin-web/`
 
@@ -514,6 +516,7 @@ pnpm run backup:db -- --list      # 查看已有备份
    pnpm run lint              # ESLint（--max-warnings 0）
    pnpm run stylelint         # Stylelint
    pnpm run guard:deps        # 依赖基线
+   pnpm run guard:perf        # 前端性能反模式（pre-push 自动执行）
    pnpm run guard:locale      # 语言包 key / 占位符一致
    (cd ly-admin-api && pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run test:e2e)
    (cd ly-admin-web && pnpm run type-check)

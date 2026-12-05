@@ -1,1 +1,2 @@
-npm run guard:deps
+pnpm run guard:deps
+pnpm run guard:perf

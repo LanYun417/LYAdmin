@@ -68,6 +68,8 @@ jobs:
         run: pnpm run guard:imports
       - name: 语言包 key 一致性
         run: pnpm run guard:locale
+      - name: 前端性能反模式（按需引入 / 路由懒加载）
+        run: pnpm run guard:perf
 
   api:
     name: 后端（编译 / 单测 / 迁移 / 契约 e2e）
