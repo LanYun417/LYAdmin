@@ -54,6 +54,8 @@ const GROUP_OVERRIDES = {
   DocsController: '接口文档',
   // 系统监控是无写操作的纯读控制器 → 推断不出模块名，会回退成英文类名"SystemMetrics"
   SystemMetricsController: '系统监控',
+  // CSP 上报端点无 @OperationLog（浏览器自动 POST，非人工操作），归入「安全中心」与 MFA 同组
+  CspReportController: '安全中心',
 };
 
 /** 个别方法的说明覆盖（键为 `类名.方法名`）。 */
@@ -86,6 +88,7 @@ const GROUP_ORDER = [
   '系统',
   // 监控与安全
   'SSO 配置',
+  '安全中心',
 ];
 
 /**
