@@ -10,12 +10,12 @@ import { throttle } from 'lodash-es';
 import { ElMessage } from '@/utils/element';
 import type { FormInstance, FormRules } from 'element-plus';
 import logoUrl from '@/assets/logo-mark.svg';
-import { getCaptchaApi } from '@/api/auth';
+import { getCaptchaApi, getTenantModeApi } from '@/api/auth';
 import { getSsoAuthorizeUrlApi, listSsoProvidersApi } from '@/api/sso';
 import { getLdapConfigApi } from '@/api/ldap';
 import { useUserStore } from '@/store/modules/user';
 import { usePermissionStore } from '@/store/modules/permission';
-import { usernameRule } from '@/utils/validate';
+import { loginUsernameRule } from '@/utils/validate';
 import type { LoginParams, SsoProvider } from '@/types/api';
 
 defineOptions({ name: 'Login' });
@@ -37,11 +37,17 @@ const isDev = import.meta.env.DEV;
  */
 const devTip = import.meta.env.DEV ? '默认账号：admin / 123456（仅开发环境显示）' : '';
 
+const tenantMode = ref<boolean>();
+const tenantCode = ref(typeof route.query.tenant === 'string' ? route.query.tenant.trim() : '');
 const form = reactive<LoginParams>({
   username: isDev ? 'admin' : '',
-  password: isDev ? '123456' : '',
+  password: isDev && !tenantCode.value ? '123456' : '',
   captchaId: '',
   captchaCode: '',
+});
+
+watch(tenantCode, (code, previous) => {
+  if (isDev && code && !previous && form.password === '123456') form.password = '';
 });
 
 /** 图形验证码图片（PNG data URL） */
@@ -171,7 +177,8 @@ async function loadCaptcha(isRetry = false): Promise<void> {
     captchaFailed.value = false;
   }
   try {
-    const res = await getCaptchaApi();
+    const [res, mode] = await Promise.all([getCaptchaApi(), getTenantModeApi()]);
+    tenantMode.value = mode.enabled;
     captchaEnabled.value = res.enabled;
     captchaImage.value = res.image ?? '';
     form.captchaId = res.captchaId ?? '';
@@ -194,7 +201,7 @@ async function loadCaptcha(isRetry = false): Promise<void> {
 }
 
 const rules = computed<FormRules<LoginParams>>(() => ({
-  username: [{ required: true, message: '请输入账号', trigger: 'blur' }, usernameRule],
+  username: [loginUsernameRule],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
   captchaCode: captchaEnabled.value ? [{ required: true, message: '请输入验证码', trigger: 'blur' }] : [],
 }));
@@ -211,7 +218,15 @@ async function submitLogin(): Promise<void> {
     if (!valid) {
       return;
     }
-    const challengeToken = await userStore.login(form);
+    if (tenantMode.value === undefined) {
+      ElMessage.warning('请等待登录配置加载完成');
+      return;
+    }
+    if (tenantCode.value && !tenantMode.value) {
+      ElMessage.warning('企业登录已关闭，请联系平台管理员');
+      return;
+    }
+    const challengeToken = await userStore.login({ ...form, tenantCode: tenantCode.value || undefined });
     if (challengeToken) {
       // 第一因子已过、账号绑定了 MFA：进入动态码步骤，不写登录态
       mfaToken.value = challengeToken;
@@ -251,6 +266,21 @@ onBeforeUnmount(clearCaptchaRetry);
       </header>
 
       <el-form v-if="!mfaStep" ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="handleLogin">
+        <el-form-item v-if="tenantMode || tenantCode">
+          <el-input
+            v-model.trim="tenantCode"
+            :maxlength="32"
+            placeholder="企业编码（平台账号留空）"
+            clearable
+            autocomplete="organization"
+            aria-label="企业编码"
+          >
+            <template #prefix><i class="bi bi-buildings" /></template>
+          </el-input>
+          <span v-if="tenantMode === false && tenantCode" class="text-xs text-danger"
+            >企业登录已关闭，平台账号请清空编码</span
+          >
+        </el-form-item>
         <el-form-item prop="username">
           <el-input v-model="form.username" placeholder="请输入账号" clearable autocomplete="username">
             <template #prefix><i class="bi bi-person" /></template>
@@ -332,10 +362,10 @@ onBeforeUnmount(clearCaptchaRetry);
       </el-form>
 
       <!-- LDAP 提示：本地口令失败时会回退目录认证，无独立登录入口 -->
-      <p v-if="ldapEnabled" class="login-tip">已启用 LDAP 目录认证</p>
+      <p v-if="ldapEnabled && !tenantCode" class="login-tip">已启用 LDAP 目录认证</p>
 
       <!-- 企业单点登录：存在启用中的提供方才渲染分隔线与按钮 -->
-      <template v-if="ssoProviders.length > 0">
+      <template v-if="ssoProviders.length > 0 && !tenantCode">
         <div class="login-divider"><span>其他登录方式</span></div>
         <div class="sso-buttons">
           <el-button v-for="provider in ssoProviders" :key="provider.id" class="sso-button" @click="goSso(provider.id)">
@@ -344,7 +374,7 @@ onBeforeUnmount(clearCaptchaRetry);
         </div>
       </template>
 
-      <p v-if="devTip" class="login-tip">{{ devTip }}</p>
+      <p v-if="devTip && !tenantCode" class="login-tip">{{ devTip }}</p>
     </div>
   </div>
 </template>

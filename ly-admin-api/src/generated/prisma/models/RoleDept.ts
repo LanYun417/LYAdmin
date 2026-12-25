@@ -27,30 +27,35 @@ export type AggregateRoleDept = {
 }
 
 export type RoleDeptAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   roleId: number | null
   deptId: number | null
 }
 
 export type RoleDeptSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleId: bigint | null
   deptId: bigint | null
 }
 
 export type RoleDeptMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleId: bigint | null
   deptId: bigint | null
 }
 
 export type RoleDeptMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleId: bigint | null
   deptId: bigint | null
 }
 
 export type RoleDeptCountAggregateOutputType = {
+  tenantId: number
   id: number
   roleId: number
   deptId: number
@@ -59,30 +64,35 @@ export type RoleDeptCountAggregateOutputType = {
 
 
 export type RoleDeptAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   deptId?: true
 }
 
 export type RoleDeptSumAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   deptId?: true
 }
 
 export type RoleDeptMinAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   deptId?: true
 }
 
 export type RoleDeptMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   deptId?: true
 }
 
 export type RoleDeptCountAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   deptId?: true
@@ -176,6 +186,7 @@ export type RoleDeptGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 }
 
 export type RoleDeptGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   roleId: bigint
   deptId: bigint
@@ -205,6 +216,7 @@ export type RoleDeptWhereInput = {
   AND?: Prisma.RoleDeptWhereInput | Prisma.RoleDeptWhereInput[]
   OR?: Prisma.RoleDeptWhereInput[]
   NOT?: Prisma.RoleDeptWhereInput | Prisma.RoleDeptWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   id?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   roleId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   deptId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
@@ -213,6 +225,7 @@ export type RoleDeptWhereInput = {
 }
 
 export type RoleDeptOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
@@ -226,6 +239,7 @@ export type RoleDeptWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.RoleDeptWhereInput | Prisma.RoleDeptWhereInput[]
   OR?: Prisma.RoleDeptWhereInput[]
   NOT?: Prisma.RoleDeptWhereInput | Prisma.RoleDeptWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   roleId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   deptId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   role?: Prisma.XOR<Prisma.RoleScalarRelationFilter, Prisma.RoleWhereInput>
@@ -233,6 +247,7 @@ export type RoleDeptWhereUniqueInput = Prisma.AtLeast<{
 }, "id" | "roleId_deptId">
 
 export type RoleDeptOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
@@ -247,6 +262,7 @@ export type RoleDeptScalarWhereWithAggregatesInput = {
   AND?: Prisma.RoleDeptScalarWhereWithAggregatesInput | Prisma.RoleDeptScalarWhereWithAggregatesInput[]
   OR?: Prisma.RoleDeptScalarWhereWithAggregatesInput[]
   NOT?: Prisma.RoleDeptScalarWhereWithAggregatesInput | Prisma.RoleDeptScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"RoleDept"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"RoleDept"> | bigint | number
   roleId?: Prisma.BigIntWithAggregatesFilter<"RoleDept"> | bigint | number
   deptId?: Prisma.BigIntWithAggregatesFilter<"RoleDept"> | bigint | number
@@ -259,6 +275,7 @@ export type RoleDeptCreateInput = {
 }
 
 export type RoleDeptUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleId: bigint | number
   deptId: bigint | number
@@ -271,12 +288,14 @@ export type RoleDeptUpdateInput = {
 }
 
 export type RoleDeptUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
 }
 
 export type RoleDeptCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleId: bigint | number
   deptId: bigint | number
@@ -287,6 +306,7 @@ export type RoleDeptUpdateManyMutationInput = {
 }
 
 export type RoleDeptUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -308,30 +328,35 @@ export type RoleDeptRoleIdDeptIdCompoundUniqueInput = {
 }
 
 export type RoleDeptCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
 }
 
 export type RoleDeptAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
 }
 
 export type RoleDeptMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
 }
 
 export type RoleDeptMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
 }
 
 export type RoleDeptSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
@@ -461,6 +486,7 @@ export type RoleDeptScalarWhereInput = {
   AND?: Prisma.RoleDeptScalarWhereInput | Prisma.RoleDeptScalarWhereInput[]
   OR?: Prisma.RoleDeptScalarWhereInput[]
   NOT?: Prisma.RoleDeptScalarWhereInput | Prisma.RoleDeptScalarWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   id?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   roleId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
   deptId?: Prisma.BigIntFilter<"RoleDept"> | bigint | number
@@ -545,6 +571,7 @@ export type RoleDeptUncheckedUpdateManyWithoutDeptInput = {
 
 
 export type RoleDeptSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   roleId?: boolean
   deptId?: boolean
@@ -555,12 +582,13 @@ export type RoleDeptSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
 
 
 export type RoleDeptSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   roleId?: boolean
   deptId?: boolean
 }
 
-export type RoleDeptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "roleId" | "deptId", ExtArgs["result"]["roleDept"]>
+export type RoleDeptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "roleId" | "deptId", ExtArgs["result"]["roleDept"]>
 export type RoleDeptInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   role?: boolean | Prisma.RoleDefaultArgs<ExtArgs>
   dept?: boolean | Prisma.DeptDefaultArgs<ExtArgs>
@@ -573,6 +601,10 @@ export type $RoleDeptPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     dept: Prisma.$DeptPayload<ExtArgs>
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -668,8 +700,8 @@ export interface RoleDeptDelegate<ExtArgs extends runtime.Types.Extensions.Inter
    * // Get first 10 RoleDepts
    * const roleDepts = await prisma.roleDept.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const roleDeptWithIdOnly = await prisma.roleDept.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const roleDeptWithTenantIdOnly = await prisma.roleDept.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends RoleDeptFindManyArgs>(args?: Prisma.SelectSubset<T, RoleDeptFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RoleDeptPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -956,6 +988,7 @@ export interface Prisma__RoleDeptClient<T, Null = never, ExtArgs extends runtime
  * Fields of the RoleDept model
  */
 export interface RoleDeptFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"RoleDept", 'BigInt'>
   readonly id: Prisma.FieldRef<"RoleDept", 'BigInt'>
   readonly roleId: Prisma.FieldRef<"RoleDept", 'BigInt'>
   readonly deptId: Prisma.FieldRef<"RoleDept", 'BigInt'>

@@ -1,3 +1,4 @@
+import { tenantId } from '../../common/tenant/tenant-context.js';
 /**
  * 参数模块约定：
  * - `configKey` 即业务引用键，创建后不可修改（编辑 DTO 不含该字段）；
@@ -8,6 +9,8 @@
  */
 import { Injectable } from '@nestjs/common';
 import { AppException } from '../../common/exception/app.exception.js';
+import { LogRetentionService } from '../../common/log/log-retention.service.js';
+import { logTableForKey, parseLogRowLimit } from '../../common/log/log-row-limits.js';
 import { buildPageResult, parsePagination, readString } from '../../common/utils/utils.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PageResult } from '../../common/types.js';
@@ -46,7 +49,10 @@ export class ConfigService {
    */
   private readonly cache = new Map<string, { value: string | null; expiresAt: number }>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly logRetention: LogRetentionService,
+  ) {}
 
   /** Prisma 参数记录 → SysConfigBrief DTO。 */
   private toSysConfigBrief(row: {
@@ -126,7 +132,7 @@ export class ConfigService {
     if (cached !== undefined) {
       return cached === null ? null : { configKey, configValue: cached };
     }
-    const row = await this.prisma.sysConfig.findUnique({ where: { configKey } });
+    const row = await this.prisma.sysConfig.findFirst({ where: { configKey } });
     this.writeCache(configKey, row?.configValue ?? null);
     if (!row) {
       return null;
@@ -136,12 +142,12 @@ export class ConfigService {
 
   /** 读缓存：未命中 / 已过期返回 undefined（由调用方查库）。 */
   private readCache(configKey: string): string | null | undefined {
-    const entry = this.cache.get(configKey);
+    const entry = this.cache.get(tenantId() + ':' + configKey);
     if (!entry) {
       return undefined;
     }
     if (entry.expiresAt <= Date.now()) {
-      this.cache.delete(configKey);
+      this.cache.delete(tenantId() + ':' + configKey);
       return undefined;
     }
     return entry.value;
@@ -149,17 +155,20 @@ export class ConfigService {
 
   /** 写缓存（含否定缓存）。 */
   private writeCache(configKey: string, value: string | null): void {
-    this.cache.set(configKey, { value, expiresAt: Date.now() + CONFIG_CACHE_TTL_MS });
+    this.cache.set(tenantId() + ':' + configKey, { value, expiresAt: Date.now() + CONFIG_CACHE_TTL_MS });
   }
 
   /** 写操作后立即失效对应键，保证同一进程内读到新值。 */
   private invalidate(configKey: string): void {
-    this.cache.delete(configKey);
+    this.cache.delete(tenantId() + ':' + configKey);
   }
 
   /** 新增参数。 */
   async createConfig(input: CreateConfigDto): Promise<SysConfigBrief> {
-    const exists = await this.prisma.sysConfig.findUnique({ where: { configKey: input.configKey } });
+    if (logTableForKey(input.configKey)) {
+      throw AppException.conflict('日志保留上限是内置参数，请编辑已有参数');
+    }
+    const exists = await this.prisma.sysConfig.findFirst({ where: { configKey: input.configKey } });
     if (exists) {
       throw AppException.conflict('参数键名已存在');
     }
@@ -182,6 +191,13 @@ export class ConfigService {
     if (!existing) {
       throw AppException.notFound('参数不存在');
     }
+    const logTable = logTableForKey(existing.configKey);
+    let configValue = input.configValue ?? '';
+    if (logTable) {
+      const limit = parseLogRowLimit(configValue);
+      if (limit === null) throw AppException.badRequest('日志保留条数必须是 1 到 2147483647 之间的整数');
+      configValue = String(limit);
+    }
     // 变更留痕：系统参数直接影响运行行为，改动前值必须留档
     recordBefore({
       configKey: existing.configKey,
@@ -193,7 +209,7 @@ export class ConfigService {
       where: { id: BigInt(id) },
       data: {
         configName: input.configName,
-        configValue: input.configValue ?? '',
+        configValue,
         remark: input.remark || null,
       },
     });
@@ -204,6 +220,8 @@ export class ConfigService {
       remark: row.remark,
     });
     this.invalidate(row.configKey);
+    // 即使没有新日志，修改上限后也要安排一次检查。
+    if (logTable && existing.configValue !== row.configValue) this.logRetention.written(logTable);
     return this.toSysConfigBrief(row);
   }
 

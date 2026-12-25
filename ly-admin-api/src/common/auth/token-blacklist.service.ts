@@ -1,3 +1,4 @@
+import { tenantKey } from '../tenant/tenant-context.js';
 /**
  * 登出令牌黑名单（Redis 支撑）。
  * 模块职责：把「用户最近一次登出时间」写入 Redis，鉴权/刷新时据此判定令牌是否已失效——
@@ -31,7 +32,7 @@ export class TokenBlacklistService {
    * 失败静默（降级：不影响接口返回）。
    */
   async recordLogout(userId: number): Promise<void> {
-    await this.redis.set(`${LOGOUT_KEY_PREFIX}${userId}`, String(Date.now()), LOGOUT_TTL_MS);
+    await this.redis.set(`${tenantKey(LOGOUT_KEY_PREFIX)}${userId}`, String(Date.now()), LOGOUT_TTL_MS);
   }
 
   /**
@@ -43,7 +44,7 @@ export class TokenBlacklistService {
    * 登录成功即代表该用户重新建立了会话，清掉旧标记即可。
    */
   async clearLogout(userId: number): Promise<void> {
-    await this.redis.del(`${LOGOUT_KEY_PREFIX}${userId}`);
+    await this.redis.del(`${tenantKey(LOGOUT_KEY_PREFIX)}${userId}`);
   }
 
   /**
@@ -54,7 +55,7 @@ export class TokenBlacklistService {
    * @returns `true`=已失效（应拒绝）；Redis 不可用时返回 `false`（降级放行）
    */
   async isTokenRevoked(userId: number, iat: number): Promise<boolean> {
-    const ts = await this.redis.get(`${LOGOUT_KEY_PREFIX}${userId}`);
+    const ts = await this.redis.get(`${tenantKey(LOGOUT_KEY_PREFIX)}${userId}`);
     if (!ts) {
       return false;
     }

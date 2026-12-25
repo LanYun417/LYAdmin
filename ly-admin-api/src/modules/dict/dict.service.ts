@@ -146,7 +146,7 @@ export class DictService {
    * @param input 新增参数
    */
   async createDictType(input: CreateDictTypeDto): Promise<DictTypeBrief> {
-    const exists = await this.prisma.dictType.findUnique({ where: { dictType: input.dictType } });
+    const exists = await this.prisma.dictType.findFirst({ where: { dictType: input.dictType } });
     if (exists) {
       throw AppException.conflict('字典类型编码已存在');
     }
@@ -374,7 +374,7 @@ export class DictService {
    * @param dictType 字典类型编码
    */
   async getDictData(dictType: string): Promise<DictDataItem[]> {
-    const type = await this.prisma.dictType.findUnique({
+    const type = await this.prisma.dictType.findFirst({
       where: { dictType },
       select: { status: true },
     });

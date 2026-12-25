@@ -1,3 +1,4 @@
+import { tenantKey } from '../tenant/tenant-context.js';
 /**
  * 在线会话服务（Redis 支撑）。
  * 模块职责：记录「一次登录 = 一条会话」，供在线用户列表展示与强制下线使用。
@@ -86,15 +87,15 @@ export class SessionService {
     const record: SessionRecord = { ...input, sid, loginAt: now, lastSeenAt: now };
     const ttlMs = sessionTtlMs();
 
-    const stored = await this.redis.set(`${SESSION_KEY_PREFIX}${sid}`, JSON.stringify(record), ttlMs);
+    const stored = await this.redis.set(`${tenantKey(SESSION_KEY_PREFIX)}${sid}`, JSON.stringify(record), ttlMs);
     if (!stored) {
       return null;
     }
     // 索引：用户维度 + 全局。两者过期时间与会话一致，避免索引键永久堆积
-    await this.redis.sAdd(`${USER_INDEX_PREFIX}${input.userId}`, sid);
-    await this.redis.expire(`${USER_INDEX_PREFIX}${input.userId}`, ttlMs);
-    await this.redis.sAdd(GLOBAL_INDEX_KEY, sid);
-    await this.redis.expire(GLOBAL_INDEX_KEY, ttlMs);
+    await this.redis.sAdd(`${tenantKey(USER_INDEX_PREFIX)}${input.userId}`, sid);
+    await this.redis.expire(`${tenantKey(USER_INDEX_PREFIX)}${input.userId}`, ttlMs);
+    await this.redis.sAdd(tenantKey(GLOBAL_INDEX_KEY), sid);
+    await this.redis.expire(tenantKey(GLOBAL_INDEX_KEY), ttlMs);
     // 上线广播：在线用户页 / 监控看板实时更新
     emit(AppEvents.SESSION_CREATED, { userId: input.userId });
     return sid;
@@ -112,7 +113,7 @@ export class SessionService {
 
   /** 读取会话详情（不存在返回 null）。 */
   async read(sid: string): Promise<SessionRecord | null> {
-    const raw = await this.redis.get(`${SESSION_KEY_PREFIX}${sid}`);
+    const raw = await this.redis.get(`${tenantKey(SESSION_KEY_PREFIX)}${sid}`);
     if (!raw) {
       return null;
     }
@@ -130,20 +131,20 @@ export class SessionService {
       return;
     }
     record.lastSeenAt = Date.now();
-    await this.redis.set(`${SESSION_KEY_PREFIX}${sid}`, JSON.stringify(record), sessionTtlMs());
+    await this.redis.set(`${tenantKey(SESSION_KEY_PREFIX)}${sid}`, JSON.stringify(record), sessionTtlMs());
   }
 
   /** 删除会话（登出 / 强制下线）。 */
   async remove(sid: string, userId?: number): Promise<void> {
     const record = userId === undefined ? await this.read(sid) : null;
-    await this.redis.del(`${SESSION_KEY_PREFIX}${sid}`);
+    await this.redis.del(`${tenantKey(SESSION_KEY_PREFIX)}${sid}`);
     const owner = userId ?? record?.userId;
     if (owner !== undefined && owner !== null) {
-      await this.redis.sRem(`${USER_INDEX_PREFIX}${owner}`, sid);
+      await this.redis.sRem(`${tenantKey(USER_INDEX_PREFIX)}${owner}`, sid);
       // 下线广播（在线用户页实时刷新）
       emit(AppEvents.SESSION_DESTROYED, { userId: owner });
     }
-    await this.redis.sRem(GLOBAL_INDEX_KEY, sid);
+    await this.redis.sRem(tenantKey(GLOBAL_INDEX_KEY), sid);
   }
 
   /** 删除某用户的全部会话（强制下线某人全部登录）。 */
@@ -152,10 +153,10 @@ export class SessionService {
     if (sids.length === 0) {
       return 0;
     }
-    await this.redis.delMany(sids.map((sid) => `${SESSION_KEY_PREFIX}${sid}`));
-    await this.redis.del(`${USER_INDEX_PREFIX}${userId}`);
+    await this.redis.delMany(sids.map((sid) => `${tenantKey(SESSION_KEY_PREFIX)}${sid}`));
+    await this.redis.del(`${tenantKey(USER_INDEX_PREFIX)}${userId}`);
     for (const sid of sids) {
-      await this.redis.sRem(GLOBAL_INDEX_KEY, sid);
+      await this.redis.sRem(tenantKey(GLOBAL_INDEX_KEY), sid);
     }
     // 下线广播（在线用户页实时刷新）
     emit(AppEvents.SESSION_DESTROYED, { userId });
@@ -164,7 +165,7 @@ export class SessionService {
 
   /** 某用户的会话 id 列表。 */
   async listSidsOfUser(userId: number): Promise<string[]> {
-    return this.redis.sMembers(`${USER_INDEX_PREFIX}${userId}`);
+    return this.redis.sMembers(`${tenantKey(USER_INDEX_PREFIX)}${userId}`);
   }
 
   /**
@@ -200,7 +201,7 @@ export class SessionService {
 
   /** 全部会话 id（带上限，防止历史脏索引导致一次性拉取过多）。 */
   async listAllSids(limit = 2000): Promise<string[]> {
-    const sids = await this.redis.sMembers(GLOBAL_INDEX_KEY);
+    const sids = await this.redis.sMembers(tenantKey(GLOBAL_INDEX_KEY));
     return sids.slice(0, limit);
   }
 
@@ -233,7 +234,7 @@ export class SessionService {
     }
     if (stale.length > 0) {
       for (const sid of stale) {
-        await this.redis.sRem(GLOBAL_INDEX_KEY, sid);
+        await this.redis.sRem(tenantKey(GLOBAL_INDEX_KEY), sid);
       }
       this.logger.debug(`[Session] 清理失效会话索引 ${stale.length} 条`);
     }

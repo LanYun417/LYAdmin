@@ -30,14 +30,17 @@ export type AggregateUserProfile = {
 }
 
 export type UserProfileAvgAggregateOutputType = {
+  tenantId: number | null
   userId: number | null
 }
 
 export type UserProfileSumAggregateOutputType = {
+  tenantId: bigint | null
   userId: bigint | null
 }
 
 export type UserProfileMinAggregateOutputType = {
+  tenantId: bigint | null
   userId: bigint | null
   signature: string | null
   birthday: Date | null
@@ -49,6 +52,7 @@ export type UserProfileMinAggregateOutputType = {
 }
 
 export type UserProfileMaxAggregateOutputType = {
+  tenantId: bigint | null
   userId: bigint | null
   signature: string | null
   birthday: Date | null
@@ -60,6 +64,7 @@ export type UserProfileMaxAggregateOutputType = {
 }
 
 export type UserProfileCountAggregateOutputType = {
+  tenantId: number
   userId: number
   signature: number
   birthday: number
@@ -73,14 +78,17 @@ export type UserProfileCountAggregateOutputType = {
 
 
 export type UserProfileAvgAggregateInputType = {
+  tenantId?: true
   userId?: true
 }
 
 export type UserProfileSumAggregateInputType = {
+  tenantId?: true
   userId?: true
 }
 
 export type UserProfileMinAggregateInputType = {
+  tenantId?: true
   userId?: true
   signature?: true
   birthday?: true
@@ -92,6 +100,7 @@ export type UserProfileMinAggregateInputType = {
 }
 
 export type UserProfileMaxAggregateInputType = {
+  tenantId?: true
   userId?: true
   signature?: true
   birthday?: true
@@ -103,6 +112,7 @@ export type UserProfileMaxAggregateInputType = {
 }
 
 export type UserProfileCountAggregateInputType = {
+  tenantId?: true
   userId?: true
   signature?: true
   birthday?: true
@@ -201,6 +211,7 @@ export type UserProfileGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
 }
 
 export type UserProfileGroupByOutputType = {
+  tenantId: bigint
   userId: bigint
   signature: string | null
   birthday: Date | null
@@ -235,6 +246,7 @@ export type UserProfileWhereInput = {
   AND?: Prisma.UserProfileWhereInput | Prisma.UserProfileWhereInput[]
   OR?: Prisma.UserProfileWhereInput[]
   NOT?: Prisma.UserProfileWhereInput | Prisma.UserProfileWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"UserProfile"> | bigint | number
   userId?: Prisma.BigIntFilter<"UserProfile"> | bigint | number
   signature?: Prisma.StringNullableFilter<"UserProfile"> | string | null
   birthday?: Prisma.DateTimeNullableFilter<"UserProfile"> | Date | string | null
@@ -246,6 +258,7 @@ export type UserProfileWhereInput = {
 }
 
 export type UserProfileOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   signature?: Prisma.SortOrderInput | Prisma.SortOrder
   birthday?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -262,6 +275,7 @@ export type UserProfileWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.UserProfileWhereInput | Prisma.UserProfileWhereInput[]
   OR?: Prisma.UserProfileWhereInput[]
   NOT?: Prisma.UserProfileWhereInput | Prisma.UserProfileWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"UserProfile"> | bigint | number
   signature?: Prisma.StringNullableFilter<"UserProfile"> | string | null
   birthday?: Prisma.DateTimeNullableFilter<"UserProfile"> | Date | string | null
   company?: Prisma.StringNullableFilter<"UserProfile"> | string | null
@@ -272,6 +286,7 @@ export type UserProfileWhereUniqueInput = Prisma.AtLeast<{
 }, "userId">
 
 export type UserProfileOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   signature?: Prisma.SortOrderInput | Prisma.SortOrder
   birthday?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -291,6 +306,7 @@ export type UserProfileScalarWhereWithAggregatesInput = {
   AND?: Prisma.UserProfileScalarWhereWithAggregatesInput | Prisma.UserProfileScalarWhereWithAggregatesInput[]
   OR?: Prisma.UserProfileScalarWhereWithAggregatesInput[]
   NOT?: Prisma.UserProfileScalarWhereWithAggregatesInput | Prisma.UserProfileScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"UserProfile"> | bigint | number
   userId?: Prisma.BigIntWithAggregatesFilter<"UserProfile"> | bigint | number
   signature?: Prisma.StringNullableWithAggregatesFilter<"UserProfile"> | string | null
   birthday?: Prisma.DateTimeNullableWithAggregatesFilter<"UserProfile"> | Date | string | null
@@ -302,6 +318,7 @@ export type UserProfileScalarWhereWithAggregatesInput = {
 }
 
 export type UserProfileCreateInput = {
+  tenantId?: bigint | number
   userId: bigint | number
   signature?: string | null
   birthday?: Date | string | null
@@ -313,6 +330,7 @@ export type UserProfileCreateInput = {
 }
 
 export type UserProfileUncheckedCreateInput = {
+  tenantId?: bigint | number
   userId: bigint | number
   signature?: string | null
   birthday?: Date | string | null
@@ -324,6 +342,7 @@ export type UserProfileUncheckedCreateInput = {
 }
 
 export type UserProfileUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   signature?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthday?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -335,6 +354,7 @@ export type UserProfileUpdateInput = {
 }
 
 export type UserProfileUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   signature?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthday?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -346,6 +366,7 @@ export type UserProfileUncheckedUpdateInput = {
 }
 
 export type UserProfileCreateManyInput = {
+  tenantId?: bigint | number
   userId: bigint | number
   signature?: string | null
   birthday?: Date | string | null
@@ -357,6 +378,7 @@ export type UserProfileCreateManyInput = {
 }
 
 export type UserProfileUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   signature?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthday?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -368,6 +390,7 @@ export type UserProfileUpdateManyMutationInput = {
 }
 
 export type UserProfileUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   signature?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   birthday?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -385,6 +408,7 @@ export type UserProfileOrderByRelevanceInput = {
 }
 
 export type UserProfileCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   signature?: Prisma.SortOrder
   birthday?: Prisma.SortOrder
@@ -396,10 +420,12 @@ export type UserProfileCountOrderByAggregateInput = {
 }
 
 export type UserProfileAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
 }
 
 export type UserProfileMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   signature?: Prisma.SortOrder
   birthday?: Prisma.SortOrder
@@ -411,6 +437,7 @@ export type UserProfileMaxOrderByAggregateInput = {
 }
 
 export type UserProfileMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   signature?: Prisma.SortOrder
   birthday?: Prisma.SortOrder
@@ -422,12 +449,14 @@ export type UserProfileMinOrderByAggregateInput = {
 }
 
 export type UserProfileSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
 }
 
 
 
 export type UserProfileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   userId?: boolean
   signature?: boolean
   birthday?: boolean
@@ -441,6 +470,7 @@ export type UserProfileSelect<ExtArgs extends runtime.Types.Extensions.InternalA
 
 
 export type UserProfileSelectScalar = {
+  tenantId?: boolean
   userId?: boolean
   signature?: boolean
   birthday?: boolean
@@ -451,12 +481,16 @@ export type UserProfileSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserProfileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "signature" | "birthday" | "company" | "position" | "address" | "createdAt" | "updatedAt", ExtArgs["result"]["userProfile"]>
+export type UserProfileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "userId" | "signature" | "birthday" | "company" | "position" | "address" | "createdAt" | "updatedAt", ExtArgs["result"]["userProfile"]>
 
 export type $UserProfilePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "UserProfile"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键（与 sys_user 一对一：user_id 唯一且即主键，天然防重复）
      */
@@ -572,8 +606,8 @@ export interface UserProfileDelegate<ExtArgs extends runtime.Types.Extensions.In
    * // Get first 10 UserProfiles
    * const userProfiles = await prisma.userProfile.findMany({ take: 10 })
    * 
-   * // Only select the `userId`
-   * const userProfileWithUserIdOnly = await prisma.userProfile.findMany({ select: { userId: true } })
+   * // Only select the `tenantId`
+   * const userProfileWithTenantIdOnly = await prisma.userProfile.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends UserProfileFindManyArgs>(args?: Prisma.SelectSubset<T, UserProfileFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserProfilePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -858,6 +892,7 @@ export interface Prisma__UserProfileClient<T, Null = never, ExtArgs extends runt
  * Fields of the UserProfile model
  */
 export interface UserProfileFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"UserProfile", 'BigInt'>
   readonly userId: Prisma.FieldRef<"UserProfile", 'BigInt'>
   readonly signature: Prisma.FieldRef<"UserProfile", 'String'>
   readonly birthday: Prisma.FieldRef<"UserProfile", 'DateTime'>

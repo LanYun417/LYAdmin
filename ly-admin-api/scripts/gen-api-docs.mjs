@@ -228,6 +228,14 @@ const SAMPLE_VALUES = {
   name: 'log-archive',
 };
 
+/** 名单导入的示例使用符合初始密码规则的值，不预填管理员角色。 */
+const USER_LIST_SAMPLE = {
+  userRoster: '张三\n李四\n张三',
+  password: 'Example2684',
+  deptId: 0,
+  roleIds: [3],
+};
+
 /** 收集 DTO 源文件（同样按路径排序，保证 dtoMap 的插入顺序确定）。 */
 function collectDtoFiles(dir) {
   const out = [];
@@ -252,7 +260,10 @@ function parseDtoFile(file, into) {
     if (!ts.isClassDeclaration(node) || !node.name) {
       return;
     }
-    const fields = [];
+    const base = node.heritageClauses
+      ?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)
+      ?.types[0]?.expression.getText(sf);
+    const fields = base ? [...(into.get(base) ?? [])] : [];
     for (const member of node.members) {
       if (!ts.isPropertyDeclaration(member) || !member.name) {
         continue;
@@ -263,6 +274,7 @@ function parseDtoFile(file, into) {
       }
       fields.push({
         name,
+        sample: node.name.text === 'ImportUserListDto' ? USER_LIST_SAMPLE[name] : undefined,
         type: member.type ? member.type.getText(sf) : 'unknown',
         optional: getDecorators(member).some((dec) => decoratorName(dec) === 'IsOptional'),
         comment: leadingJsDoc(source, member),
@@ -281,7 +293,7 @@ function isArrayType(type) {
 
 /** 按字段名 / 类型生成示例值。 */
 function sampleValue(field) {
-  const byName = SAMPLE_VALUES[field.name];
+  const byName = field.sample ?? SAMPLE_VALUES[field.name];
   if (byName !== undefined) {
     return byName;
   }
@@ -1049,7 +1061,8 @@ function main() {
         (a, b) => METHOD_ORDER[a.method] - METHOD_ORDER[b.method] || a.path.localeCompare(b.path),
       ),
     }))
-    .sort((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group));
+    // 固定同级分组顺序，避免中文开发机和英文 CI 重新生成时整段换位。
+    .sort((a, b) => rank(a.group) - rank(b.group) || a.group.localeCompare(b.group, 'en'));
 
   mkdirSync(dirname(outDocsFile), { recursive: true });
   writeFileSync(outDocsFile, buildSource(groups), 'utf8');

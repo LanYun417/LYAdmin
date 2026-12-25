@@ -25,7 +25,7 @@ describe('用户中心 Sprint 5 (e2e)', () => {
 
   afterAll(async () => {
     // 清掉测试写入的扩展资料（种子账号恢复干净）
-    const admin = await prisma.user.findUnique({ where: { username: 'admin' }, select: { id: true } });
+    const admin = await prisma.user.findFirst({ where: { username: 'admin' }, select: { id: true } });
     if (admin) {
       await prisma.userProfile.deleteMany({ where: { userId: admin.id } }).catch(() => undefined);
     }

@@ -10,6 +10,7 @@ import {
   isEmail,
   isExternal,
   isPhone,
+  loginUsernameRule,
   passwordRule,
   requiredRule,
   usernameRule,
@@ -73,6 +74,14 @@ describe('validate utils', () => {
   });
 
   describe('form rules (callback style)', () => {
+    it('登录允许完整姓名，兼容原有账号，拒绝空白和超长值', async () => {
+      for (const name of ['张三', '王小明', '阿依·古丽', 'Mary Ann', 'abc_123', '𠮷'.repeat(50)]) {
+        expect(await runValidator(loginUsernameRule, name)).toBeNull();
+      }
+      expect(await runValidator(loginUsernameRule, '   ')).toBeInstanceOf(Error);
+      expect(await runValidator(loginUsernameRule, '张'.repeat(51))).toBeInstanceOf(Error);
+    });
+
     it('requiredRule is required', () => {
       expect(requiredRule('必填').required).toBe(true);
     });

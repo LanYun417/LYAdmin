@@ -27,16 +27,19 @@ export type AggregateDictType = {
 }
 
 export type DictTypeAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   status: number | null
 }
 
 export type DictTypeSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   status: number | null
 }
 
 export type DictTypeMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   dictName: string | null
   dictType: string | null
@@ -47,6 +50,7 @@ export type DictTypeMinAggregateOutputType = {
 }
 
 export type DictTypeMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   dictName: string | null
   dictType: string | null
@@ -57,6 +61,7 @@ export type DictTypeMaxAggregateOutputType = {
 }
 
 export type DictTypeCountAggregateOutputType = {
+  tenantId: number
   id: number
   dictName: number
   dictType: number
@@ -69,16 +74,19 @@ export type DictTypeCountAggregateOutputType = {
 
 
 export type DictTypeAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   status?: true
 }
 
 export type DictTypeSumAggregateInputType = {
+  tenantId?: true
   id?: true
   status?: true
 }
 
 export type DictTypeMinAggregateInputType = {
+  tenantId?: true
   id?: true
   dictName?: true
   dictType?: true
@@ -89,6 +97,7 @@ export type DictTypeMinAggregateInputType = {
 }
 
 export type DictTypeMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   dictName?: true
   dictType?: true
@@ -99,6 +108,7 @@ export type DictTypeMaxAggregateInputType = {
 }
 
 export type DictTypeCountAggregateInputType = {
+  tenantId?: true
   id?: true
   dictName?: true
   dictType?: true
@@ -196,6 +206,7 @@ export type DictTypeGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 }
 
 export type DictTypeGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   dictName: string
   dictType: string
@@ -229,6 +240,7 @@ export type DictTypeWhereInput = {
   AND?: Prisma.DictTypeWhereInput | Prisma.DictTypeWhereInput[]
   OR?: Prisma.DictTypeWhereInput[]
   NOT?: Prisma.DictTypeWhereInput | Prisma.DictTypeWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"DictType"> | bigint | number
   id?: Prisma.BigIntFilter<"DictType"> | bigint | number
   dictName?: Prisma.StringFilter<"DictType"> | string
   dictType?: Prisma.StringFilter<"DictType"> | string
@@ -240,6 +252,7 @@ export type DictTypeWhereInput = {
 }
 
 export type DictTypeOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   dictName?: Prisma.SortOrder
   dictType?: Prisma.SortOrder
@@ -253,19 +266,22 @@ export type DictTypeOrderByWithRelationInput = {
 
 export type DictTypeWhereUniqueInput = Prisma.AtLeast<{
   id?: bigint | number
-  dictType?: string
+  tenantId_dictType?: Prisma.DictTypeTenantIdDictTypeCompoundUniqueInput
   AND?: Prisma.DictTypeWhereInput | Prisma.DictTypeWhereInput[]
   OR?: Prisma.DictTypeWhereInput[]
   NOT?: Prisma.DictTypeWhereInput | Prisma.DictTypeWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"DictType"> | bigint | number
   dictName?: Prisma.StringFilter<"DictType"> | string
+  dictType?: Prisma.StringFilter<"DictType"> | string
   status?: Prisma.IntFilter<"DictType"> | number
   remark?: Prisma.StringNullableFilter<"DictType"> | string | null
   createdAt?: Prisma.DateTimeFilter<"DictType"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"DictType"> | Date | string
   items?: Prisma.DictItemListRelationFilter
-}, "id" | "dictType">
+}, "id" | "tenantId_dictType">
 
 export type DictTypeOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   dictName?: Prisma.SortOrder
   dictType?: Prisma.SortOrder
@@ -284,6 +300,7 @@ export type DictTypeScalarWhereWithAggregatesInput = {
   AND?: Prisma.DictTypeScalarWhereWithAggregatesInput | Prisma.DictTypeScalarWhereWithAggregatesInput[]
   OR?: Prisma.DictTypeScalarWhereWithAggregatesInput[]
   NOT?: Prisma.DictTypeScalarWhereWithAggregatesInput | Prisma.DictTypeScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"DictType"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"DictType"> | bigint | number
   dictName?: Prisma.StringWithAggregatesFilter<"DictType"> | string
   dictType?: Prisma.StringWithAggregatesFilter<"DictType"> | string
@@ -294,6 +311,7 @@ export type DictTypeScalarWhereWithAggregatesInput = {
 }
 
 export type DictTypeCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   dictName: string
   dictType: string
@@ -305,6 +323,7 @@ export type DictTypeCreateInput = {
 }
 
 export type DictTypeUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   dictName: string
   dictType: string
@@ -316,6 +335,7 @@ export type DictTypeUncheckedCreateInput = {
 }
 
 export type DictTypeUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   dictName?: Prisma.StringFieldUpdateOperationsInput | string
   dictType?: Prisma.StringFieldUpdateOperationsInput | string
@@ -327,6 +347,7 @@ export type DictTypeUpdateInput = {
 }
 
 export type DictTypeUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   dictName?: Prisma.StringFieldUpdateOperationsInput | string
   dictType?: Prisma.StringFieldUpdateOperationsInput | string
@@ -338,6 +359,7 @@ export type DictTypeUncheckedUpdateInput = {
 }
 
 export type DictTypeCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   dictName: string
   dictType: string
@@ -348,6 +370,7 @@ export type DictTypeCreateManyInput = {
 }
 
 export type DictTypeUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   dictName?: Prisma.StringFieldUpdateOperationsInput | string
   dictType?: Prisma.StringFieldUpdateOperationsInput | string
@@ -358,6 +381,7 @@ export type DictTypeUpdateManyMutationInput = {
 }
 
 export type DictTypeUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   dictName?: Prisma.StringFieldUpdateOperationsInput | string
   dictType?: Prisma.StringFieldUpdateOperationsInput | string
@@ -373,7 +397,13 @@ export type DictTypeOrderByRelevanceInput = {
   search: string
 }
 
+export type DictTypeTenantIdDictTypeCompoundUniqueInput = {
+  tenantId: bigint | number
+  dictType: string
+}
+
 export type DictTypeCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   dictName?: Prisma.SortOrder
   dictType?: Prisma.SortOrder
@@ -384,11 +414,13 @@ export type DictTypeCountOrderByAggregateInput = {
 }
 
 export type DictTypeAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   status?: Prisma.SortOrder
 }
 
 export type DictTypeMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   dictName?: Prisma.SortOrder
   dictType?: Prisma.SortOrder
@@ -399,6 +431,7 @@ export type DictTypeMaxOrderByAggregateInput = {
 }
 
 export type DictTypeMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   dictName?: Prisma.SortOrder
   dictType?: Prisma.SortOrder
@@ -409,6 +442,7 @@ export type DictTypeMinOrderByAggregateInput = {
 }
 
 export type DictTypeSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   status?: Prisma.SortOrder
 }
@@ -433,6 +467,7 @@ export type DictTypeUpdateOneRequiredWithoutItemsNestedInput = {
 }
 
 export type DictTypeCreateWithoutItemsInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   dictName: string
   dictType: string
@@ -443,6 +478,7 @@ export type DictTypeCreateWithoutItemsInput = {
 }
 
 export type DictTypeUncheckedCreateWithoutItemsInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   dictName: string
   dictType: string
@@ -469,6 +505,7 @@ export type DictTypeUpdateToOneWithWhereWithoutItemsInput = {
 }
 
 export type DictTypeUpdateWithoutItemsInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   dictName?: Prisma.StringFieldUpdateOperationsInput | string
   dictType?: Prisma.StringFieldUpdateOperationsInput | string
@@ -479,6 +516,7 @@ export type DictTypeUpdateWithoutItemsInput = {
 }
 
 export type DictTypeUncheckedUpdateWithoutItemsInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   dictName?: Prisma.StringFieldUpdateOperationsInput | string
   dictType?: Prisma.StringFieldUpdateOperationsInput | string
@@ -520,6 +558,7 @@ export type DictTypeCountOutputTypeCountItemsArgs<ExtArgs extends runtime.Types.
 
 
 export type DictTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   dictName?: boolean
   dictType?: boolean
@@ -534,6 +573,7 @@ export type DictTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
 
 
 export type DictTypeSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   dictName?: boolean
   dictType?: boolean
@@ -543,7 +583,7 @@ export type DictTypeSelectScalar = {
   updatedAt?: boolean
 }
 
-export type DictTypeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "dictName" | "dictType" | "status" | "remark" | "createdAt" | "updatedAt", ExtArgs["result"]["dictType"]>
+export type DictTypeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "dictName" | "dictType" | "status" | "remark" | "createdAt" | "updatedAt", ExtArgs["result"]["dictType"]>
 export type DictTypeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   items?: boolean | Prisma.DictType$itemsArgs<ExtArgs>
   _count?: boolean | Prisma.DictTypeCountOutputTypeDefaultArgs<ExtArgs>
@@ -555,6 +595,10 @@ export type $DictTypePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     items: Prisma.$DictItemPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -666,8 +710,8 @@ export interface DictTypeDelegate<ExtArgs extends runtime.Types.Extensions.Inter
    * // Get first 10 DictTypes
    * const dictTypes = await prisma.dictType.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const dictTypeWithIdOnly = await prisma.dictType.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const dictTypeWithTenantIdOnly = await prisma.dictType.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends DictTypeFindManyArgs>(args?: Prisma.SelectSubset<T, DictTypeFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DictTypePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -953,6 +997,7 @@ export interface Prisma__DictTypeClient<T, Null = never, ExtArgs extends runtime
  * Fields of the DictType model
  */
 export interface DictTypeFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"DictType", 'BigInt'>
   readonly id: Prisma.FieldRef<"DictType", 'BigInt'>
   readonly dictName: Prisma.FieldRef<"DictType", 'String'>
   readonly dictType: Prisma.FieldRef<"DictType", 'String'>

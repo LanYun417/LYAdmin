@@ -428,6 +428,8 @@ export const ModelName = {
   RoleDept: 'RoleDept',
   UserMenu: 'UserMenu',
   TaskLog: 'TaskLog',
+  TenantSetting: 'TenantSetting',
+  Tenant: 'Tenant',
   UserProfile: 'UserProfile'
 } as const
 
@@ -444,7 +446,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "alertChannel" | "alertRule" | "alertRecord" | "apiKey" | "webhook" | "webhookDelivery" | "dictType" | "dictItem" | "sysConfig" | "exportTask" | "file" | "importRecord" | "ipRule" | "ldapConfig" | "loginLog" | "operationLog" | "httpLog" | "notice" | "userMfa" | "queueJob" | "ssoProvider" | "userSso" | "user" | "role" | "menu" | "dept" | "userRole" | "roleMenu" | "roleDept" | "userMenu" | "taskLog" | "userProfile"
+    modelProps: "alertChannel" | "alertRule" | "alertRecord" | "apiKey" | "webhook" | "webhookDelivery" | "dictType" | "dictItem" | "sysConfig" | "exportTask" | "file" | "importRecord" | "ipRule" | "ldapConfig" | "loginLog" | "operationLog" | "httpLog" | "notice" | "userMfa" | "queueJob" | "ssoProvider" | "userSso" | "user" | "role" | "menu" | "dept" | "userRole" | "roleMenu" | "roleDept" | "userMenu" | "taskLog" | "tenantSetting" | "tenant" | "userProfile"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2494,6 +2496,138 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    TenantSetting: {
+      payload: Prisma.$TenantSettingPayload<ExtArgs>
+      fields: Prisma.TenantSettingFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TenantSettingFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TenantSettingFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload>
+        }
+        findFirst: {
+          args: Prisma.TenantSettingFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TenantSettingFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload>
+        }
+        findMany: {
+          args: Prisma.TenantSettingFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload>[]
+        }
+        create: {
+          args: Prisma.TenantSettingCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload>
+        }
+        createMany: {
+          args: Prisma.TenantSettingCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.TenantSettingDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload>
+        }
+        update: {
+          args: Prisma.TenantSettingUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload>
+        }
+        deleteMany: {
+          args: Prisma.TenantSettingDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TenantSettingUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.TenantSettingUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantSettingPayload>
+        }
+        aggregate: {
+          args: Prisma.TenantSettingAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTenantSetting>
+        }
+        groupBy: {
+          args: Prisma.TenantSettingGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantSettingGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TenantSettingCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantSettingCountAggregateOutputType> | number
+        }
+      }
+    }
+    Tenant: {
+      payload: Prisma.$TenantPayload<ExtArgs>
+      fields: Prisma.TenantFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TenantFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TenantFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        findFirst: {
+          args: Prisma.TenantFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TenantFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        findMany: {
+          args: Prisma.TenantFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>[]
+        }
+        create: {
+          args: Prisma.TenantCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        createMany: {
+          args: Prisma.TenantCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.TenantDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        update: {
+          args: Prisma.TenantUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        deleteMany: {
+          args: Prisma.TenantDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TenantUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.TenantUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TenantPayload>
+        }
+        aggregate: {
+          args: Prisma.TenantAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTenant>
+        }
+        groupBy: {
+          args: Prisma.TenantGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TenantCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TenantCountAggregateOutputType> | number
+        }
+      }
+    }
     UserProfile: {
       payload: Prisma.$UserProfilePayload<ExtArgs>
       fields: Prisma.UserProfileFieldRefs
@@ -2702,6 +2836,7 @@ export type WebhookDeliveryScalarFieldEnum = (typeof WebhookDeliveryScalarFieldE
 
 
 export const DictTypeScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   dictName: 'dictName',
   dictType: 'dictType',
@@ -2715,6 +2850,7 @@ export type DictTypeScalarFieldEnum = (typeof DictTypeScalarFieldEnum)[keyof typ
 
 
 export const DictItemScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   dictType: 'dictType',
   dictLabel: 'dictLabel',
@@ -2730,6 +2866,7 @@ export type DictItemScalarFieldEnum = (typeof DictItemScalarFieldEnum)[keyof typ
 
 
 export const SysConfigScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   configName: 'configName',
   configKey: 'configKey',
@@ -2744,6 +2881,7 @@ export type SysConfigScalarFieldEnum = (typeof SysConfigScalarFieldEnum)[keyof t
 
 
 export const ExportTaskScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   username: 'username',
@@ -2765,6 +2903,7 @@ export type ExportTaskScalarFieldEnum = (typeof ExportTaskScalarFieldEnum)[keyof
 
 
 export const FileScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   originName: 'originName',
   fileName: 'fileName',
@@ -2835,6 +2974,7 @@ export type LdapConfigScalarFieldEnum = (typeof LdapConfigScalarFieldEnum)[keyof
 
 
 export const LoginLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   username: 'username',
   ip: 'ip',
@@ -2849,6 +2989,7 @@ export type LoginLogScalarFieldEnum = (typeof LoginLogScalarFieldEnum)[keyof typ
 
 
 export const OperationLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   username: 'username',
@@ -2873,6 +3014,7 @@ export type OperationLogScalarFieldEnum = (typeof OperationLogScalarFieldEnum)[k
 
 
 export const HttpLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   time: 'time',
   method: 'method',
@@ -2896,6 +3038,7 @@ export type HttpLogScalarFieldEnum = (typeof HttpLogScalarFieldEnum)[keyof typeo
 
 
 export const NoticeScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   title: 'title',
@@ -2912,6 +3055,7 @@ export type NoticeScalarFieldEnum = (typeof NoticeScalarFieldEnum)[keyof typeof 
 
 
 export const UserMfaScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   secret: 'secret',
   enabled: 'enabled',
@@ -2983,6 +3127,7 @@ export type UserSsoScalarFieldEnum = (typeof UserSsoScalarFieldEnum)[keyof typeo
 
 
 export const UserScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   username: 'username',
   password: 'password',
@@ -3006,6 +3151,7 @@ export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof User
 
 
 export const RoleScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   roleName: 'roleName',
   roleCode: 'roleCode',
@@ -3044,6 +3190,7 @@ export type MenuScalarFieldEnum = (typeof MenuScalarFieldEnum)[keyof typeof Menu
 
 
 export const DeptScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   parentId: 'parentId',
   deptType: 'deptType',
@@ -3061,6 +3208,7 @@ export type DeptScalarFieldEnum = (typeof DeptScalarFieldEnum)[keyof typeof Dept
 
 
 export const UserRoleScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   roleId: 'roleId'
@@ -3070,6 +3218,7 @@ export type UserRoleScalarFieldEnum = (typeof UserRoleScalarFieldEnum)[keyof typ
 
 
 export const RoleMenuScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   roleId: 'roleId',
   menuId: 'menuId'
@@ -3079,6 +3228,7 @@ export type RoleMenuScalarFieldEnum = (typeof RoleMenuScalarFieldEnum)[keyof typ
 
 
 export const RoleDeptScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   roleId: 'roleId',
   deptId: 'deptId'
@@ -3088,6 +3238,7 @@ export type RoleDeptScalarFieldEnum = (typeof RoleDeptScalarFieldEnum)[keyof typ
 
 
 export const UserMenuScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   menuId: 'menuId',
@@ -3098,6 +3249,7 @@ export type UserMenuScalarFieldEnum = (typeof UserMenuScalarFieldEnum)[keyof typ
 
 
 export const TaskLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   taskName: 'taskName',
   taskTitle: 'taskTitle',
@@ -3114,7 +3266,35 @@ export const TaskLogScalarFieldEnum = {
 export type TaskLogScalarFieldEnum = (typeof TaskLogScalarFieldEnum)[keyof typeof TaskLogScalarFieldEnum]
 
 
+export const TenantSettingScalarFieldEnum = {
+  id: 'id',
+  enabled: 'enabled',
+  version: 'version',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenantSettingScalarFieldEnum = (typeof TenantSettingScalarFieldEnum)[keyof typeof TenantSettingScalarFieldEnum]
+
+
+export const TenantScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  enabled: 'enabled',
+  version: 'version',
+  expiresAt: 'expiresAt',
+  userLimit: 'userLimit',
+  features: 'features',
+  adminName: 'adminName',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenantScalarFieldEnum = (typeof TenantScalarFieldEnum)[keyof typeof TenantScalarFieldEnum]
+
+
 export const UserProfileScalarFieldEnum = {
+  tenantId: 'tenantId',
   userId: 'userId',
   signature: 'signature',
   birthday: 'birthday',
@@ -3485,6 +3665,16 @@ export const TaskLogOrderByRelevanceFieldEnum = {
 export type TaskLogOrderByRelevanceFieldEnum = (typeof TaskLogOrderByRelevanceFieldEnum)[keyof typeof TaskLogOrderByRelevanceFieldEnum]
 
 
+export const TenantOrderByRelevanceFieldEnum = {
+  code: 'code',
+  name: 'name',
+  features: 'features',
+  adminName: 'adminName'
+} as const
+
+export type TenantOrderByRelevanceFieldEnum = (typeof TenantOrderByRelevanceFieldEnum)[keyof typeof TenantOrderByRelevanceFieldEnum]
+
+
 export const UserProfileOrderByRelevanceFieldEnum = {
   signature: 'signature',
   company: 'company',
@@ -3738,6 +3928,8 @@ export type GlobalOmitConfig = {
   roleDept?: Prisma.RoleDeptOmit
   userMenu?: Prisma.UserMenuOmit
   taskLog?: Prisma.TaskLogOmit
+  tenantSetting?: Prisma.TenantSettingOmit
+  tenant?: Prisma.TenantOmit
   userProfile?: Prisma.UserProfileOmit
 }
 

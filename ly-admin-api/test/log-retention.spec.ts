@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/common/config/config.js';
 import { LogRetentionService } from '../src/common/log/log-retention.service.js';
+import { ConfigService } from '../src/modules/config/config.service.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
+import { seedConfig } from '../src/prisma/seed.service.js';
 
 const caps = { ...config.log.maxRows };
 const enabled = config.log.retentionEnabled;
@@ -53,12 +55,15 @@ function fakeTable(field: string) {
 
 function setup() {
   const db = {
+    sysConfig: { findFirst: vi.fn().mockResolvedValue(null), findUnique: vi.fn(), update: vi.fn() },
     httpLog: fakeTable('time'),
     loginLog: fakeTable('loginAt'),
     operationLog: fakeTable('createdAt'),
     taskLog: fakeTable('startedAt'),
   };
-  return { db, service: new LogRetentionService(db as unknown as PrismaService) };
+  const prisma = db as unknown as PrismaService;
+  const service = new LogRetentionService(prisma);
+  return { db, service, configs: new ConfigService(prisma, service) };
 }
 
 beforeEach(() => {
@@ -94,6 +99,7 @@ describe('数据库滚动保留', () => {
     service.written('httpLog');
     expect(db.httpLog.findFirst).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(10_000);
+    expect(db.sysConfig.findFirst).toHaveBeenCalledTimes(1);
     expect(db.httpLog.findFirst).toHaveBeenCalledTimes(1);
     expect(db.httpLog.deleteMany).not.toHaveBeenCalled();
     expect(db.loginLog.findFirst).not.toHaveBeenCalled();
@@ -103,11 +109,15 @@ describe('数据库滚动保留', () => {
   it('按 1000 条分批清理，清理期间的新记录留到下一轮检查', async () => {
     const { db, service } = setup();
     for (let n = 0; n < 2000; n++) db.httpLog.rows.push({ id: BigInt(n + 101), at: new Date(0), status: 1 });
+    const findFirst = db.httpLog.findFirst.getMockImplementation()!;
+    db.httpLog.findFirst.mockImplementationOnce(async (query) => {
+      const cutoff = await findFirst(query);
+      db.httpLog.rows.push({ id: 9999n, at: new Date(Date.now() + 500), status: 1 });
+      service.written('httpLog');
+      return cutoff;
+    });
     service.written('httpLog');
-    const first = service.flush();
-    db.httpLog.rows.push({ id: 9999n, at: new Date(Date.now() + 500), status: 1 });
-    service.written('httpLog');
-    await first;
+    await service.flush();
     expect(db.httpLog.deleteMany).toHaveBeenCalledTimes(3);
     expect(db.httpLog.rows.map((r) => r.id)).toEqual([20n, 5n, 9999n]);
     await service.onModuleDestroy();
@@ -154,9 +164,104 @@ describe('数据库滚动保留', () => {
     service.written('httpLog');
     await service.cleanExpiredLogs();
     await service.onModuleDestroy();
-    for (const table of Object.values(db)) {
-      expect(table.findFirst).not.toHaveBeenCalled();
-      expect(table.deleteMany).not.toHaveBeenCalled();
+    expect(db.sysConfig.findFirst).not.toHaveBeenCalled();
+    for (const table of Object.keys(fields) as Table[]) {
+      expect(db[table].findFirst).not.toHaveBeenCalled();
+      expect(db[table].deleteMany).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('参数管理中的日志保留上限', () => {
+  it('启动时为四类日志写入内置参数，仅在缺失时使用环境初始值', async () => {
+    const upsert = vi.fn();
+    await seedConfig({ sysConfig: { upsert } } as unknown as PrismaService);
+    for (const [table, value] of Object.entries(caps)) {
+      const configKey = `sys.log.${table.replace(/Log$/, '')}.maxRows`;
+      expect(upsert).toHaveBeenCalledWith({
+        where: { tenantId_configKey: { tenantId: 0n, configKey } },
+        create: expect.objectContaining({ configKey, configValue: String(value), systemFlag: 1 }),
+        update: {},
+      });
+    }
+  });
+
+  it('四张表独立取值，手动清理也使用系统参数', async () => {
+    const { db, service } = setup();
+    const limits = new Map([
+      ['sys.log.http.maxRows', '1'],
+      ['sys.log.operation.maxRows', '4'],
+      ['sys.log.login.maxRows', '2'],
+      ['sys.log.task.maxRows', '3'],
+    ]);
+    db.sysConfig.findFirst.mockImplementation(async ({ where }) => ({ configValue: limits.get(where.configKey) }));
+    await service.cleanExpiredLogs();
+    expect(db.httpLog.rows.map((r) => r.id)).toEqual([20n]);
+    expect(db.operationLog.rows).toHaveLength(4);
+    expect(db.loginLog.rows).toHaveLength(2);
+    expect(db.taskLog.rows.map((r) => r.id)).toEqual([1n, 20n, 5n, 50n]);
+    await service.onModuleDestroy();
+  });
+
+  it('修改上限后不依赖新写入，下一轮只清理对应表并保留最新记录', async () => {
+    vi.useFakeTimers();
+    const { db, service, configs } = setup();
+    const configKey = 'sys.log.login.maxRows';
+    let row = { configKey, configValue: '50000', systemFlag: 1 };
+    db.sysConfig.findFirst.mockImplementation(async () => row);
+    db.sysConfig.findUnique.mockImplementation(async () => row);
+    db.sysConfig.update.mockImplementation(async ({ data }) => (row = { ...row, ...data }));
+    expect((await configs.getConfigData(configKey))?.configValue).toBe('50000');
+    await configs.updateConfig(1, { configName: '登录日志最大保留条数', configValue: ' 3 ' });
+    expect((await configs.getConfigData(configKey))?.configValue).toBe('3');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(db.loginLog.rows.map((r) => r.id)).toEqual([1n, 20n, 5n]);
+    expect(db.httpLog.findFirst).not.toHaveBeenCalled();
+    await expect(configs.deleteConfig(1)).rejects.toThrow('内置参数不可删除');
+    await service.onModuleDestroy();
+  });
+
+  it('空值、非正整数和越界值不能保存，普通参数仍可保存文本', async () => {
+    const { db, service, configs } = setup();
+    db.sysConfig.findUnique.mockResolvedValue({ configKey: 'sys.log.task.maxRows', configValue: '50000' });
+    for (const configValue of [undefined, '', '  ', '0', '-1', '1.5', '1e3', '0xff', '2147483648', '5万']) {
+      await expect(
+        configs.updateConfig(1, { configName: '任务执行日志最大保留条数', configValue }),
+      ).rejects.toMatchObject({ code: 400 });
+    }
+    expect(db.sysConfig.update).not.toHaveBeenCalled();
+    const custom = { configKey: 'sys.custom', configValue: '普通文本' };
+    db.sysConfig.findUnique.mockResolvedValue(custom);
+    db.sysConfig.update.mockResolvedValue(custom);
+    await configs.updateConfig(2, { configName: '自定义', configValue: custom.configValue });
+    expect(db.sysConfig.update).toHaveBeenCalledTimes(1);
+    await service.onModuleDestroy();
+    expect(db.taskLog.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('读取失败或参数异常时只重试，不按默认上限误删', async () => {
+    const { db, service } = setup();
+    db.sysConfig.findFirst
+      .mockRejectedValueOnce(new Error('temporary'))
+      .mockResolvedValueOnce({ configValue: '0' })
+      .mockResolvedValueOnce({ configValue: '3' });
+    service.written('httpLog');
+    await service.flush();
+    await service.flush();
+    expect(db.httpLog.deleteMany).not.toHaveBeenCalled();
+    await service.flush();
+    expect(db.httpLog.rows).toHaveLength(3);
+    await service.onModuleDestroy();
+  });
+
+  it('分批删除期间调高上限，后续批次停止按旧上限删除', async () => {
+    const { db, service } = setup();
+    for (let n = 0; n < 2000; n++) db.httpLog.rows.push({ id: BigInt(n + 101), at: new Date(0), status: 1 });
+    db.sysConfig.findFirst.mockResolvedValueOnce({ configValue: '2' }).mockResolvedValue({ configValue: '2000' });
+    service.written('httpLog');
+    await service.flush();
+    await service.onModuleDestroy();
+    expect(db.httpLog.rows).toHaveLength(1004);
+    expect(db.httpLog.findFirst).toHaveBeenCalledTimes(2);
   });
 });

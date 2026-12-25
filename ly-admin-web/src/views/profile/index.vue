@@ -94,7 +94,11 @@ async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> 
       show-icon
       class="mb-4"
     />
-    <el-row :gutter="16">
+    <el-card v-if="forcePasswordChange && userStore.tenant" shadow="never" class="mx-auto max-w-2xl">
+      <template #header>{{ userStore.tenant.name }} · 修改初始密码</template>
+      <PasswordForm />
+    </el-card>
+    <el-row v-else :gutter="16">
       <el-col :xs="24" :md="8">
         <el-card shadow="never">
           <template #header>个人信息</template>

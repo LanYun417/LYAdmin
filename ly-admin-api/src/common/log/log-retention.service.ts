@@ -1,10 +1,11 @@
+import { currentTenant, withinTenant, type TenantScope } from '../tenant/tenant-context.js';
+import { forEachWorkspace } from '../tenant/tenant-directory.service.js';
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { config } from '../config/config.js';
 import { TaskRunStatus } from '../config/constants.js';
+import { LOG_ROW_LIMITS, LOG_TABLES, parseLogRowLimit, type LogTable } from './log-row-limits.js';
 
-type LogTable = keyof typeof config.log.maxRows;
-const TABLES = Object.keys(config.log.maxRows) as LogTable[];
 const BATCH = 1000;
 const CHECK_INTERVAL_MS = 10_000;
 
@@ -14,6 +15,7 @@ const idPage = { select: { id: true }, take: BATCH } as const;
 async function removeBatches(
   find: () => Promise<{ id: bigint }[]>,
   remove: (ids: bigint[]) => Promise<unknown>,
+  shouldContinue?: () => Promise<boolean>,
 ): Promise<void> {
   for (;;) {
     const rows = await find();
@@ -21,6 +23,7 @@ async function removeBatches(
     await remove(rows.map(({ id }) => id));
     if (rows.length < BATCH) return;
     await new Promise<void>((resolve) => setImmediate(resolve));
+    if (shouldContinue && !(await shouldContinue())) return;
   }
 }
 
@@ -32,22 +35,29 @@ async function removeBatches(
 @Injectable()
 export class LogRetentionService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(LogRetentionService.name);
-  private readonly dirty = new Set<LogTable>();
+  private readonly dirty = new Map<string, { table: LogTable; scope?: TenantScope }>();
   private timer?: NodeJS.Timeout;
   private pending?: Promise<void>;
   private stopped = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
-  onApplicationBootstrap(): void {
+  onApplicationBootstrap(): void | Promise<void> {
     // 升级或调低限额后，即使某张表没有新流量也会清理历史积压。
-    for (const table of TABLES) this.written(table);
+    if (!config.log.retentionEnabled) return;
+    return forEachWorkspace(this.prisma, async () => {
+      for (const table of LOG_TABLES) this.written(table);
+    });
   }
 
   written(table: LogTable): void {
     if (!config.log.retentionEnabled || this.stopped) return;
-    this.dirty.add(table);
+    this.mark(table, currentTenant());
     this.schedule();
+  }
+
+  private mark(table: LogTable, scope?: TenantScope): void {
+    this.dirty.set((scope?.id ?? 0n) + ':' + table, { table, scope });
   }
 
   private schedule(): void {
@@ -64,7 +74,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
     if (this.pending) return this.pending;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
-    const tables = [...this.dirty];
+    const tables = [...this.dirty.values()];
     this.dirty.clear();
     this.pending = this.trimTables(tables).finally(() => {
       this.pending = undefined;
@@ -73,13 +83,13 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
     return this.pending;
   }
 
-  private async trimTables(tables: LogTable[]): Promise<void> {
-    for (const table of tables) {
+  private async trimTables(tables: Array<{ table: LogTable; scope?: TenantScope }>): Promise<void> {
+    for (const { table, scope } of tables) {
       try {
-        await this.trim(table);
+        await withinTenant(scope, () => this.trim(table));
       } catch (error) {
         this.logger.warn(`${table} 条数清理失败，将重试: ${error instanceof Error ? error.message : String(error)}`);
-        this.dirty.add(table);
+        this.mark(table, scope);
       }
     }
   }
@@ -91,9 +101,25 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
     if (this.dirty.size) await this.flush();
   }
 
+  /** 合并写入后再读参数，避免逐条查库。取值失败时交给上层重试，不能误用更小的默认值。 */
+  private async maxRows(table: LogTable): Promise<number> {
+    const { configKey } = LOG_ROW_LIMITS[table];
+    const row = await this.prisma.sysConfig.findFirst({ where: { configKey }, select: { configValue: true } });
+    if (!row) return config.log.maxRows[table];
+    const limit = parseLogRowLimit(row.configValue);
+    if (limit === null) throw new Error(`系统参数 ${configKey} 无效，请在参数管理中设置正整数`);
+    return limit;
+  }
+
   private async trim(table: LogTable): Promise<void> {
     if (!config.log.retentionEnabled) return;
-    const skip = config.log.maxRows[table];
+    const skip = await this.maxRows(table);
+    // 清理大量积压时，其他实例也可能调高上限。后续批次不能沿用旧的删除边界。
+    const sameLimit = async () => {
+      if ((await this.maxRows(table)) === skip) return true;
+      this.written(table);
+      return false;
+    };
     switch (table) {
       case 'httpLog': {
         const cutoff = await this.prisma.httpLog.findFirst({
@@ -106,6 +132,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
         return removeBatches(
           () => this.prisma.httpLog.findMany({ ...idPage, where }),
           (ids) => this.prisma.httpLog.deleteMany({ where: { id: { in: ids } } }),
+          sameLimit,
         );
       }
       case 'operationLog': {
@@ -121,6 +148,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
         return removeBatches(
           () => this.prisma.operationLog.findMany({ ...idPage, where }),
           (ids) => this.prisma.operationLog.deleteMany({ where: { id: { in: ids } } }),
+          sameLimit,
         );
       }
       case 'loginLog': {
@@ -136,6 +164,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
         return removeBatches(
           () => this.prisma.loginLog.findMany({ ...idPage, where }),
           (ids) => this.prisma.loginLog.deleteMany({ where: { id: { in: ids } } }),
+          sameLimit,
         );
       }
       case 'taskLog': {
@@ -155,6 +184,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
         return removeBatches(
           () => this.prisma.taskLog.findMany({ ...idPage, where }),
           (ids) => this.prisma.taskLog.deleteMany({ where: { id: { in: ids }, status } }),
+          sameLimit,
         );
       }
     }
@@ -168,9 +198,9 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
     this.timer = undefined;
     // 与写入触发的检查共用执行位，避免同时扫描、删除同一批记录。
     this.dirty.clear();
-    this.pending = this.cleanAll()
+    this.pending = forEachWorkspace(this.prisma, () => this.cleanAll())
       .catch((error: unknown) => {
-        for (const table of TABLES) this.dirty.add(table);
+        for (const table of LOG_TABLES) this.mark(table, currentTenant());
         throw error;
       })
       .finally(() => {
@@ -197,6 +227,6 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
       () => this.prisma.loginLog.findMany({ ...idPage, where: { loginAt } }),
       (ids) => this.prisma.loginLog.deleteMany({ where: { id: { in: ids } } }),
     );
-    for (const table of TABLES) await this.trim(table);
+    for (const table of LOG_TABLES) await this.trim(table);
   }
 }

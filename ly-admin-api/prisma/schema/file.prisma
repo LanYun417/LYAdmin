@@ -6,6 +6,8 @@
 // 公共约定（snake_case 映射 / 哨兵值 / 注释落库）见 base.prisma。
 /// 文件表
 model File {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id         BigInt   @id @default(autoincrement()) @db.BigInt
   /// 原始文件名
@@ -35,5 +37,6 @@ model File {
   @@index([uploaderId])
   /// 按业务归属查询（如"某公告的全部附件"）
   @@index([bizType, bizId])
+  @@index([tenantId])
   @@map("sys_file")
 }

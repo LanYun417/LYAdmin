@@ -319,6 +319,39 @@ export const API_DOCS: ApiDocGroup[] = [
         }
       },
       {
+        "method": "GET",
+        "path": "/api/auth/tenant-mode",
+        "summary": "登录页只公开是否显示企业编码，不公开企业清单",
+        "permission": [],
+        "isPublic": true,
+        "action": "",
+        "params": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/auth/tenant-mode?page=1&pageSize=10\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      },
+      {
         "method": "POST",
         "path": "/api/auth/login",
         "summary": "登录。 挂载频率限制：连续失败 5 次 / 5 分钟 → 锁定 15 分钟（返回 429）",
@@ -326,6 +359,14 @@ export const API_DOCS: ApiDocGroup[] = [
         "isPublic": true,
         "action": "认证 · 登录",
         "params": [
+          {
+            "name": "tenantCode",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "企业编码，留空登录原有平台空间",
+            "example": "示例值"
+          },
           {
             "name": "username",
             "in": "body",
@@ -360,8 +401,9 @@ export const API_DOCS: ApiDocGroup[] = [
           }
         ],
         "examples": {
-          "curl": "curl -X POST \"http://localhost:3100/api/auth/login\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"username\": \"admin\",\n      \"password\": \"123456\",\n      \"captchaId\": \"b7f3c1a2-0000-4a1b-9c3d-8e6f5a4b3c2d\",\n      \"captchaCode\": \"A1B2\"\n    }'",
+          "curl": "curl -X POST \"http://localhost:3100/api/auth/login\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"tenantCode\": \"示例值\",\n      \"username\": \"admin\",\n      \"password\": \"123456\",\n      \"captchaId\": \"b7f3c1a2-0000-4a1b-9c3d-8e6f5a4b3c2d\",\n      \"captchaCode\": \"A1B2\"\n    }'",
           "requestBody": {
+            "tenantCode": "示例值",
             "username": "admin",
             "password": "123456",
             "captchaId": "b7f3c1a2-0000-4a1b-9c3d-8e6f5a4b3c2d",
@@ -744,6 +786,63 @@ export const API_DOCS: ApiDocGroup[] = [
         "action": "用户管理 · 批量导入",
         "examples": {
           "curl": "curl -X POST \"http://localhost:3100/api/users/import\" \\\n  -H \"Authorization: Bearer <accessToken>\""
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/users/import/list",
+        "summary": "粘贴名单批量导入用户，跳过不合格行并按原行号返回原因",
+        "permission": [
+          "system:user:add"
+        ],
+        "isPublic": false,
+        "action": "用户管理 · 名单导入",
+        "params": [
+          {
+            "name": "userRoster",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "每行一个姓名，同时作为登录账号和昵称，每个姓名最多 50 个字符，每批最多 500 人",
+            "example": "张三\n李四\n张三"
+          },
+          {
+            "name": "password",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "整批共用的初始密码",
+            "example": "Example2684"
+          },
+          {
+            "name": "deptId",
+            "in": "body",
+            "type": "number",
+            "required": true,
+            "description": "部门或岗位 ID，0 表示未分配",
+            "example": 0
+          },
+          {
+            "name": "roleIds",
+            "in": "body",
+            "type": "number[]",
+            "required": true,
+            "description": "统一分配的启用角色 ID",
+            "example": [
+              3
+            ]
+          }
+        ],
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3100/api/users/import/list\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"userRoster\": \"张三\\n李四\\n张三\",\n      \"password\": \"Example2684\",\n      \"deptId\": 0,\n      \"roleIds\": [\n        3\n      ]\n    }'",
+          "requestBody": {
+            "userRoster": "张三\n李四\n张三",
+            "password": "Example2684",
+            "deptId": 0,
+            "roleIds": [
+              3
+            ]
+          }
         }
       },
       {
@@ -3762,6 +3861,68 @@ export const API_DOCS: ApiDocGroup[] = [
         "action": "代码生成 · 写入项目",
         "params": [
           {
+            "name": "tableName",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "数据库表名（必须真实存在）",
+            "example": "sys_config"
+          },
+          {
+            "name": "moduleName",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "模块名（如 system）：字母开头，仅字母数字",
+            "example": "demo"
+          },
+          {
+            "name": "businessName",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "业务名（如 user）：字母开头，仅字母数字，会拼进生成物路径",
+            "example": "demo"
+          },
+          {
+            "name": "author",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "作者（写入文件头注释）",
+            "example": "作者"
+          },
+          {
+            "name": "isTree",
+            "in": "body",
+            "type": "boolean",
+            "required": false,
+            "description": "是否树形表：列表返回整棵树、不生成分页",
+            "example": false
+          },
+          {
+            "name": "treeParentField",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "树形表父级字段名（默认 parentId）",
+            "example": "示例值"
+          },
+          {
+            "name": "columnOptions",
+            "in": "body",
+            "type": "GenColumnOptionDto[]",
+            "required": false,
+            "description": "各字段的控件类型 / 字典绑定（按 columnName 合并）",
+            "example": [
+              {
+                "columnName": "示例值",
+                "htmlType": "示例值",
+                "dictType": "sys_demo"
+              }
+            ]
+          },
+          {
             "name": "overwrite",
             "in": "body",
             "type": "boolean",
@@ -3771,8 +3932,15 @@ export const API_DOCS: ApiDocGroup[] = [
           }
         ],
         "examples": {
-          "curl": "curl -X POST \"http://localhost:3100/api/gen/create\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"overwrite\": false\n    }'",
+          "curl": "curl -X POST \"http://localhost:3100/api/gen/create\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"tableName\": \"sys_config\",\n      \"moduleName\": \"demo\",\n      \"businessName\": \"demo\",\n      \"author\": \"作者\",\n      \"isTree\": false,\n      \"treeParentField\": \"示例值\",\n      \"columnOptions\": [],\n      \"overwrite\": false\n    }'",
           "requestBody": {
+            "tableName": "sys_config",
+            "moduleName": "demo",
+            "businessName": "demo",
+            "author": "作者",
+            "isTree": false,
+            "treeParentField": "示例值",
+            "columnOptions": [],
             "overwrite": false
           }
         }
@@ -7526,6 +7694,226 @@ export const API_DOCS: ApiDocGroup[] = [
           "curl": "curl -X POST \"http://localhost:3100/api/import/submit?type=%E7%A4%BA%E4%BE%8B%E5%80%BC\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
           "query": {
             "type": "示例值"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "group": "租户管理",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/api/tenants",
+        "summary": "平台租户列表与总开关",
+        "permission": [],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/tenants?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/tenants",
+        "summary": "开通企业及管理员",
+        "permission": [],
+        "isPublic": false,
+        "action": "租户管理 · 开通企业",
+        "params": [
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "企业名称",
+            "example": "log-archive"
+          },
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "boolean",
+            "required": true,
+            "description": "企业状态",
+            "example": true
+          },
+          {
+            "name": "userLimit",
+            "in": "body",
+            "type": "number",
+            "required": true,
+            "description": "用户上限，包含管理员",
+            "example": 1
+          },
+          {
+            "name": "expiresAt",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "description": "到期时间，空表示长期",
+            "example": "示例值"
+          },
+          {
+            "name": "features",
+            "in": "body",
+            "type": "string[]",
+            "required": true,
+            "description": "选配功能",
+            "example": []
+          },
+          {
+            "name": "code",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "企业登录编码",
+            "example": "示例值"
+          },
+          {
+            "name": "adminName",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "初始管理员账号",
+            "example": "示例值"
+          },
+          {
+            "name": "password",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "首次登录后需修改的密码",
+            "example": "123456"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3100/api/tenants\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"name\": \"log-archive\",\n      \"enabled\": true,\n      \"userLimit\": 1,\n      \"expiresAt\": \"示例值\",\n      \"features\": [],\n      \"code\": \"示例值\",\n      \"adminName\": \"示例值\",\n      \"password\": \"123456\"\n    }'",
+          "requestBody": {
+            "name": "log-archive",
+            "enabled": true,
+            "userLimit": 1,
+            "expiresAt": "示例值",
+            "features": [],
+            "code": "示例值",
+            "adminName": "示例值",
+            "password": "123456"
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/api/tenants/:id",
+        "summary": "修改企业状态、有效期、人数上限及功能",
+        "permission": [],
+        "isPublic": false,
+        "action": "租户管理 · 编辑企业",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          },
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "企业名称",
+            "example": "log-archive"
+          },
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "boolean",
+            "required": true,
+            "description": "企业状态",
+            "example": true
+          },
+          {
+            "name": "userLimit",
+            "in": "body",
+            "type": "number",
+            "required": true,
+            "description": "用户上限，包含管理员",
+            "example": 1
+          },
+          {
+            "name": "expiresAt",
+            "in": "body",
+            "type": "string | null",
+            "required": false,
+            "description": "到期时间，空表示长期",
+            "example": "示例值"
+          },
+          {
+            "name": "features",
+            "in": "body",
+            "type": "string[]",
+            "required": true,
+            "description": "选配功能",
+            "example": []
+          }
+        ],
+        "examples": {
+          "curl": "curl -X PUT \"http://localhost:3100/api/tenants/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"name\": \"log-archive\",\n      \"enabled\": true,\n      \"userLimit\": 1,\n      \"expiresAt\": \"示例值\",\n      \"features\": []\n    }'",
+          "pathParams": {
+            "id": "1"
+          },
+          "requestBody": {
+            "name": "log-archive",
+            "enabled": true,
+            "userLimit": 1,
+            "expiresAt": "示例值",
+            "features": []
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/api/tenants/mode",
+        "summary": "启用或关闭多租户",
+        "permission": [],
+        "isPublic": false,
+        "action": "租户管理 · 切换多租户",
+        "params": [
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "boolean",
+            "required": true,
+            "description": "是否允许企业登录",
+            "example": true
+          }
+        ],
+        "examples": {
+          "curl": "curl -X PUT \"http://localhost:3100/api/tenants/mode\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"enabled\": true\n    }'",
+          "requestBody": {
+            "enabled": true
           }
         }
       }

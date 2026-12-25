@@ -27,6 +27,7 @@ export type AggregateOperationLog = {
 }
 
 export type OperationLogAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   userId: number | null
   duration: number | null
@@ -34,6 +35,7 @@ export type OperationLogAvgAggregateOutputType = {
 }
 
 export type OperationLogSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   duration: number | null
@@ -41,6 +43,7 @@ export type OperationLogSumAggregateOutputType = {
 }
 
 export type OperationLogMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   username: string | null
@@ -62,6 +65,7 @@ export type OperationLogMinAggregateOutputType = {
 }
 
 export type OperationLogMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   username: string | null
@@ -83,6 +87,7 @@ export type OperationLogMaxAggregateOutputType = {
 }
 
 export type OperationLogCountAggregateOutputType = {
+  tenantId: number
   id: number
   userId: number
   username: number
@@ -106,6 +111,7 @@ export type OperationLogCountAggregateOutputType = {
 
 
 export type OperationLogAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   duration?: true
@@ -113,6 +119,7 @@ export type OperationLogAvgAggregateInputType = {
 }
 
 export type OperationLogSumAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   duration?: true
@@ -120,6 +127,7 @@ export type OperationLogSumAggregateInputType = {
 }
 
 export type OperationLogMinAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   username?: true
@@ -141,6 +149,7 @@ export type OperationLogMinAggregateInputType = {
 }
 
 export type OperationLogMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   username?: true
@@ -162,6 +171,7 @@ export type OperationLogMaxAggregateInputType = {
 }
 
 export type OperationLogCountAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   username?: true
@@ -270,6 +280,7 @@ export type OperationLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.Int
 }
 
 export type OperationLogGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   userId: bigint | null
   username: string | null
@@ -314,6 +325,7 @@ export type OperationLogWhereInput = {
   AND?: Prisma.OperationLogWhereInput | Prisma.OperationLogWhereInput[]
   OR?: Prisma.OperationLogWhereInput[]
   NOT?: Prisma.OperationLogWhereInput | Prisma.OperationLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"OperationLog"> | bigint | number
   id?: Prisma.BigIntFilter<"OperationLog"> | bigint | number
   userId?: Prisma.BigIntNullableFilter<"OperationLog"> | bigint | number | null
   username?: Prisma.StringNullableFilter<"OperationLog"> | string | null
@@ -335,6 +347,7 @@ export type OperationLogWhereInput = {
 }
 
 export type OperationLogOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   username?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -361,6 +374,7 @@ export type OperationLogWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.OperationLogWhereInput | Prisma.OperationLogWhereInput[]
   OR?: Prisma.OperationLogWhereInput[]
   NOT?: Prisma.OperationLogWhereInput | Prisma.OperationLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"OperationLog"> | bigint | number
   userId?: Prisma.BigIntNullableFilter<"OperationLog"> | bigint | number | null
   username?: Prisma.StringNullableFilter<"OperationLog"> | string | null
   module?: Prisma.StringFilter<"OperationLog"> | string
@@ -381,6 +395,7 @@ export type OperationLogWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type OperationLogOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   username?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -410,6 +425,7 @@ export type OperationLogScalarWhereWithAggregatesInput = {
   AND?: Prisma.OperationLogScalarWhereWithAggregatesInput | Prisma.OperationLogScalarWhereWithAggregatesInput[]
   OR?: Prisma.OperationLogScalarWhereWithAggregatesInput[]
   NOT?: Prisma.OperationLogScalarWhereWithAggregatesInput | Prisma.OperationLogScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"OperationLog"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"OperationLog"> | bigint | number
   userId?: Prisma.BigIntNullableWithAggregatesFilter<"OperationLog"> | bigint | number | null
   username?: Prisma.StringNullableWithAggregatesFilter<"OperationLog"> | string | null
@@ -431,6 +447,7 @@ export type OperationLogScalarWhereWithAggregatesInput = {
 }
 
 export type OperationLogCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId?: bigint | number | null
   username?: string | null
@@ -452,6 +469,7 @@ export type OperationLogCreateInput = {
 }
 
 export type OperationLogUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId?: bigint | number | null
   username?: string | null
@@ -473,6 +491,7 @@ export type OperationLogUncheckedCreateInput = {
 }
 
 export type OperationLogUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -494,6 +513,7 @@ export type OperationLogUpdateInput = {
 }
 
 export type OperationLogUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -515,6 +535,7 @@ export type OperationLogUncheckedUpdateInput = {
 }
 
 export type OperationLogCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId?: bigint | number | null
   username?: string | null
@@ -536,6 +557,7 @@ export type OperationLogCreateManyInput = {
 }
 
 export type OperationLogUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -557,6 +579,7 @@ export type OperationLogUpdateManyMutationInput = {
 }
 
 export type OperationLogUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -584,6 +607,7 @@ export type OperationLogOrderByRelevanceInput = {
 }
 
 export type OperationLogCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -605,6 +629,7 @@ export type OperationLogCountOrderByAggregateInput = {
 }
 
 export type OperationLogAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   duration?: Prisma.SortOrder
@@ -612,6 +637,7 @@ export type OperationLogAvgOrderByAggregateInput = {
 }
 
 export type OperationLogMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -633,6 +659,7 @@ export type OperationLogMaxOrderByAggregateInput = {
 }
 
 export type OperationLogMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -654,6 +681,7 @@ export type OperationLogMinOrderByAggregateInput = {
 }
 
 export type OperationLogSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   duration?: Prisma.SortOrder
@@ -663,6 +691,7 @@ export type OperationLogSumOrderByAggregateInput = {
 
 
 export type OperationLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   username?: boolean
@@ -686,6 +715,7 @@ export type OperationLogSelect<ExtArgs extends runtime.Types.Extensions.Internal
 
 
 export type OperationLogSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   username?: boolean
@@ -706,12 +736,16 @@ export type OperationLogSelectScalar = {
   createdAt?: boolean
 }
 
-export type OperationLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "username" | "module" | "action" | "method" | "url" | "params" | "beforeData" | "afterData" | "diff" | "duration" | "result" | "errorMessage" | "ip" | "location" | "traceId" | "createdAt", ExtArgs["result"]["operationLog"]>
+export type OperationLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "userId" | "username" | "module" | "action" | "method" | "url" | "params" | "beforeData" | "afterData" | "diff" | "duration" | "result" | "errorMessage" | "ip" | "location" | "traceId" | "createdAt", ExtArgs["result"]["operationLog"]>
 
 export type $OperationLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "OperationLog"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -867,8 +901,8 @@ export interface OperationLogDelegate<ExtArgs extends runtime.Types.Extensions.I
    * // Get first 10 OperationLogs
    * const operationLogs = await prisma.operationLog.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const operationLogWithIdOnly = await prisma.operationLog.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const operationLogWithTenantIdOnly = await prisma.operationLog.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends OperationLogFindManyArgs>(args?: Prisma.SelectSubset<T, OperationLogFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OperationLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1153,6 +1187,7 @@ export interface Prisma__OperationLogClient<T, Null = never, ExtArgs extends run
  * Fields of the OperationLog model
  */
 export interface OperationLogFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"OperationLog", 'BigInt'>
   readonly id: Prisma.FieldRef<"OperationLog", 'BigInt'>
   readonly userId: Prisma.FieldRef<"OperationLog", 'BigInt'>
   readonly username: Prisma.FieldRef<"OperationLog", 'String'>

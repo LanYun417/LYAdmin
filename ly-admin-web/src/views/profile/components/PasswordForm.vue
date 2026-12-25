@@ -59,9 +59,11 @@ async function handleSubmit(): Promise<void> {
     await changePasswordApi({ ...form });
     ElMessage.success('密码修改成功，请重新登录');
     formRef.value.resetFields();
-    await userStore.logout();
+    const tenant = userStore.tenant?.code;
+    if (tenant) userStore.resetState();
+    else await userStore.logout();
     permissionStore.resetRoutes();
-    await router.replace('/login');
+    await router.replace({ path: '/login', query: tenant ? { tenant } : {} });
   } finally {
     submitting.value = false;
   }

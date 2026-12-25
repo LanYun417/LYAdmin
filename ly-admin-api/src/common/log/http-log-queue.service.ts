@@ -1,3 +1,4 @@
+import { currentTenant, withinTenant, type TenantScope } from '../tenant/tenant-context.js';
 /**
  * HTTP 访问日志写入缓冲。
  * 模块职责：把「每个请求一条 INSERT」合并为 `createMany` 批量写入，降低数据库往返与连接占用。
@@ -22,7 +23,7 @@ const FLUSH_THRESHOLD = 50;
 @Injectable()
 export class HttpLogQueueService implements OnModuleDestroy {
   private readonly logger = new Logger(HttpLogQueueService.name);
-  private readonly buffer: Prisma.HttpLogCreateManyInput[] = [];
+  private readonly buffer: { row: Prisma.HttpLogCreateManyInput; tenant?: TenantScope }[] = [];
   private timer: NodeJS.Timeout | null = null;
   private pendingFlush: Promise<void> | null = null;
   private dropped = 0;
@@ -38,7 +39,7 @@ export class HttpLogQueueService implements OnModuleDestroy {
       this.buffer.shift();
       this.dropped++;
     }
-    this.buffer.push(record);
+    this.buffer.push({ row: record, tenant: currentTenant() });
     if (this.buffer.length >= Math.min(FLUSH_THRESHOLD, config.log.httpQueueMaxSize)) {
       void this.flush();
       return;
@@ -72,14 +73,25 @@ export class HttpLogQueueService implements OnModuleDestroy {
       this.logger.warn(`HTTP 日志队列已满，淘汰最早的 ${this.dropped} 条待写记录`);
       this.dropped = 0;
     }
-    this.pendingFlush = this.writeBatch(batch).finally(() => {
-      this.pendingFlush = null;
-      if (this.buffer.length >= Math.min(FLUSH_THRESHOLD, config.log.httpQueueMaxSize)) {
-        void this.flush();
-      } else if (this.buffer.length > 0) {
-        this.schedule();
-      }
-    });
+    const groups = new Map<bigint, { scope?: TenantScope; data: Prisma.HttpLogCreateManyInput[] }>();
+    for (const { row, tenant } of batch) {
+      const id = tenant?.id ?? 0n;
+      const group = groups.get(id) ?? { scope: tenant, data: [] };
+      group.data.push(row);
+      groups.set(id, group);
+    }
+    this.pendingFlush = Promise.all(
+      [...groups.values()].map(({ scope, data }) => withinTenant(scope, () => this.writeBatch(data))),
+    )
+      .then(() => undefined)
+      .finally(() => {
+        this.pendingFlush = null;
+        if (this.buffer.length >= Math.min(FLUSH_THRESHOLD, config.log.httpQueueMaxSize)) {
+          void this.flush();
+        } else if (this.buffer.length > 0) {
+          this.schedule();
+        }
+      });
     return this.pendingFlush;
   }
 

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 /**
  * HTTP 访问日志中间件与 User-Agent 解析。
  * 模块职责：记录每个 API 请求的时间/方法/URL/状态码/耗时/操作者快照，
@@ -17,7 +18,7 @@ import { getTraceId } from './trace-id.js';
 const BODY_LIMIT = 2048;
 
 /** 敏感字段正则（比操作日志的精确匹配更宽，覆盖 token/secret 等）。 */
-const SENSITIVE_PATTERN = /password|pwd|pass|token|secret|authorization|credential/i;
+const SENSITIVE_PATTERN = /password|pwd|pass|token|secret|authorization|credential|^userRoster$/i;
 
 /** 递归脱敏（正则匹配键名，命中则替换为 `******`）。 */
 function mask(value: unknown, depth = 0): unknown {
@@ -121,64 +122,68 @@ export class HttpAccessLoggerMiddleware implements NestMiddleware {
       return originalJson(body);
     };
 
-    res.on('finish', () => {
-      const duration = Date.now() - startAt;
-      const userAgent = String(req.headers['user-agent'] ?? '');
-      const ip = getClientIp(req);
-      const authReq = req as AuthenticatedRequest;
-      const url = originalUrl.slice(0, 1024);
+    res.on(
+      'finish',
+      AsyncLocalStorage.bind(() => {
+        const duration = Date.now() - startAt;
+        const userAgent = String(req.headers['user-agent'] ?? '');
+        const ip = getClientIp(req);
+        const authReq = req as AuthenticatedRequest;
+        const url = originalUrl.slice(0, 1024);
 
-      const record = {
-        time: new Date(),
-        method: req.method.toUpperCase(),
-        url,
-        statusCode: res.statusCode,
-        duration,
-        ip: ip || null,
-        userAgent: userAgent.slice(0, 500) || null,
-        userId: authReq.user?.userId ?? 0,
-        username: authReq.user?.username ?? null,
-        deptId: authReq.user?.deptId ?? 0,
-        deptName: authReq.user?.deptName ?? null,
-        query: mask(req.query) as Prisma.InputJsonValue,
-        reqBody: safeSerialize(req.body),
-        resBody: serializeResponse(responseBody),
-        traceId,
-      };
+        const record = {
+          time: new Date(),
+          method: req.method.toUpperCase(),
+          url,
+          statusCode: res.statusCode,
+          duration,
+          ip: ip || null,
+          userAgent: userAgent.slice(0, 500) || null,
+          userId: authReq.user?.userId ?? 0,
+          username: authReq.user?.username ?? null,
+          deptId: authReq.user?.deptId ?? 0,
+          deptName: authReq.user?.deptName ?? null,
+          query: mask(req.query) as Prisma.InputJsonValue,
+          reqBody: safeSerialize(req.body),
+          // 名单导入的逐行报告可能包含整批账号，操作日志已单独记录汇总数字。
+          resBody: pathOnly === '/api/users/import/list' ? null : serializeResponse(responseBody),
+          traceId,
+        };
 
-      // 归属地解析为异步：先解析再落库，解析失败不影响访问日志写入
-      void this.ipRegion.locate(ip).then((location) => {
-        // 1) 写文件（留痕）
-        this.fileLogger.access({
-          method: record.method,
-          url: record.url,
-          statusCode: record.statusCode,
-          duration: record.duration,
-          ip: record.ip,
-          username: record.username,
+        // 归属地解析为异步：先解析再落库，解析失败不影响访问日志写入
+        void this.ipRegion.locate(ip).then((location) => {
+          // 1) 写文件（留痕）
+          this.fileLogger.access({
+            method: record.method,
+            url: record.url,
+            statusCode: record.statusCode,
+            duration: record.duration,
+            ip: record.ip,
+            username: record.username,
+          });
+
+          // 2) 入队批量落库（页面查询用），不阻塞响应
+          this.httpLogs.enqueue({
+            time: record.time,
+            method: record.method,
+            url: record.url,
+            statusCode: record.statusCode,
+            duration: record.duration,
+            ip: record.ip,
+            location: location || null,
+            userAgent: record.userAgent,
+            userId: BigInt(record.userId),
+            username: record.username,
+            deptId: BigInt(record.deptId),
+            deptName: record.deptName,
+            query: record.query,
+            reqBody: record.reqBody,
+            resBody: record.resBody,
+            traceId: record.traceId,
+          });
         });
-
-        // 2) 入队批量落库（页面查询用），不阻塞响应
-        this.httpLogs.enqueue({
-          time: record.time,
-          method: record.method,
-          url: record.url,
-          statusCode: record.statusCode,
-          duration: record.duration,
-          ip: record.ip,
-          location: location || null,
-          userAgent: record.userAgent,
-          userId: BigInt(record.userId),
-          username: record.username,
-          deptId: BigInt(record.deptId),
-          deptName: record.deptName,
-          query: record.query,
-          reqBody: record.reqBody,
-          resBody: record.resBody,
-          traceId: record.traceId,
-        });
-      });
-    });
+      }),
+    );
 
     next();
   }

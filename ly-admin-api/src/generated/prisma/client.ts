@@ -218,6 +218,16 @@ export type UserMenu = Prisma.UserMenuModel
  */
 export type TaskLog = Prisma.TaskLogModel
 /**
+ * Model TenantSetting
+ * 平台级多租户开关，关闭不删除企业数据
+ */
+export type TenantSetting = Prisma.TenantSettingModel
+/**
+ * Model Tenant
+ * 企业目录，仅平台超管可维护
+ */
+export type Tenant = Prisma.TenantModel
+/**
  * Model UserProfile
  * 用户扩展资料（用户中心 Sprint 5）。
  * 与 sys_user 分开的取舍：sys_user 是**账户域**（登录/鉴权/管理视角），扩展资料是

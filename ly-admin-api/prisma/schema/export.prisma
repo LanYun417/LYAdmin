@@ -3,6 +3,8 @@
 
 /// 导出任务表（异步导出中心：大数据量导出不再占用请求线程）
 model ExportTask {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id            BigInt    @id @default(autoincrement()) @db.BigInt
   /// 发起人 id（下载权限校验用：本人或管理员）
@@ -37,5 +39,6 @@ model ExportTask {
   @@index([userId, createdAt])
   @@index([status])
   @@index([createdAt])
+  @@index([tenantId])
   @@map("sys_export_task")
 }

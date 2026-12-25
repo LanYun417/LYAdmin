@@ -196,7 +196,7 @@ describe('LdapService 认证', () => {
     const prisma = {
       ldapConfig: { findUnique: vi.fn(async () => row) },
       user: {
-        findUnique: vi.fn(async () => userRow),
+        findFirst: vi.fn(async () => userRow),
         create: vi.fn(async (args: { data: Record<string, unknown> }) => {
           userRow = { id: 42n, status: 1, ...args.data };
           return userRow;

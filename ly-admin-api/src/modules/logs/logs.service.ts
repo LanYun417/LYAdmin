@@ -1,3 +1,4 @@
+import { tenantId } from '../../common/tenant/tenant-context.js';
 /**
  * 日志服务。
  * 模块职责：登录/操作/HTTP 访问日志查询与导出（CSV），HTTP 日志浏览器/操作系统由 UA 解析。
@@ -422,7 +423,7 @@ export class LogsService {
       take: limit,
     });
 
-    const cacheKey = this.buildCountCacheKey(query);
+    const cacheKey = tenantId() + ':' + this.buildCountCacheKey(query);
     let total = this.readCachedCount(cacheKey);
     if (total === null) {
       total = await this.prisma.httpLog.count({ where });

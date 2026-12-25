@@ -17,5 +17,6 @@ import { SseService } from './sse.service.js';
   imports: [MonitorModule],
   controllers: [SseController],
   providers: [SseService],
+  exports: [SseService],
 })
 export class SseModule {}

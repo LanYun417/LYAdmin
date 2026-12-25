@@ -31,6 +31,7 @@ export type AggregateNotice = {
 }
 
 export type NoticeAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   userId: number | null
   noticeType: number | null
@@ -39,6 +40,7 @@ export type NoticeAvgAggregateOutputType = {
 }
 
 export type NoticeSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   noticeType: number | null
@@ -47,6 +49,7 @@ export type NoticeSumAggregateOutputType = {
 }
 
 export type NoticeMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   title: string | null
@@ -60,6 +63,7 @@ export type NoticeMinAggregateOutputType = {
 }
 
 export type NoticeMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   title: string | null
@@ -73,6 +77,7 @@ export type NoticeMaxAggregateOutputType = {
 }
 
 export type NoticeCountAggregateOutputType = {
+  tenantId: number
   id: number
   userId: number
   title: number
@@ -88,6 +93,7 @@ export type NoticeCountAggregateOutputType = {
 
 
 export type NoticeAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   noticeType?: true
@@ -96,6 +102,7 @@ export type NoticeAvgAggregateInputType = {
 }
 
 export type NoticeSumAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   noticeType?: true
@@ -104,6 +111,7 @@ export type NoticeSumAggregateInputType = {
 }
 
 export type NoticeMinAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   title?: true
@@ -117,6 +125,7 @@ export type NoticeMinAggregateInputType = {
 }
 
 export type NoticeMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   title?: true
@@ -130,6 +139,7 @@ export type NoticeMaxAggregateInputType = {
 }
 
 export type NoticeCountAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   title?: true
@@ -230,6 +240,7 @@ export type NoticeGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
 }
 
 export type NoticeGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   userId: bigint
   title: string
@@ -266,6 +277,7 @@ export type NoticeWhereInput = {
   AND?: Prisma.NoticeWhereInput | Prisma.NoticeWhereInput[]
   OR?: Prisma.NoticeWhereInput[]
   NOT?: Prisma.NoticeWhereInput | Prisma.NoticeWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"Notice"> | bigint | number
   id?: Prisma.BigIntFilter<"Notice"> | bigint | number
   userId?: Prisma.BigIntFilter<"Notice"> | bigint | number
   title?: Prisma.StringFilter<"Notice"> | string
@@ -279,6 +291,7 @@ export type NoticeWhereInput = {
 }
 
 export type NoticeOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   title?: Prisma.SortOrder
@@ -297,6 +310,7 @@ export type NoticeWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.NoticeWhereInput | Prisma.NoticeWhereInput[]
   OR?: Prisma.NoticeWhereInput[]
   NOT?: Prisma.NoticeWhereInput | Prisma.NoticeWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"Notice"> | bigint | number
   userId?: Prisma.BigIntFilter<"Notice"> | bigint | number
   title?: Prisma.StringFilter<"Notice"> | string
   content?: Prisma.StringFilter<"Notice"> | string
@@ -309,6 +323,7 @@ export type NoticeWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type NoticeOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   title?: Prisma.SortOrder
@@ -330,6 +345,7 @@ export type NoticeScalarWhereWithAggregatesInput = {
   AND?: Prisma.NoticeScalarWhereWithAggregatesInput | Prisma.NoticeScalarWhereWithAggregatesInput[]
   OR?: Prisma.NoticeScalarWhereWithAggregatesInput[]
   NOT?: Prisma.NoticeScalarWhereWithAggregatesInput | Prisma.NoticeScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"Notice"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"Notice"> | bigint | number
   userId?: Prisma.BigIntWithAggregatesFilter<"Notice"> | bigint | number
   title?: Prisma.StringWithAggregatesFilter<"Notice"> | string
@@ -343,6 +359,7 @@ export type NoticeScalarWhereWithAggregatesInput = {
 }
 
 export type NoticeCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   title: string
@@ -356,6 +373,7 @@ export type NoticeCreateInput = {
 }
 
 export type NoticeUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   title: string
@@ -369,6 +387,7 @@ export type NoticeUncheckedCreateInput = {
 }
 
 export type NoticeUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   title?: Prisma.StringFieldUpdateOperationsInput | string
@@ -382,6 +401,7 @@ export type NoticeUpdateInput = {
 }
 
 export type NoticeUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   title?: Prisma.StringFieldUpdateOperationsInput | string
@@ -395,6 +415,7 @@ export type NoticeUncheckedUpdateInput = {
 }
 
 export type NoticeCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   title: string
@@ -408,6 +429,7 @@ export type NoticeCreateManyInput = {
 }
 
 export type NoticeUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   title?: Prisma.StringFieldUpdateOperationsInput | string
@@ -421,6 +443,7 @@ export type NoticeUpdateManyMutationInput = {
 }
 
 export type NoticeUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   title?: Prisma.StringFieldUpdateOperationsInput | string
@@ -440,6 +463,7 @@ export type NoticeOrderByRelevanceInput = {
 }
 
 export type NoticeCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   title?: Prisma.SortOrder
@@ -453,6 +477,7 @@ export type NoticeCountOrderByAggregateInput = {
 }
 
 export type NoticeAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   noticeType?: Prisma.SortOrder
@@ -461,6 +486,7 @@ export type NoticeAvgOrderByAggregateInput = {
 }
 
 export type NoticeMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   title?: Prisma.SortOrder
@@ -474,6 +500,7 @@ export type NoticeMaxOrderByAggregateInput = {
 }
 
 export type NoticeMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   title?: Prisma.SortOrder
@@ -487,6 +514,7 @@ export type NoticeMinOrderByAggregateInput = {
 }
 
 export type NoticeSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   noticeType?: Prisma.SortOrder
@@ -497,6 +525,7 @@ export type NoticeSumOrderByAggregateInput = {
 
 
 export type NoticeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   title?: boolean
@@ -512,6 +541,7 @@ export type NoticeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
 
 
 export type NoticeSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   title?: boolean
@@ -524,12 +554,16 @@ export type NoticeSelectScalar = {
   createdAt?: boolean
 }
 
-export type NoticeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "title" | "content" | "noticeType" | "link" | "isRead" | "readAt" | "createdBy" | "createdAt", ExtArgs["result"]["notice"]>
+export type NoticeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "userId" | "title" | "content" | "noticeType" | "link" | "isRead" | "readAt" | "createdBy" | "createdAt", ExtArgs["result"]["notice"]>
 
 export type $NoticePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Notice"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -653,8 +687,8 @@ export interface NoticeDelegate<ExtArgs extends runtime.Types.Extensions.Interna
    * // Get first 10 Notices
    * const notices = await prisma.notice.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const noticeWithIdOnly = await prisma.notice.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const noticeWithTenantIdOnly = await prisma.notice.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends NoticeFindManyArgs>(args?: Prisma.SelectSubset<T, NoticeFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NoticePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -939,6 +973,7 @@ export interface Prisma__NoticeClient<T, Null = never, ExtArgs extends runtime.T
  * Fields of the Notice model
  */
 export interface NoticeFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"Notice", 'BigInt'>
   readonly id: Prisma.FieldRef<"Notice", 'BigInt'>
   readonly userId: Prisma.FieldRef<"Notice", 'BigInt'>
   readonly title: Prisma.FieldRef<"Notice", 'String'>

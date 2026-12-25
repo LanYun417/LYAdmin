@@ -33,17 +33,20 @@ import {
   AssignRoleDto,
   AssignUserMenuDto,
   CreateUserDto,
+  ImportUserListDto,
   ResetPasswordDto,
   StatusDto,
   UpdateUserDto,
 } from './dto/users.dto.js';
 import { UsersImportService, type ImportResult } from './users-import.service.js';
+import { UserListImportService } from './user-list-import.service.js';
 
 @Controller('users')
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly usersImportService: UsersImportService,
+    private readonly userListImport: UserListImportService,
   ) {}
 
   /** 分页列表（含数据权限过滤）。 */
@@ -86,6 +89,18 @@ export class UsersController {
       data: result,
       message: result.created > 0 ? `成功导入 ${result.created} 条` : '校验未通过，未写入任何数据',
     };
+  }
+
+  /** 粘贴名单批量导入用户，跳过不合格行并按原行号返回原因。 */
+  @Post('import/list')
+  @RequirePermissions('system:user:add')
+  @OperationLog('用户管理', '名单导入')
+  async importList(
+    @Body() dto: ImportUserListDto,
+    @CurrentUser() operator: AuthUserContext,
+  ): Promise<ResponseEnvelope<ImportResult>> {
+    const data = await this.userListImport.importList(dto, operator);
+    return { __raw: true, data, message: `成功导入 ${data.created} 人，跳过 ${data.failed.length} 人` };
   }
 
   /**

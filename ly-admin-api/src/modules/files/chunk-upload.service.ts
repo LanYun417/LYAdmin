@@ -25,6 +25,7 @@ import type { Express } from 'express';
 import { AppException } from '../../common/exception/app.exception.js';
 import { config } from '../../common/config/config.js';
 import { UPLOAD_ALLOWED_EXT } from '../../common/config/constants.js';
+import { tenantId } from '../../common/tenant/tenant-context.js';
 import { extensionFolder, storageRelativePath } from '../../common/file/storage-layout.js';
 import { FilesService, type FileItem } from './files.service.js';
 
@@ -106,16 +107,16 @@ export class ChunkUploadService implements OnModuleInit {
     biz: { bizType?: string; bizId?: number } = {},
   ): Promise<FileItem> {
     const { identifier } = input;
-    const inflight = this.mergeLocks.get(identifier);
+    const inflight = this.mergeLocks.get(this.chunkDir(identifier));
     if (inflight) {
       // 等前一次合并落地（含其清理）再拒绝，避免两个请求同时读同一批分片
       await inflight.catch(() => undefined);
       throw AppException.badRequest('合并已在进行中或已完成，请勿重复提交');
     }
     const task = this.doMerge(input, uploaderId, biz).finally(() => {
-      this.mergeLocks.delete(identifier);
+      this.mergeLocks.delete(this.chunkDir(identifier));
     });
-    this.mergeLocks.set(identifier, task);
+    this.mergeLocks.set(this.chunkDir(identifier), task);
     return task;
   }
 
@@ -256,7 +257,7 @@ export class ChunkUploadService implements OnModuleInit {
 
   /** 分片目录：cache/chunks/<identifier>。 */
   private chunkDir(identifier: string): string {
-    return path.join(config.upload.chunkDir, identifier);
+    return path.join(config.upload.chunkDir, tenantId() ? 't' + tenantId() + '-' + identifier : identifier);
   }
 
   /** 分片文件路径：chunk-<8 位序号>.part（定宽保证字典序 = 序号序）。 */

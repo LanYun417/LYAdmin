@@ -27,16 +27,19 @@ export type AggregateLoginLog = {
 }
 
 export type LoginLogAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   status: number | null
 }
 
 export type LoginLogSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   status: number | null
 }
 
 export type LoginLogMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   username: string | null
   ip: string | null
@@ -48,6 +51,7 @@ export type LoginLogMinAggregateOutputType = {
 }
 
 export type LoginLogMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   username: string | null
   ip: string | null
@@ -59,6 +63,7 @@ export type LoginLogMaxAggregateOutputType = {
 }
 
 export type LoginLogCountAggregateOutputType = {
+  tenantId: number
   id: number
   username: number
   ip: number
@@ -72,16 +77,19 @@ export type LoginLogCountAggregateOutputType = {
 
 
 export type LoginLogAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   status?: true
 }
 
 export type LoginLogSumAggregateInputType = {
+  tenantId?: true
   id?: true
   status?: true
 }
 
 export type LoginLogMinAggregateInputType = {
+  tenantId?: true
   id?: true
   username?: true
   ip?: true
@@ -93,6 +101,7 @@ export type LoginLogMinAggregateInputType = {
 }
 
 export type LoginLogMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   username?: true
   ip?: true
@@ -104,6 +113,7 @@ export type LoginLogMaxAggregateInputType = {
 }
 
 export type LoginLogCountAggregateInputType = {
+  tenantId?: true
   id?: true
   username?: true
   ip?: true
@@ -202,6 +212,7 @@ export type LoginLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 }
 
 export type LoginLogGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   username: string
   ip: string | null
@@ -236,6 +247,7 @@ export type LoginLogWhereInput = {
   AND?: Prisma.LoginLogWhereInput | Prisma.LoginLogWhereInput[]
   OR?: Prisma.LoginLogWhereInput[]
   NOT?: Prisma.LoginLogWhereInput | Prisma.LoginLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"LoginLog"> | bigint | number
   id?: Prisma.BigIntFilter<"LoginLog"> | bigint | number
   username?: Prisma.StringFilter<"LoginLog"> | string
   ip?: Prisma.StringNullableFilter<"LoginLog"> | string | null
@@ -247,6 +259,7 @@ export type LoginLogWhereInput = {
 }
 
 export type LoginLogOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   ip?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -263,6 +276,7 @@ export type LoginLogWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.LoginLogWhereInput | Prisma.LoginLogWhereInput[]
   OR?: Prisma.LoginLogWhereInput[]
   NOT?: Prisma.LoginLogWhereInput | Prisma.LoginLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"LoginLog"> | bigint | number
   username?: Prisma.StringFilter<"LoginLog"> | string
   ip?: Prisma.StringNullableFilter<"LoginLog"> | string | null
   userAgent?: Prisma.StringNullableFilter<"LoginLog"> | string | null
@@ -273,6 +287,7 @@ export type LoginLogWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type LoginLogOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   ip?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -292,6 +307,7 @@ export type LoginLogScalarWhereWithAggregatesInput = {
   AND?: Prisma.LoginLogScalarWhereWithAggregatesInput | Prisma.LoginLogScalarWhereWithAggregatesInput[]
   OR?: Prisma.LoginLogScalarWhereWithAggregatesInput[]
   NOT?: Prisma.LoginLogScalarWhereWithAggregatesInput | Prisma.LoginLogScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"LoginLog"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"LoginLog"> | bigint | number
   username?: Prisma.StringWithAggregatesFilter<"LoginLog"> | string
   ip?: Prisma.StringNullableWithAggregatesFilter<"LoginLog"> | string | null
@@ -303,6 +319,7 @@ export type LoginLogScalarWhereWithAggregatesInput = {
 }
 
 export type LoginLogCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   ip?: string | null
@@ -314,6 +331,7 @@ export type LoginLogCreateInput = {
 }
 
 export type LoginLogUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   ip?: string | null
@@ -325,6 +343,7 @@ export type LoginLogUncheckedCreateInput = {
 }
 
 export type LoginLogUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -336,6 +355,7 @@ export type LoginLogUpdateInput = {
 }
 
 export type LoginLogUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -347,6 +367,7 @@ export type LoginLogUncheckedUpdateInput = {
 }
 
 export type LoginLogCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   ip?: string | null
@@ -358,6 +379,7 @@ export type LoginLogCreateManyInput = {
 }
 
 export type LoginLogUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -369,6 +391,7 @@ export type LoginLogUpdateManyMutationInput = {
 }
 
 export type LoginLogUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   ip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -386,6 +409,7 @@ export type LoginLogOrderByRelevanceInput = {
 }
 
 export type LoginLogCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   ip?: Prisma.SortOrder
@@ -397,11 +421,13 @@ export type LoginLogCountOrderByAggregateInput = {
 }
 
 export type LoginLogAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   status?: Prisma.SortOrder
 }
 
 export type LoginLogMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   ip?: Prisma.SortOrder
@@ -413,6 +439,7 @@ export type LoginLogMaxOrderByAggregateInput = {
 }
 
 export type LoginLogMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   ip?: Prisma.SortOrder
@@ -424,6 +451,7 @@ export type LoginLogMinOrderByAggregateInput = {
 }
 
 export type LoginLogSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   status?: Prisma.SortOrder
 }
@@ -431,6 +459,7 @@ export type LoginLogSumOrderByAggregateInput = {
 
 
 export type LoginLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   username?: boolean
   ip?: boolean
@@ -444,6 +473,7 @@ export type LoginLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
 
 
 export type LoginLogSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   username?: boolean
   ip?: boolean
@@ -454,12 +484,16 @@ export type LoginLogSelectScalar = {
   loginAt?: boolean
 }
 
-export type LoginLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "username" | "ip" | "userAgent" | "location" | "status" | "message" | "loginAt", ExtArgs["result"]["loginLog"]>
+export type LoginLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "username" | "ip" | "userAgent" | "location" | "status" | "message" | "loginAt", ExtArgs["result"]["loginLog"]>
 
 export type $LoginLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "LoginLog"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -575,8 +609,8 @@ export interface LoginLogDelegate<ExtArgs extends runtime.Types.Extensions.Inter
    * // Get first 10 LoginLogs
    * const loginLogs = await prisma.loginLog.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const loginLogWithIdOnly = await prisma.loginLog.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const loginLogWithTenantIdOnly = await prisma.loginLog.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends LoginLogFindManyArgs>(args?: Prisma.SelectSubset<T, LoginLogFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LoginLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -861,6 +895,7 @@ export interface Prisma__LoginLogClient<T, Null = never, ExtArgs extends runtime
  * Fields of the LoginLog model
  */
 export interface LoginLogFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"LoginLog", 'BigInt'>
   readonly id: Prisma.FieldRef<"LoginLog", 'BigInt'>
   readonly username: Prisma.FieldRef<"LoginLog", 'String'>
   readonly ip: Prisma.FieldRef<"LoginLog", 'String'>

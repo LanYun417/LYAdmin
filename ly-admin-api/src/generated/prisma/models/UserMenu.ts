@@ -30,6 +30,7 @@ export type AggregateUserMenu = {
 }
 
 export type UserMenuAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   userId: number | null
   menuId: number | null
@@ -37,6 +38,7 @@ export type UserMenuAvgAggregateOutputType = {
 }
 
 export type UserMenuSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   menuId: bigint | null
@@ -44,6 +46,7 @@ export type UserMenuSumAggregateOutputType = {
 }
 
 export type UserMenuMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   menuId: bigint | null
@@ -51,6 +54,7 @@ export type UserMenuMinAggregateOutputType = {
 }
 
 export type UserMenuMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   menuId: bigint | null
@@ -58,6 +62,7 @@ export type UserMenuMaxAggregateOutputType = {
 }
 
 export type UserMenuCountAggregateOutputType = {
+  tenantId: number
   id: number
   userId: number
   menuId: number
@@ -67,6 +72,7 @@ export type UserMenuCountAggregateOutputType = {
 
 
 export type UserMenuAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   menuId?: true
@@ -74,6 +80,7 @@ export type UserMenuAvgAggregateInputType = {
 }
 
 export type UserMenuSumAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   menuId?: true
@@ -81,6 +88,7 @@ export type UserMenuSumAggregateInputType = {
 }
 
 export type UserMenuMinAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   menuId?: true
@@ -88,6 +96,7 @@ export type UserMenuMinAggregateInputType = {
 }
 
 export type UserMenuMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   menuId?: true
@@ -95,6 +104,7 @@ export type UserMenuMaxAggregateInputType = {
 }
 
 export type UserMenuCountAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   menuId?: true
@@ -189,6 +199,7 @@ export type UserMenuGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 }
 
 export type UserMenuGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   userId: bigint
   menuId: bigint
@@ -219,6 +230,7 @@ export type UserMenuWhereInput = {
   AND?: Prisma.UserMenuWhereInput | Prisma.UserMenuWhereInput[]
   OR?: Prisma.UserMenuWhereInput[]
   NOT?: Prisma.UserMenuWhereInput | Prisma.UserMenuWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   id?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   userId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   menuId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
@@ -228,6 +240,7 @@ export type UserMenuWhereInput = {
 }
 
 export type UserMenuOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -242,6 +255,7 @@ export type UserMenuWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.UserMenuWhereInput | Prisma.UserMenuWhereInput[]
   OR?: Prisma.UserMenuWhereInput[]
   NOT?: Prisma.UserMenuWhereInput | Prisma.UserMenuWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   userId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   menuId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   type?: Prisma.IntFilter<"UserMenu"> | number
@@ -250,6 +264,7 @@ export type UserMenuWhereUniqueInput = Prisma.AtLeast<{
 }, "id" | "userId_menuId">
 
 export type UserMenuOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -265,6 +280,7 @@ export type UserMenuScalarWhereWithAggregatesInput = {
   AND?: Prisma.UserMenuScalarWhereWithAggregatesInput | Prisma.UserMenuScalarWhereWithAggregatesInput[]
   OR?: Prisma.UserMenuScalarWhereWithAggregatesInput[]
   NOT?: Prisma.UserMenuScalarWhereWithAggregatesInput | Prisma.UserMenuScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"UserMenu"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"UserMenu"> | bigint | number
   userId?: Prisma.BigIntWithAggregatesFilter<"UserMenu"> | bigint | number
   menuId?: Prisma.BigIntWithAggregatesFilter<"UserMenu"> | bigint | number
@@ -279,6 +295,7 @@ export type UserMenuCreateInput = {
 }
 
 export type UserMenuUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   menuId: bigint | number
@@ -293,6 +310,7 @@ export type UserMenuUpdateInput = {
 }
 
 export type UserMenuUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   menuId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -300,6 +318,7 @@ export type UserMenuUncheckedUpdateInput = {
 }
 
 export type UserMenuCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   menuId: bigint | number
@@ -312,6 +331,7 @@ export type UserMenuUpdateManyMutationInput = {
 }
 
 export type UserMenuUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   menuId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -334,6 +354,7 @@ export type UserMenuUserIdMenuIdCompoundUniqueInput = {
 }
 
 export type UserMenuCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -341,6 +362,7 @@ export type UserMenuCountOrderByAggregateInput = {
 }
 
 export type UserMenuAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -348,6 +370,7 @@ export type UserMenuAvgOrderByAggregateInput = {
 }
 
 export type UserMenuMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -355,6 +378,7 @@ export type UserMenuMaxOrderByAggregateInput = {
 }
 
 export type UserMenuMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -362,6 +386,7 @@ export type UserMenuMinOrderByAggregateInput = {
 }
 
 export type UserMenuSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -494,6 +519,7 @@ export type UserMenuScalarWhereInput = {
   AND?: Prisma.UserMenuScalarWhereInput | Prisma.UserMenuScalarWhereInput[]
   OR?: Prisma.UserMenuScalarWhereInput[]
   NOT?: Prisma.UserMenuScalarWhereInput | Prisma.UserMenuScalarWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   id?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   userId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
   menuId?: Prisma.BigIntFilter<"UserMenu"> | bigint | number
@@ -507,6 +533,7 @@ export type UserMenuCreateWithoutMenuInput = {
 }
 
 export type UserMenuUncheckedCreateWithoutMenuInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   type: number
@@ -563,6 +590,7 @@ export type UserMenuUncheckedUpdateManyWithoutUserInput = {
 }
 
 export type UserMenuCreateManyMenuInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   type: number
@@ -575,12 +603,14 @@ export type UserMenuUpdateWithoutMenuInput = {
 }
 
 export type UserMenuUncheckedUpdateWithoutMenuInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   type?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type UserMenuUncheckedUpdateManyWithoutMenuInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   type?: Prisma.IntFieldUpdateOperationsInput | number
@@ -589,6 +619,7 @@ export type UserMenuUncheckedUpdateManyWithoutMenuInput = {
 
 
 export type UserMenuSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   menuId?: boolean
@@ -600,13 +631,14 @@ export type UserMenuSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
 
 
 export type UserMenuSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   menuId?: boolean
   type?: boolean
 }
 
-export type UserMenuOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "menuId" | "type", ExtArgs["result"]["userMenu"]>
+export type UserMenuOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "userId" | "menuId" | "type", ExtArgs["result"]["userMenu"]>
 export type UserMenuInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   menu?: boolean | Prisma.MenuDefaultArgs<ExtArgs>
@@ -619,6 +651,10 @@ export type $UserMenuPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     menu: Prisma.$MenuPayload<ExtArgs>
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -718,8 +754,8 @@ export interface UserMenuDelegate<ExtArgs extends runtime.Types.Extensions.Inter
    * // Get first 10 UserMenus
    * const userMenus = await prisma.userMenu.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const userMenuWithIdOnly = await prisma.userMenu.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const userMenuWithTenantIdOnly = await prisma.userMenu.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends UserMenuFindManyArgs>(args?: Prisma.SelectSubset<T, UserMenuFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserMenuPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1006,6 +1042,7 @@ export interface Prisma__UserMenuClient<T, Null = never, ExtArgs extends runtime
  * Fields of the UserMenu model
  */
 export interface UserMenuFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"UserMenu", 'BigInt'>
   readonly id: Prisma.FieldRef<"UserMenu", 'BigInt'>
   readonly userId: Prisma.FieldRef<"UserMenu", 'BigInt'>
   readonly menuId: Prisma.FieldRef<"UserMenu", 'BigInt'>

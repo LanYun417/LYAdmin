@@ -482,7 +482,15 @@ export const RESPONSE_EXAMPLES: Record<string, unknown> = {
   'DELETE /api/notices/:id': envelope(null, '删除成功'),
   'DELETE /api/notices': envelope({ count: 5 }, '已清空 5 条'),
 
-  /* 用户批量导入（CSV） */
+  /* 用户批量导入（名单、CSV） */
+  'POST /api/users/import/list': envelope(
+    {
+      total: 3,
+      created: 2,
+      failed: [{ line: 3, username: '张三', message: '与第 1 行的姓名重复' }],
+    },
+    '成功导入 2 人，跳过 1 人',
+  ),
   'GET /api/users/import/template': '账号,昵称,密码,邮箱,手机号,性别(男/女),部门ID,状态(启用/禁用),角色编码,备注',
   'POST /api/users/import': envelope(
     {

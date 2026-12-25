@@ -155,7 +155,7 @@ describe('接口契约快照 (e2e)', () => {
     // 否则第 4 次登录起最早会话被回收，后续请求集体 401。
     // 设备上限的正确语义由 device-limit.e2e-spec.ts 专门覆盖，这里不重复。
     await prisma.sysConfig.upsert({
-      where: { configKey: 'sys.login.maxDevices' },
+      where: { tenantId_configKey: { tenantId: 0n, configKey: 'sys.login.maxDevices' } },
       update: { configValue: '0' },
       create: {
         configName: '登录设备数上限',
@@ -185,7 +185,10 @@ describe('接口契约快照 (e2e)', () => {
     // 恢复设备上限为种子默认值（3 台），避免影响后续套件与本机开发库
     const prisma = app.get(PrismaService);
     await prisma.sysConfig
-      .update({ where: { configKey: 'sys.login.maxDevices' }, data: { configValue: '3' } })
+      .update({
+        where: { tenantId_configKey: { tenantId: 0n, configKey: 'sys.login.maxDevices' } },
+        data: { configValue: '3' },
+      })
       .catch(() => undefined);
     await app.close();
   });

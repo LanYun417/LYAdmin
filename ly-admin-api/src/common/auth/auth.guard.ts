@@ -6,6 +6,8 @@
 import { createHash } from 'node:crypto';
 import { type CanActivate, type ExecutionContext, Injectable, SetMetadata, createParamDecorator } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { PATH_METADATA } from '@nestjs/common/constants.js';
+import { allowTenantRoute, currentTenant } from '../tenant/tenant-context.js';
 import type { Request } from 'express';
 import { AppException } from '../exception/app.exception.js';
 import { ERROR_MESSAGE, Status } from '../config/constants.js';
@@ -203,6 +205,20 @@ export class AuthGuard implements CanActivate {
     req.tokenIat = user.tokenIat;
     req.tokenSid = sidHolder.value;
     req.authContext = authContext;
+    const tenant = currentTenant();
+    if (!tenant) return true;
+    const controller = this.reflector.get<string>(PATH_METADATA, context.getClass());
+    const method = context.getHandler().name;
+    if (
+      authContext?.mustChangePassword &&
+      controller !== 'auth' &&
+      !(controller === 'profile' && ['getProfileDetail', 'changePassword'].includes(method)) &&
+      !(controller === 'notices' && method === 'unreadCount')
+    )
+      throw AppException.forbidden('首次登录请先修改密码');
+    if (!allowTenantRoute(controller, method, tenant.features)) {
+      throw AppException.forbidden('该功能未向本企业开放');
+    }
     return true;
   }
 

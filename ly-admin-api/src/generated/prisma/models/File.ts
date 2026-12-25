@@ -27,6 +27,7 @@ export type AggregateFile = {
 }
 
 export type FileAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   size: number | null
   uploaderId: number | null
@@ -34,6 +35,7 @@ export type FileAvgAggregateOutputType = {
 }
 
 export type FileSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   size: number | null
   uploaderId: bigint | null
@@ -41,6 +43,7 @@ export type FileSumAggregateOutputType = {
 }
 
 export type FileMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   originName: string | null
   fileName: string | null
@@ -56,6 +59,7 @@ export type FileMinAggregateOutputType = {
 }
 
 export type FileMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   originName: string | null
   fileName: string | null
@@ -71,6 +75,7 @@ export type FileMaxAggregateOutputType = {
 }
 
 export type FileCountAggregateOutputType = {
+  tenantId: number
   id: number
   originName: number
   fileName: number
@@ -88,6 +93,7 @@ export type FileCountAggregateOutputType = {
 
 
 export type FileAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   size?: true
   uploaderId?: true
@@ -95,6 +101,7 @@ export type FileAvgAggregateInputType = {
 }
 
 export type FileSumAggregateInputType = {
+  tenantId?: true
   id?: true
   size?: true
   uploaderId?: true
@@ -102,6 +109,7 @@ export type FileSumAggregateInputType = {
 }
 
 export type FileMinAggregateInputType = {
+  tenantId?: true
   id?: true
   originName?: true
   fileName?: true
@@ -117,6 +125,7 @@ export type FileMinAggregateInputType = {
 }
 
 export type FileMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   originName?: true
   fileName?: true
@@ -132,6 +141,7 @@ export type FileMaxAggregateInputType = {
 }
 
 export type FileCountAggregateInputType = {
+  tenantId?: true
   id?: true
   originName?: true
   fileName?: true
@@ -234,6 +244,7 @@ export type FileGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 }
 
 export type FileGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   originName: string
   fileName: string
@@ -272,6 +283,7 @@ export type FileWhereInput = {
   AND?: Prisma.FileWhereInput | Prisma.FileWhereInput[]
   OR?: Prisma.FileWhereInput[]
   NOT?: Prisma.FileWhereInput | Prisma.FileWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"File"> | bigint | number
   id?: Prisma.BigIntFilter<"File"> | bigint | number
   originName?: Prisma.StringFilter<"File"> | string
   fileName?: Prisma.StringFilter<"File"> | string
@@ -287,6 +299,7 @@ export type FileWhereInput = {
 }
 
 export type FileOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   originName?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
@@ -307,6 +320,7 @@ export type FileWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.FileWhereInput | Prisma.FileWhereInput[]
   OR?: Prisma.FileWhereInput[]
   NOT?: Prisma.FileWhereInput | Prisma.FileWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"File"> | bigint | number
   originName?: Prisma.StringFilter<"File"> | string
   fileName?: Prisma.StringFilter<"File"> | string
   filePath?: Prisma.StringFilter<"File"> | string
@@ -321,6 +335,7 @@ export type FileWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type FileOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   originName?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
@@ -344,6 +359,7 @@ export type FileScalarWhereWithAggregatesInput = {
   AND?: Prisma.FileScalarWhereWithAggregatesInput | Prisma.FileScalarWhereWithAggregatesInput[]
   OR?: Prisma.FileScalarWhereWithAggregatesInput[]
   NOT?: Prisma.FileScalarWhereWithAggregatesInput | Prisma.FileScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"File"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"File"> | bigint | number
   originName?: Prisma.StringWithAggregatesFilter<"File"> | string
   fileName?: Prisma.StringWithAggregatesFilter<"File"> | string
@@ -359,6 +375,7 @@ export type FileScalarWhereWithAggregatesInput = {
 }
 
 export type FileCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   originName: string
   fileName: string
@@ -374,6 +391,7 @@ export type FileCreateInput = {
 }
 
 export type FileUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   originName: string
   fileName: string
@@ -389,6 +407,7 @@ export type FileUncheckedCreateInput = {
 }
 
 export type FileUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   originName?: Prisma.StringFieldUpdateOperationsInput | string
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -404,6 +423,7 @@ export type FileUpdateInput = {
 }
 
 export type FileUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   originName?: Prisma.StringFieldUpdateOperationsInput | string
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -419,6 +439,7 @@ export type FileUncheckedUpdateInput = {
 }
 
 export type FileCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   originName: string
   fileName: string
@@ -434,6 +455,7 @@ export type FileCreateManyInput = {
 }
 
 export type FileUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   originName?: Prisma.StringFieldUpdateOperationsInput | string
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -449,6 +471,7 @@ export type FileUpdateManyMutationInput = {
 }
 
 export type FileUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   originName?: Prisma.StringFieldUpdateOperationsInput | string
   fileName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -470,6 +493,7 @@ export type FileOrderByRelevanceInput = {
 }
 
 export type FileCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   originName?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
@@ -485,6 +509,7 @@ export type FileCountOrderByAggregateInput = {
 }
 
 export type FileAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   size?: Prisma.SortOrder
   uploaderId?: Prisma.SortOrder
@@ -492,6 +517,7 @@ export type FileAvgOrderByAggregateInput = {
 }
 
 export type FileMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   originName?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
@@ -507,6 +533,7 @@ export type FileMaxOrderByAggregateInput = {
 }
 
 export type FileMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   originName?: Prisma.SortOrder
   fileName?: Prisma.SortOrder
@@ -522,6 +549,7 @@ export type FileMinOrderByAggregateInput = {
 }
 
 export type FileSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   size?: Prisma.SortOrder
   uploaderId?: Prisma.SortOrder
@@ -539,6 +567,7 @@ export type NullableBigIntFieldUpdateOperationsInput = {
 
 
 export type FileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   originName?: boolean
   fileName?: boolean
@@ -556,6 +585,7 @@ export type FileSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 
 
 export type FileSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   originName?: boolean
   fileName?: boolean
@@ -570,12 +600,16 @@ export type FileSelectScalar = {
   createdAt?: boolean
 }
 
-export type FileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "originName" | "fileName" | "filePath" | "fileUrl" | "mimeType" | "size" | "hash" | "uploaderId" | "bizType" | "bizId" | "createdAt", ExtArgs["result"]["file"]>
+export type FileOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "originName" | "fileName" | "filePath" | "fileUrl" | "mimeType" | "size" | "hash" | "uploaderId" | "bizType" | "bizId" | "createdAt", ExtArgs["result"]["file"]>
 
 export type $FilePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "File"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -707,8 +741,8 @@ export interface FileDelegate<ExtArgs extends runtime.Types.Extensions.InternalA
    * // Get first 10 Files
    * const files = await prisma.file.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const fileWithIdOnly = await prisma.file.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const fileWithTenantIdOnly = await prisma.file.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends FileFindManyArgs>(args?: Prisma.SelectSubset<T, FileFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$FilePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -993,6 +1027,7 @@ export interface Prisma__FileClient<T, Null = never, ExtArgs extends runtime.Typ
  * Fields of the File model
  */
 export interface FileFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"File", 'BigInt'>
   readonly id: Prisma.FieldRef<"File", 'BigInt'>
   readonly originName: Prisma.FieldRef<"File", 'String'>
   readonly fileName: Prisma.FieldRef<"File", 'String'>

@@ -27,6 +27,7 @@ export type AggregateRole = {
 }
 
 export type RoleAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   sort: number | null
   status: number | null
@@ -35,6 +36,7 @@ export type RoleAvgAggregateOutputType = {
 }
 
 export type RoleSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   sort: number | null
   status: number | null
@@ -43,6 +45,7 @@ export type RoleSumAggregateOutputType = {
 }
 
 export type RoleMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleName: string | null
   roleCode: string | null
@@ -56,6 +59,7 @@ export type RoleMinAggregateOutputType = {
 }
 
 export type RoleMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleName: string | null
   roleCode: string | null
@@ -69,6 +73,7 @@ export type RoleMaxAggregateOutputType = {
 }
 
 export type RoleCountAggregateOutputType = {
+  tenantId: number
   id: number
   roleName: number
   roleCode: number
@@ -84,6 +89,7 @@ export type RoleCountAggregateOutputType = {
 
 
 export type RoleAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   sort?: true
   status?: true
@@ -92,6 +98,7 @@ export type RoleAvgAggregateInputType = {
 }
 
 export type RoleSumAggregateInputType = {
+  tenantId?: true
   id?: true
   sort?: true
   status?: true
@@ -100,6 +107,7 @@ export type RoleSumAggregateInputType = {
 }
 
 export type RoleMinAggregateInputType = {
+  tenantId?: true
   id?: true
   roleName?: true
   roleCode?: true
@@ -113,6 +121,7 @@ export type RoleMinAggregateInputType = {
 }
 
 export type RoleMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   roleName?: true
   roleCode?: true
@@ -126,6 +135,7 @@ export type RoleMaxAggregateInputType = {
 }
 
 export type RoleCountAggregateInputType = {
+  tenantId?: true
   id?: true
   roleName?: true
   roleCode?: true
@@ -226,6 +236,7 @@ export type RoleGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 }
 
 export type RoleGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   roleName: string
   roleCode: string
@@ -262,6 +273,7 @@ export type RoleWhereInput = {
   AND?: Prisma.RoleWhereInput | Prisma.RoleWhereInput[]
   OR?: Prisma.RoleWhereInput[]
   NOT?: Prisma.RoleWhereInput | Prisma.RoleWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"Role"> | bigint | number
   id?: Prisma.BigIntFilter<"Role"> | bigint | number
   roleName?: Prisma.StringFilter<"Role"> | string
   roleCode?: Prisma.StringFilter<"Role"> | string
@@ -278,6 +290,7 @@ export type RoleWhereInput = {
 }
 
 export type RoleOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
   roleCode?: Prisma.SortOrder
@@ -296,11 +309,14 @@ export type RoleOrderByWithRelationInput = {
 
 export type RoleWhereUniqueInput = Prisma.AtLeast<{
   id?: bigint | number
-  roleCode?: string
+  tenantId_roleCode?: Prisma.RoleTenantIdRoleCodeCompoundUniqueInput
+  tenantId_id?: Prisma.RoleTenantIdIdCompoundUniqueInput
   AND?: Prisma.RoleWhereInput | Prisma.RoleWhereInput[]
   OR?: Prisma.RoleWhereInput[]
   NOT?: Prisma.RoleWhereInput | Prisma.RoleWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"Role"> | bigint | number
   roleName?: Prisma.StringFilter<"Role"> | string
+  roleCode?: Prisma.StringFilter<"Role"> | string
   sort?: Prisma.IntFilter<"Role"> | number
   status?: Prisma.IntFilter<"Role"> | number
   dataScope?: Prisma.IntFilter<"Role"> | number
@@ -311,9 +327,10 @@ export type RoleWhereUniqueInput = Prisma.AtLeast<{
   userRoles?: Prisma.UserRoleListRelationFilter
   roleMenus?: Prisma.RoleMenuListRelationFilter
   roleDepts?: Prisma.RoleDeptListRelationFilter
-}, "id" | "roleCode">
+}, "id" | "tenantId_roleCode" | "tenantId_id">
 
 export type RoleOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
   roleCode?: Prisma.SortOrder
@@ -335,6 +352,7 @@ export type RoleScalarWhereWithAggregatesInput = {
   AND?: Prisma.RoleScalarWhereWithAggregatesInput | Prisma.RoleScalarWhereWithAggregatesInput[]
   OR?: Prisma.RoleScalarWhereWithAggregatesInput[]
   NOT?: Prisma.RoleScalarWhereWithAggregatesInput | Prisma.RoleScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"Role"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"Role"> | bigint | number
   roleName?: Prisma.StringWithAggregatesFilter<"Role"> | string
   roleCode?: Prisma.StringWithAggregatesFilter<"Role"> | string
@@ -348,6 +366,7 @@ export type RoleScalarWhereWithAggregatesInput = {
 }
 
 export type RoleCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -364,6 +383,7 @@ export type RoleCreateInput = {
 }
 
 export type RoleUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -380,6 +400,7 @@ export type RoleUncheckedCreateInput = {
 }
 
 export type RoleUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -396,6 +417,7 @@ export type RoleUpdateInput = {
 }
 
 export type RoleUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -412,6 +434,7 @@ export type RoleUncheckedUpdateInput = {
 }
 
 export type RoleCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -425,6 +448,7 @@ export type RoleCreateManyInput = {
 }
 
 export type RoleUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -438,6 +462,7 @@ export type RoleUpdateManyMutationInput = {
 }
 
 export type RoleUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -456,7 +481,18 @@ export type RoleOrderByRelevanceInput = {
   search: string
 }
 
+export type RoleTenantIdRoleCodeCompoundUniqueInput = {
+  tenantId: bigint | number
+  roleCode: string
+}
+
+export type RoleTenantIdIdCompoundUniqueInput = {
+  tenantId: bigint | number
+  id: bigint | number
+}
+
 export type RoleCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
   roleCode?: Prisma.SortOrder
@@ -470,6 +506,7 @@ export type RoleCountOrderByAggregateInput = {
 }
 
 export type RoleAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   sort?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -478,6 +515,7 @@ export type RoleAvgOrderByAggregateInput = {
 }
 
 export type RoleMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
   roleCode?: Prisma.SortOrder
@@ -491,6 +529,7 @@ export type RoleMaxOrderByAggregateInput = {
 }
 
 export type RoleMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
   roleCode?: Prisma.SortOrder
@@ -504,6 +543,7 @@ export type RoleMinOrderByAggregateInput = {
 }
 
 export type RoleSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   sort?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -559,6 +599,7 @@ export type RoleUpdateOneRequiredWithoutRoleDeptsNestedInput = {
 }
 
 export type RoleCreateWithoutUserRolesInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -574,6 +615,7 @@ export type RoleCreateWithoutUserRolesInput = {
 }
 
 export type RoleUncheckedCreateWithoutUserRolesInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -605,6 +647,7 @@ export type RoleUpdateToOneWithWhereWithoutUserRolesInput = {
 }
 
 export type RoleUpdateWithoutUserRolesInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -620,6 +663,7 @@ export type RoleUpdateWithoutUserRolesInput = {
 }
 
 export type RoleUncheckedUpdateWithoutUserRolesInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -635,6 +679,7 @@ export type RoleUncheckedUpdateWithoutUserRolesInput = {
 }
 
 export type RoleCreateWithoutRoleMenusInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -650,6 +695,7 @@ export type RoleCreateWithoutRoleMenusInput = {
 }
 
 export type RoleUncheckedCreateWithoutRoleMenusInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -681,6 +727,7 @@ export type RoleUpdateToOneWithWhereWithoutRoleMenusInput = {
 }
 
 export type RoleUpdateWithoutRoleMenusInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -696,6 +743,7 @@ export type RoleUpdateWithoutRoleMenusInput = {
 }
 
 export type RoleUncheckedUpdateWithoutRoleMenusInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -711,6 +759,7 @@ export type RoleUncheckedUpdateWithoutRoleMenusInput = {
 }
 
 export type RoleCreateWithoutRoleDeptsInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -726,6 +775,7 @@ export type RoleCreateWithoutRoleDeptsInput = {
 }
 
 export type RoleUncheckedCreateWithoutRoleDeptsInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleName: string
   roleCode: string
@@ -757,6 +807,7 @@ export type RoleUpdateToOneWithWhereWithoutRoleDeptsInput = {
 }
 
 export type RoleUpdateWithoutRoleDeptsInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -772,6 +823,7 @@ export type RoleUpdateWithoutRoleDeptsInput = {
 }
 
 export type RoleUncheckedUpdateWithoutRoleDeptsInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleName?: Prisma.StringFieldUpdateOperationsInput | string
   roleCode?: Prisma.StringFieldUpdateOperationsInput | string
@@ -836,6 +888,7 @@ export type RoleCountOutputTypeCountRoleDeptsArgs<ExtArgs extends runtime.Types.
 
 
 export type RoleSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   roleName?: boolean
   roleCode?: boolean
@@ -855,6 +908,7 @@ export type RoleSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 
 
 export type RoleSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   roleName?: boolean
   roleCode?: boolean
@@ -867,7 +921,7 @@ export type RoleSelectScalar = {
   updatedAt?: boolean
 }
 
-export type RoleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "roleName" | "roleCode" | "sort" | "status" | "dataScope" | "remark" | "maxDevices" | "createdAt" | "updatedAt", ExtArgs["result"]["role"]>
+export type RoleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "roleName" | "roleCode" | "sort" | "status" | "dataScope" | "remark" | "maxDevices" | "createdAt" | "updatedAt", ExtArgs["result"]["role"]>
 export type RoleInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   userRoles?: boolean | Prisma.Role$userRolesArgs<ExtArgs>
   roleMenus?: boolean | Prisma.Role$roleMenusArgs<ExtArgs>
@@ -886,6 +940,10 @@ export type $RolePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     roleDepts: Prisma.$RoleDeptPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -1009,8 +1067,8 @@ export interface RoleDelegate<ExtArgs extends runtime.Types.Extensions.InternalA
    * // Get first 10 Roles
    * const roles = await prisma.role.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const roleWithIdOnly = await prisma.role.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const roleWithTenantIdOnly = await prisma.role.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends RoleFindManyArgs>(args?: Prisma.SelectSubset<T, RoleFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RolePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1298,6 +1356,7 @@ export interface Prisma__RoleClient<T, Null = never, ExtArgs extends runtime.Typ
  * Fields of the Role model
  */
 export interface RoleFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"Role", 'BigInt'>
   readonly id: Prisma.FieldRef<"Role", 'BigInt'>
   readonly roleName: Prisma.FieldRef<"Role", 'String'>
   readonly roleCode: Prisma.FieldRef<"Role", 'String'>

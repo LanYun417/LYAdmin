@@ -7,10 +7,11 @@
 import { Global, Module } from '@nestjs/common';
 import { PrismaService } from './prisma.service.js';
 import { SeedService } from './seed.service.js';
+import { TenantDirectory } from '../common/tenant/tenant-directory.service.js';
 
 @Global()
 @Module({
-  providers: [PrismaService, SeedService],
-  exports: [PrismaService],
+  providers: [PrismaService, SeedService, TenantDirectory],
+  exports: [PrismaService, TenantDirectory],
 })
 export class PrismaModule {}

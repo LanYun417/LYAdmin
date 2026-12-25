@@ -69,7 +69,13 @@ async function handleSubmit(): Promise<void> {
   >
     <el-checkbox-group v-model="selected">
       <div class="role-list flex flex-col gap-2">
-        <el-checkbox v-for="role in roleOptions" :key="role.id" :value="role.id" :label="role.roleName" />
+        <el-checkbox
+          v-for="role in roleOptions"
+          :key="role.id"
+          :value="role.id"
+          :disabled="role.roleCode === 'tenant_admin'"
+          :label="role.roleName"
+        />
       </div>
     </el-checkbox-group>
   </BasicDialog>

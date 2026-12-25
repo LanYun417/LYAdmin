@@ -1,3 +1,4 @@
+import { tenantId } from '../tenant/tenant-context.js';
 /**
  * 数据权限服务（RBAC 增强）。
  * 模块职责：依据用户所属角色的 dataScope 计算可见数据范围，供列表查询注入过滤条件。
@@ -29,7 +30,7 @@ interface DeptRow {
 @Injectable()
 export class DataScopeService {
   /** 部门结构缓存：每次列表查询都整表加载代价高，缓存后仅内存建树。 */
-  private deptRowsCache: { rows: DeptRow[]; expiresAt: number } | null = null;
+  private deptRowsCache: { tenant: bigint; rows: DeptRow[]; expiresAt: number } | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -40,7 +41,7 @@ export class DataScopeService {
 
   /** 读取部门结构（带 60s 缓存）。 */
   private async loadDeptRows(): Promise<DeptRow[]> {
-    if (this.deptRowsCache && this.deptRowsCache.expiresAt > Date.now()) {
+    if (this.deptRowsCache?.tenant === tenantId() && this.deptRowsCache.expiresAt > Date.now()) {
       return this.deptRowsCache.rows;
     }
     // 一次性拉取整张 dept 表，按 id 升序
@@ -53,7 +54,7 @@ export class DataScopeService {
       parentId: Number(dept.parentId),
       sort: Number(dept.sort),
     }));
-    this.deptRowsCache = { rows, expiresAt: Date.now() + DEPT_CACHE_TTL_MS };
+    this.deptRowsCache = { tenant: tenantId(), rows, expiresAt: Date.now() + DEPT_CACHE_TTL_MS };
     return rows;
   }
 

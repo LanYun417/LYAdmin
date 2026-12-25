@@ -1,3 +1,5 @@
+import { currentTenant, withinTenant, type TenantScope } from '../../common/tenant/tenant-context.js';
+import { forEachWorkspace } from '../../common/tenant/tenant-directory.service.js';
 /**
  * 异步导出中心服务。
  *
@@ -83,7 +85,7 @@ export class ExportTaskService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ExportTaskService.name);
 
   /** 待办队列（任务 id；落库状态才是事实来源，队列只是内存索引）。 */
-  private readonly queue: number[] = [];
+  private readonly queue: { id: number; scope?: TenantScope }[] = [];
 
   /** 是否正在消费（串行保证）。 */
   private processing = false;
@@ -104,14 +106,16 @@ export class ExportTaskService implements OnModuleInit, OnModuleDestroy {
    */
   async onModuleInit(): Promise<void> {
     try {
-      const pending = await this.prisma.exportTask.findMany({
-        where: { status: ExportTaskStatus.PENDING },
-        select: { id: true },
-        orderBy: { id: 'asc' },
+      await forEachWorkspace(this.prisma, async () => {
+        const pending = await this.prisma.exportTask.findMany({
+          where: { status: ExportTaskStatus.PENDING },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        });
+        for (const row of pending) {
+          this.queue.push({ id: Number(row.id), scope: currentTenant() });
+        }
       });
-      for (const row of pending) {
-        this.queue.push(Number(row.id));
-      }
       if (this.queue.length > 0) {
         this.logger.log(`恢复 ${this.queue.length} 个待处理导出任务`);
         void this.drain();
@@ -142,7 +146,7 @@ export class ExportTaskService implements OnModuleInit, OnModuleDestroy {
       },
     });
     const id = Number(row.id);
-    this.queue.push(id);
+    this.queue.push({ id, scope: currentTenant() });
     void this.drain();
     return this.toItem(row);
   }
@@ -209,6 +213,16 @@ export class ExportTaskService implements OnModuleInit, OnModuleDestroy {
    * @returns 清理的文件数与释放的字节数
    */
   async sweepExpired(): Promise<{ removed: number; freedBytes: number }> {
+    const totals = { removed: 0, freedBytes: 0 };
+    await forEachWorkspace(this.prisma, async () => {
+      const result = await this.sweepWorkspace();
+      totals.removed += result.removed;
+      totals.freedBytes += result.freedBytes;
+    });
+    return totals;
+  }
+
+  private async sweepWorkspace(): Promise<{ removed: number; freedBytes: number }> {
     const now = new Date();
     const expired = await this.prisma.exportTask.findMany({
       where: { status: ExportTaskStatus.DONE, expiresAt: { lt: now }, filePath: { not: null } },
@@ -244,7 +258,7 @@ export class ExportTaskService implements OnModuleInit, OnModuleDestroy {
         if (id === undefined) {
           break;
         }
-        await this.runTask(id);
+        await withinTenant(id.scope, () => this.runTask(id.id));
       }
     } finally {
       this.processing = false;

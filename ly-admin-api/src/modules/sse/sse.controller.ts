@@ -21,6 +21,7 @@ import { AuthUserService } from '../../common/auth/auth-user.service.js';
 import { SessionService } from '../../common/auth/session.service.js';
 import { RedisService } from '../../common/redis/redis.service.js';
 import { authenticateRequest } from '../../common/auth/auth.guard.js';
+import { currentTenant, withinTenant } from '../../common/tenant/tenant-context.js';
 import { SseService } from './sse.service.js';
 
 /** 主题订阅开关入参。 */
@@ -70,6 +71,23 @@ export class SseController {
     res.flushHeaders?.();
 
     this.sseService.subscribe(Number(user.userId), res);
+    // 多实例部署时，其他节点的停用、到期或用户登出也能结束现有推送。
+    if (currentTenant()) {
+      const recheck = setInterval(() => {
+        void withinTenant(undefined, () =>
+          authenticateRequest(
+            req,
+            this.jwtService,
+            this.blacklist,
+            this.authUserService,
+            this.sessionService,
+            this.redis,
+          ),
+        ).catch(() => res.end());
+      }, 30000);
+      recheck.unref();
+      res.once('close', () => clearInterval(recheck));
+    }
     // 不结束响应：连接生命周期由 SseService 的 close 监听管理
   }
 

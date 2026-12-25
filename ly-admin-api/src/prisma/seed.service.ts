@@ -1,3 +1,4 @@
+import { tenantId } from '../common/tenant/tenant-context.js';
 /**
  * 种子数据。
  * 模块职责：把默认菜单 / 角色 / 用户 / 字典 / 系统参数幂等写入数据库，并执行两条
@@ -12,7 +13,9 @@
  * - 也可手动执行：`pnpm run seed`（入口见 prisma/seed.ts）。
  */
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
+import { config } from '../common/config/config.js';
 import { DataScope, MenuType, Status, SUPER_ADMIN_ROLE } from '../common/config/constants.js';
+import { LOG_ROW_LIMITS, LOG_TABLES } from '../common/log/log-row-limits.js';
 import { hashPassword } from '../common/utils/utils.js';
 import { decideAdminSeed, DEFAULT_SEED_ADMIN_PASSWORD } from './admin-seed-policy.js';
 import { PrismaService } from './prisma.service.js';
@@ -44,6 +47,17 @@ interface MenuSeedNode {
 
 /** 完整菜单树定义（目录 M / 菜单 C / 按钮 F）。 */
 const MENU_TREE: MenuSeedNode[] = [
+  {
+    key: 'tenants',
+    menuName: '租户管理',
+    menuNameEn: 'Tenants',
+    menuType: MenuType.MENU,
+    path: '/tenants',
+    component: 'tenants/index',
+    icon: 'buildings',
+    permission: 'platform:tenant:manage',
+    sort: 2,
+  },
   {
     key: 'dashboard',
     menuName: '首页',
@@ -1174,7 +1188,7 @@ export async function seedRole(
   let skipped = 0;
 
   for (const seed of ROLE_SEEDS) {
-    const existing = await prisma.role.findUnique({ where: { roleCode: seed.roleCode }, select: { id: true } });
+    const existing = await prisma.role.findFirst({ where: { roleCode: seed.roleCode }, select: { id: true } });
     if (existing) {
       // 角色已存在（其授权可能已被运维调整过）→ **不删不减**；
       // 但种子新增的菜单要增量补上（否则升级部署后新功能对老角色不可见，
@@ -1289,7 +1303,7 @@ export async function resetSeedRoleMenus(
 
   const result: Array<{ id: number; roleCode: string; roleName: string; count: number }> = [];
   for (const seed of seeds) {
-    const role = await prisma.role.findUnique({
+    const role = await prisma.role.findFirst({
       where: { roleCode: seed.roleCode },
       select: { id: true, roleName: true },
     });
@@ -1325,8 +1339,8 @@ export function resolveSeedAdminPassword(): string {
  * - 用默认口令创建（仅开发）→ 置 `mustChangePassword=1`，登录后前端强制改密。
  */
 async function seedUser(prisma: PrismaService): Promise<void> {
-  const superRole = await prisma.role.findUnique({ where: { roleCode: SUPER_ADMIN_ROLE } });
-  const existing = await prisma.user.findUnique({ where: { username: 'admin' }, select: { id: true } });
+  const superRole = await prisma.role.findFirst({ where: { roleCode: SUPER_ADMIN_ROLE } });
+  const existing = await prisma.user.findFirst({ where: { username: 'admin' }, select: { id: true } });
   const decision = decideAdminSeed({
     env: process.env.NODE_ENV ?? 'development',
     configured: process.env.SEED_ADMIN_PASSWORD,
@@ -1347,7 +1361,7 @@ async function seedUser(prisma: PrismaService): Promise<void> {
   }
 
   const admin = await prisma.user.upsert({
-    where: { username: 'admin' },
+    where: { tenantId_username: { tenantId: 0n, username: 'admin' } },
     update: {},
     create: {
       username: 'admin',
@@ -1425,12 +1439,12 @@ const DICT_SEEDS: DictTypeSeed[] = [
  * 写入常用字典类型与字典项（幂等：类型按 dictType、项按「类型 + 值」去重，已存在则跳过，
  * 不覆盖使用者在界面上后续做的修改）。
  */
-async function seedDict(prisma: PrismaService): Promise<void> {
+export async function seedDict(prisma: Pick<PrismaService, 'dictType' | 'dictItem'>): Promise<void> {
   let typeCreated = 0;
   let itemCreated = 0;
 
   for (const seed of DICT_SEEDS) {
-    const exists = await prisma.dictType.findUnique({ where: { dictType: seed.dictType } });
+    const exists = await prisma.dictType.findFirst({ where: { dictType: seed.dictType } });
     if (!exists) {
       await prisma.dictType.create({
         data: {
@@ -1503,13 +1517,21 @@ const CONFIG_SEEDS: ConfigSeed[] = [
     configValue: 'viewer',
     remark: '命中这些角色编码的用户不限制并发登录（允许多设备同时在线），编码逗号分隔',
   },
+  ...LOG_TABLES.map((table) => ({
+    ...LOG_ROW_LIMITS[table],
+    configValue: String(config.log.maxRows[table]),
+    remark:
+      table === 'taskLog'
+        ? '仅统计已结束的任务。超过上限自动删除最旧记录，运行中的任务不受影响。'
+        : '超过上限自动删除最旧记录。按天清理仍生效，调低前请先导出需要保留的日志。',
+  })),
 ];
 
 /** 写入内置系统参数（幂等：按 configKey 去重，已存在的键不覆盖现值，便于运维自行调参）。 */
-async function seedConfig(prisma: PrismaService): Promise<void> {
+export async function seedConfig(prisma: Pick<PrismaService, 'sysConfig'>): Promise<void> {
   for (const seed of CONFIG_SEEDS) {
     await prisma.sysConfig.upsert({
-      where: { configKey: seed.configKey },
+      where: { tenantId_configKey: { tenantId: tenantId(), configKey: seed.configKey } },
       update: {},
       create: {
         configName: seed.configName,

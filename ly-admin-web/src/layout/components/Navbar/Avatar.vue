@@ -51,9 +51,10 @@ async function handleLogout(): Promise<void> {
   } catch {
     return;
   }
+  const code = userStore.tenant?.code;
   await userStore.logout();
   permissionStore.resetRoutes();
-  void router.push('/login');
+  void router.push({ path: '/login', query: code ? { tenant: code } : {} });
 }
 
 /** 切换全屏 */
@@ -77,6 +78,9 @@ function handlePrimaryColorChange(color: string | null): void {
 
 <template>
   <div class="navbar-avatar flex items-center gap-4">
+    <el-tag v-if="userStore.tenant && !appStore.isMobile" :title="userStore.tenant.code" class="max-w-48 truncate">{{
+      userStore.tenant.name
+    }}</el-tag>
     <el-tooltip :content="isDark ? '切换亮色' : '切换暗黑'" placement="bottom">
       <el-icon
         class="text-lg text-ink cursor-pointer"

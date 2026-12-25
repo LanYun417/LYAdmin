@@ -8,7 +8,8 @@ import { AppException } from '../../common/exception/app.exception.js';
 import { CaptchaService } from '../../common/auth/captcha.service.js';
 import { LoginRateLimiterService } from '../../common/auth/login-rate-limit.service.js';
 import { OperationLog } from '../../common/log/operation-log.decorator.js';
-import { CurrentUser, Public, type AuthenticatedRequest } from '../../common/auth/auth.guard.js';
+import { setFileSession } from '../../common/file/tenant-assets.js';
+import { CurrentUser, Public, extractToken, type AuthenticatedRequest } from '../../common/auth/auth.guard.js';
 import { getClientIp } from '../../common/log/operation-log.interceptor.js';
 import { isResponseEnvelope } from '../../common/http/response.interceptor.js';
 import type { AuthUserContext } from '../../common/types.js';
@@ -16,6 +17,8 @@ import { AuthService } from './auth.service.js';
 import { LoginDto, RefreshDto } from './dto/auth.dto.js';
 import { MfaVerifyLoginDto } from '../mfa/dto/mfa.dto.js';
 import { MenuService } from '../menu/menu.service.js';
+import { TenantDirectory } from '../../common/tenant/tenant-directory.service.js';
+import { currentTenant } from '../../common/tenant/tenant-context.js';
 
 @Controller('auth')
 export class AuthController {
@@ -24,7 +27,15 @@ export class AuthController {
     private readonly captchaService: CaptchaService,
     private readonly menuService: MenuService,
     private readonly rateLimiter: LoginRateLimiterService,
+    private readonly tenants: TenantDirectory,
   ) {}
+
+  /** 登录页只公开是否显示企业编码，不公开企业清单 */
+  @Public()
+  @Get('tenant-mode')
+  async tenantMode() {
+    return { enabled: (await this.tenants.setting())?.enabled ?? false };
+  }
 
   /** 图形验证码：公开接口（登录前获取）。 */
   @Public()
@@ -41,6 +52,7 @@ export class AuthController {
   @Post('login')
   @OperationLog('认证', '登录')
   async login(@Body() dto: LoginDto, @Req() req: Request): Promise<unknown> {
+    await this.tenants.bindLogin(dto.tenantCode);
     await this.rateLimiter.assertNotLocked(req);
     const userAgent = String(req.headers['user-agent'] ?? '');
     const ip = getClientIp(req);
@@ -69,8 +81,10 @@ export class AuthController {
   /** 刷新 Token。 */
   @Public()
   @Post('refresh')
-  async refresh(@Body() dto: RefreshDto): Promise<unknown> {
-    return this.authService.refresh(dto.refreshToken);
+  async refresh(@Body() dto: RefreshDto, @Req() req: Request): Promise<unknown> {
+    const pair = await this.authService.refresh(dto.refreshToken);
+    setFileSession(req, pair.accessToken);
+    return pair;
   }
 
   /**
@@ -93,6 +107,7 @@ export class AuthController {
   async logout(@CurrentUser() user: AuthUserContext, @Req() req: AuthenticatedRequest): Promise<null> {
     // 带上当前会话 id：登出后在线用户列表要立即少一条（会话记录与令牌黑名单是两件事）
     await this.authService.logout(user.userId, req.tokenSid);
+    setFileSession(req);
     return null;
   }
 
@@ -100,13 +115,19 @@ export class AuthController {
   @Get('profile')
   async profile(@CurrentUser() user: AuthUserContext, @Req() req: AuthenticatedRequest): Promise<unknown> {
     // 复用鉴权中间件已加载的上下文，避免重复 loadAuthUser
-    return this.authService.getProfile(user.userId, req.authContext ?? null);
+    const profile = await this.authService.getProfile(user.userId, req.authContext ?? null);
+    const tenant = currentTenant();
+    setFileSession(req, extractToken(req));
+    return { ...profile, tenant: tenant ? { code: tenant.code, name: tenant.name } : null };
   }
 
   /** 当前用户菜单树（仅目录/菜单节点，按角色 + 用户级额外权限覆盖过滤）。 */
   @Get('menus')
   async menus(@CurrentUser() user: AuthUserContext): Promise<unknown> {
-    return this.menuService.getMenusForUser(user.userId, user.roles);
+    const menus = await this.menuService.getMenusForUser(user.userId, user.roles);
+    return user.username === 'admin' && user.roles.includes('super_admin') && !currentTenant()
+      ? menus
+      : menus.filter((menu) => menu.path !== '/tenants');
   }
 
   /** 当前用户权限码列表。 */

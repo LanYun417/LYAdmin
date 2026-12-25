@@ -10,6 +10,13 @@ import { MSG } from '../../../common/utils/validation-messages.js';
 const trim = ({ value }: { value: unknown }): unknown => (typeof value === 'string' ? value.trim() : value);
 
 export class LoginDto {
+  /** 企业编码，留空登录原有平台空间 */
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  @Transform(trim)
+  tenantCode?: string;
+
   /** 登录账号 */
   @IsString({ message: '账号不能为空' })
   @Transform(trim)

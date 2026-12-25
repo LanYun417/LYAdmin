@@ -6,6 +6,8 @@
 // 公共约定（snake_case 映射 / 哨兵值 / 注释落库）见 base.prisma。
 /// 登录日志表
 model LoginLog {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id        BigInt   @id @default(autoincrement()) @db.BigInt
   /// 登录账号
@@ -24,11 +26,14 @@ model LoginLog {
   loginAt   DateTime @default(now()) @map("login_at")
 
   @@index([loginAt])
+  @@index([tenantId, loginAt, id])
   @@map("sys_login_log")
 }
 
 /// 操作日志表
 model OperationLog {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id           BigInt   @id @default(autoincrement()) @db.BigInt
   /// 操作人 id
@@ -67,11 +72,14 @@ model OperationLog {
   createdAt    DateTime @default(now()) @map("created_at")
 
   @@index([createdAt])
+  @@index([tenantId, createdAt, id])
   @@map("sys_operation_log")
 }
 
 /// HTTP 访问日志表（页面查询用；操作者为写入时快照，不与 sys_user 建外键）
 model HttpLog {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id         BigInt   @id @default(autoincrement()) @db.BigInt
   /// 请求完成时间（本地时区 +08:00）
@@ -116,6 +124,7 @@ model HttpLog {
   @@index([deptId])
   // 操作者前缀检索索引（列表按 username startsWith 过滤）
   @@index([username])
+  @@index([tenantId, time, id])
   @@map("sys_http_log")
 }
 
@@ -126,6 +135,8 @@ model HttpLog {
  * 不需要额外的已读关联表与联表查询。
  */
 model Notice {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id         BigInt   @id @default(autoincrement()) @db.BigInt
   /// 接收人 id
@@ -149,5 +160,6 @@ model Notice {
 
   /// 个人收件箱列表：按人 + 未读优先 + 时间倒序
   @@index([userId, isRead, createdAt])
+  @@index([tenantId])
   @@map("sys_notice")
 }

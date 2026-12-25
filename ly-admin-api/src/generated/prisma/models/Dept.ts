@@ -27,6 +27,7 @@ export type AggregateDept = {
 }
 
 export type DeptAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   parentId: number | null
   deptType: number | null
@@ -35,6 +36,7 @@ export type DeptAvgAggregateOutputType = {
 }
 
 export type DeptSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   parentId: bigint | null
   deptType: number | null
@@ -43,6 +45,7 @@ export type DeptSumAggregateOutputType = {
 }
 
 export type DeptMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   parentId: bigint | null
   deptType: number | null
@@ -57,6 +60,7 @@ export type DeptMinAggregateOutputType = {
 }
 
 export type DeptMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   parentId: bigint | null
   deptType: number | null
@@ -71,6 +75,7 @@ export type DeptMaxAggregateOutputType = {
 }
 
 export type DeptCountAggregateOutputType = {
+  tenantId: number
   id: number
   parentId: number
   deptType: number
@@ -87,6 +92,7 @@ export type DeptCountAggregateOutputType = {
 
 
 export type DeptAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   parentId?: true
   deptType?: true
@@ -95,6 +101,7 @@ export type DeptAvgAggregateInputType = {
 }
 
 export type DeptSumAggregateInputType = {
+  tenantId?: true
   id?: true
   parentId?: true
   deptType?: true
@@ -103,6 +110,7 @@ export type DeptSumAggregateInputType = {
 }
 
 export type DeptMinAggregateInputType = {
+  tenantId?: true
   id?: true
   parentId?: true
   deptType?: true
@@ -117,6 +125,7 @@ export type DeptMinAggregateInputType = {
 }
 
 export type DeptMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   parentId?: true
   deptType?: true
@@ -131,6 +140,7 @@ export type DeptMaxAggregateInputType = {
 }
 
 export type DeptCountAggregateInputType = {
+  tenantId?: true
   id?: true
   parentId?: true
   deptType?: true
@@ -232,6 +242,7 @@ export type DeptGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 }
 
 export type DeptGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   parentId: bigint
   deptType: number
@@ -269,6 +280,7 @@ export type DeptWhereInput = {
   AND?: Prisma.DeptWhereInput | Prisma.DeptWhereInput[]
   OR?: Prisma.DeptWhereInput[]
   NOT?: Prisma.DeptWhereInput | Prisma.DeptWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"Dept"> | bigint | number
   id?: Prisma.BigIntFilter<"Dept"> | bigint | number
   parentId?: Prisma.BigIntFilter<"Dept"> | bigint | number
   deptType?: Prisma.IntFilter<"Dept"> | number
@@ -284,6 +296,7 @@ export type DeptWhereInput = {
 }
 
 export type DeptOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   parentId?: Prisma.SortOrder
   deptType?: Prisma.SortOrder
@@ -301,9 +314,11 @@ export type DeptOrderByWithRelationInput = {
 
 export type DeptWhereUniqueInput = Prisma.AtLeast<{
   id?: bigint | number
+  tenantId_id?: Prisma.DeptTenantIdIdCompoundUniqueInput
   AND?: Prisma.DeptWhereInput | Prisma.DeptWhereInput[]
   OR?: Prisma.DeptWhereInput[]
   NOT?: Prisma.DeptWhereInput | Prisma.DeptWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"Dept"> | bigint | number
   parentId?: Prisma.BigIntFilter<"Dept"> | bigint | number
   deptType?: Prisma.IntFilter<"Dept"> | number
   deptName?: Prisma.StringFilter<"Dept"> | string
@@ -315,9 +330,10 @@ export type DeptWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"Dept"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Dept"> | Date | string
   roleDepts?: Prisma.RoleDeptListRelationFilter
-}, "id">
+}, "id" | "tenantId_id">
 
 export type DeptOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   parentId?: Prisma.SortOrder
   deptType?: Prisma.SortOrder
@@ -340,6 +356,7 @@ export type DeptScalarWhereWithAggregatesInput = {
   AND?: Prisma.DeptScalarWhereWithAggregatesInput | Prisma.DeptScalarWhereWithAggregatesInput[]
   OR?: Prisma.DeptScalarWhereWithAggregatesInput[]
   NOT?: Prisma.DeptScalarWhereWithAggregatesInput | Prisma.DeptScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"Dept"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"Dept"> | bigint | number
   parentId?: Prisma.BigIntWithAggregatesFilter<"Dept"> | bigint | number
   deptType?: Prisma.IntWithAggregatesFilter<"Dept"> | number
@@ -354,6 +371,7 @@ export type DeptScalarWhereWithAggregatesInput = {
 }
 
 export type DeptCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   parentId?: bigint | number
   deptType?: number
@@ -369,6 +387,7 @@ export type DeptCreateInput = {
 }
 
 export type DeptUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   parentId?: bigint | number
   deptType?: number
@@ -384,6 +403,7 @@ export type DeptUncheckedCreateInput = {
 }
 
 export type DeptUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   parentId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptType?: Prisma.IntFieldUpdateOperationsInput | number
@@ -399,6 +419,7 @@ export type DeptUpdateInput = {
 }
 
 export type DeptUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   parentId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptType?: Prisma.IntFieldUpdateOperationsInput | number
@@ -414,6 +435,7 @@ export type DeptUncheckedUpdateInput = {
 }
 
 export type DeptCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   parentId?: bigint | number
   deptType?: number
@@ -428,6 +450,7 @@ export type DeptCreateManyInput = {
 }
 
 export type DeptUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   parentId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptType?: Prisma.IntFieldUpdateOperationsInput | number
@@ -442,6 +465,7 @@ export type DeptUpdateManyMutationInput = {
 }
 
 export type DeptUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   parentId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptType?: Prisma.IntFieldUpdateOperationsInput | number
@@ -461,7 +485,13 @@ export type DeptOrderByRelevanceInput = {
   search: string
 }
 
+export type DeptTenantIdIdCompoundUniqueInput = {
+  tenantId: bigint | number
+  id: bigint | number
+}
+
 export type DeptCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   parentId?: Prisma.SortOrder
   deptType?: Prisma.SortOrder
@@ -476,6 +506,7 @@ export type DeptCountOrderByAggregateInput = {
 }
 
 export type DeptAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   parentId?: Prisma.SortOrder
   deptType?: Prisma.SortOrder
@@ -484,6 +515,7 @@ export type DeptAvgOrderByAggregateInput = {
 }
 
 export type DeptMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   parentId?: Prisma.SortOrder
   deptType?: Prisma.SortOrder
@@ -498,6 +530,7 @@ export type DeptMaxOrderByAggregateInput = {
 }
 
 export type DeptMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   parentId?: Prisma.SortOrder
   deptType?: Prisma.SortOrder
@@ -512,6 +545,7 @@ export type DeptMinOrderByAggregateInput = {
 }
 
 export type DeptSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   parentId?: Prisma.SortOrder
   deptType?: Prisma.SortOrder
@@ -539,6 +573,7 @@ export type DeptUpdateOneRequiredWithoutRoleDeptsNestedInput = {
 }
 
 export type DeptCreateWithoutRoleDeptsInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   parentId?: bigint | number
   deptType?: number
@@ -553,6 +588,7 @@ export type DeptCreateWithoutRoleDeptsInput = {
 }
 
 export type DeptUncheckedCreateWithoutRoleDeptsInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   parentId?: bigint | number
   deptType?: number
@@ -583,6 +619,7 @@ export type DeptUpdateToOneWithWhereWithoutRoleDeptsInput = {
 }
 
 export type DeptUpdateWithoutRoleDeptsInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   parentId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptType?: Prisma.IntFieldUpdateOperationsInput | number
@@ -597,6 +634,7 @@ export type DeptUpdateWithoutRoleDeptsInput = {
 }
 
 export type DeptUncheckedUpdateWithoutRoleDeptsInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   parentId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   deptType?: Prisma.IntFieldUpdateOperationsInput | number
@@ -642,6 +680,7 @@ export type DeptCountOutputTypeCountRoleDeptsArgs<ExtArgs extends runtime.Types.
 
 
 export type DeptSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   parentId?: boolean
   deptType?: boolean
@@ -660,6 +699,7 @@ export type DeptSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 
 
 export type DeptSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   parentId?: boolean
   deptType?: boolean
@@ -673,7 +713,7 @@ export type DeptSelectScalar = {
   updatedAt?: boolean
 }
 
-export type DeptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "parentId" | "deptType" | "deptName" | "sort" | "status" | "leader" | "phone" | "email" | "createdAt" | "updatedAt", ExtArgs["result"]["dept"]>
+export type DeptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "parentId" | "deptType" | "deptName" | "sort" | "status" | "leader" | "phone" | "email" | "createdAt" | "updatedAt", ExtArgs["result"]["dept"]>
 export type DeptInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   roleDepts?: boolean | Prisma.Dept$roleDeptsArgs<ExtArgs>
   _count?: boolean | Prisma.DeptCountOutputTypeDefaultArgs<ExtArgs>
@@ -685,6 +725,10 @@ export type $DeptPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     roleDepts: Prisma.$RoleDeptPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -812,8 +856,8 @@ export interface DeptDelegate<ExtArgs extends runtime.Types.Extensions.InternalA
    * // Get first 10 Depts
    * const depts = await prisma.dept.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const deptWithIdOnly = await prisma.dept.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const deptWithTenantIdOnly = await prisma.dept.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends DeptFindManyArgs>(args?: Prisma.SelectSubset<T, DeptFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DeptPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1099,6 +1143,7 @@ export interface Prisma__DeptClient<T, Null = never, ExtArgs extends runtime.Typ
  * Fields of the Dept model
  */
 export interface DeptFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"Dept", 'BigInt'>
   readonly id: Prisma.FieldRef<"Dept", 'BigInt'>
   readonly parentId: Prisma.FieldRef<"Dept", 'BigInt'>
   readonly deptType: Prisma.FieldRef<"Dept", 'Int'>

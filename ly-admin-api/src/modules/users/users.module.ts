@@ -15,12 +15,13 @@ import { ImportModule } from '../../common/queue/import/import.module.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 import { UsersImportService } from './users-import.service.js';
+import { UserListImportService } from './user-list-import.service.js';
 import { ImportService } from '../../common/queue/import/import.service.js';
 
 @Module({
   controllers: [UsersController],
   imports: [NoticeModule, ApiKeyModule, ImportModule],
-  providers: [UsersService, UsersImportService],
+  providers: [UsersService, UsersImportService, UserListImportService],
 })
 export class UsersModule implements OnModuleInit {
   constructor(

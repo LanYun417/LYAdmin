@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 /**
  * 操作日志拦截器。
  * 模块职责：拦截声明了 `@OperationLog` 的写操作端点，在响应结束时异步落库。
@@ -71,10 +72,13 @@ export class OperationLogInterceptor implements NestInterceptor {
       return originalJson(body);
     };
 
-    res.on('finish', () => {
-      const statusCode = res.statusCode;
-      void this.recordOperationLog(req, meta, statusCode, errorMessage, Date.now() - startAt, snapshot, traceId);
-    });
+    res.on(
+      'finish',
+      AsyncLocalStorage.bind(() => {
+        const statusCode = res.statusCode;
+        void this.recordOperationLog(req, meta, statusCode, errorMessage, Date.now() - startAt, snapshot, traceId);
+      }),
+    );
 
     return runWithSnapshot(snapshot, () => next.handle());
   }

@@ -40,12 +40,12 @@ async function loadDict(dictType: string): Promise<DictDataItem[]> {
   const task = getDictDataApi(dictType)
     .then((data) => {
       const list = data ?? [];
-      cache.set(dictType, list);
+      if (inflight.get(dictType) === task) cache.set(dictType, list);
       return list;
     })
     .catch(() => [] as DictDataItem[])
     .finally(() => {
-      inflight.delete(dictType);
+      if (inflight.get(dictType) === task) inflight.delete(dictType);
     });
   inflight.set(dictType, task);
   return task;
@@ -57,8 +57,10 @@ async function loadDict(dictType: string): Promise<DictDataItem[]> {
  */
 export function clearDictCache(dictType?: string): void {
   if (dictType) {
+    inflight.delete(dictType);
     cache.delete(dictType);
   } else {
+    inflight.clear();
     cache.clear();
   }
 }

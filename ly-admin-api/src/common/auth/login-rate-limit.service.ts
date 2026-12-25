@@ -1,3 +1,4 @@
+import { tenantId } from '../tenant/tenant-context.js';
 /**
  * 登录频率限制。
  * 模块职责：对登录接口做「连续失败 N 次 / 窗口期」锁定，防止口令爆破。
@@ -50,7 +51,7 @@ export class LoginRateLimiterService {
   /** 取当前客户端标识（IP）。 */
   private clientKey(req: Request): string {
     const ip = req.ip ?? req.socket?.remoteAddress ?? 'unknown';
-    return ip;
+    return tenantId() ? tenantId() + ':' + ip : ip;
   }
 
   /**

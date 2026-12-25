@@ -5,6 +5,9 @@
  */
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsInt,
   IsNotEmpty,
@@ -113,6 +116,40 @@ export class CreateUserDto {
   @IsInt({ message: '设备数上限必须为整数' })
   @Min(0, { message: MSG.min(0) })
   maxDevices?: number | null;
+}
+
+/** 粘贴名单导入。名单不整体 trim，保留空行以便准确回报原始行号。 */
+export class ImportUserListDto {
+  /** 每行一个姓名，同时作为登录账号和昵称，每个姓名最多 50 个字符，每批最多 500 人 */
+  @IsString({ message: '请粘贴姓名，每行一人' })
+  @IsNotEmpty({ message: '名单不能为空，请每行填写一个姓名' })
+  @MaxLength(50_000, { message: '名单过长，请分批导入' })
+  userRoster!: string;
+
+  /** 整批共用的初始密码 */
+  @IsString({ message: PASSWORD_LENGTH_MESSAGE })
+  @Transform(trim)
+  @IsNotEmpty({ message: '请输入初始密码' })
+  @MinLength(PASSWORD_MIN_LENGTH, { message: PASSWORD_LENGTH_MESSAGE })
+  @MaxLength(PASSWORD_MAX_LENGTH, { message: PASSWORD_LENGTH_MESSAGE })
+  @Matches(PASSWORD_COMPLEXITY_REGEX, { message: PASSWORD_COMPLEXITY_MESSAGE })
+  password!: string;
+
+  /** 部门或岗位 ID，0 表示未分配 */
+  @IsInt({ message: '部门或岗位不合法' })
+  @Min(0, { message: '部门或岗位不合法' })
+  @Max(Number.MAX_SAFE_INTEGER, { message: '部门或岗位不合法' })
+  deptId!: number;
+
+  /** 统一分配的启用角色 ID */
+  @IsArray({ message: '角色列表格式不正确' })
+  @ArrayMinSize(1, { message: '请至少选择一个角色' })
+  @ArrayMaxSize(100, { message: '最多选择 100 个角色' })
+  @ArrayUnique({ message: '请勿重复选择角色' })
+  @IsInt({ each: true, message: '角色 ID 不合法' })
+  @Min(1, { each: true, message: '角色 ID 不合法' })
+  @Max(Number.MAX_SAFE_INTEGER, { each: true, message: '角色 ID 不合法' })
+  roleIds!: number[];
 }
 
 /** 编辑用户（部分字段，昵称必填，不允许改账号）。 */

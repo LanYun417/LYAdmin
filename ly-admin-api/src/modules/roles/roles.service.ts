@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { AppException } from '../../common/exception/app.exception.js';
 import { AuthCacheService } from '../../common/auth/auth-cache.service.js';
 import { DataScope, Status, SUPER_ADMIN_ROLE } from '../../common/config/constants.js';
+import { TENANT_ADMIN, tenantId } from '../../common/tenant/tenant-context.js';
 import { buildPageResult, parsePagination, readNumber, readString } from '../../common/utils/utils.js';
 import type { PageResult } from '../../common/types.js';
 import { recordAfter, recordBefore } from '../../common/log/operation-snapshot.js';
@@ -139,12 +140,22 @@ export class RoleService {
     return roles.map((role) => this.toRoleBrief(role, deptIdsMap.get(Number(role.id)) ?? []));
   }
 
+  private async validateDepartments(input: CreateRoleDto | UpdateRoleDto) {
+    if (!tenantId() || input.dataScope !== DataScope.CUSTOM) return;
+    const ids = Array.from(new Set(input.deptIds ?? [])).map(BigInt);
+    if (ids.length !== (await this.prisma.dept.count({ where: { id: { in: ids } } })))
+      throw AppException.badRequest('所选部门不属于本企业');
+  }
+
   /** 新增角色。 */
   async createRole(input: CreateRoleDto): Promise<RoleBrief> {
-    const exists = await this.prisma.role.findUnique({ where: { roleCode: input.roleCode } });
+    if (tenantId() && [SUPER_ADMIN_ROLE, TENANT_ADMIN].includes(input.roleCode.toLowerCase()))
+      throw AppException.forbidden('管理员角色编码为系统保留值');
+    const exists = await this.prisma.role.findFirst({ where: { roleCode: input.roleCode } });
     if (exists) {
       throw AppException.conflict('角色编码已存在');
     }
+    await this.validateDepartments(input);
     const role = await this.prisma.role.create({
       data: {
         roleName: input.roleName,
@@ -168,9 +179,11 @@ export class RoleService {
       throw AppException.notFound('角色不存在');
     }
     // 内置超管角色不可禁用（与「不可删除」一致，避免管理端误操作）
+    if (tenantId() && role.roleCode === TENANT_ADMIN) throw AppException.forbidden('企业管理员角色不可修改');
     if (role.roleCode === SUPER_ADMIN_ROLE && (input.status ?? Status.ENABLED) === Status.DISABLED) {
       throw AppException.conflict('内置超级管理员角色不可禁用');
     }
+    await this.validateDepartments(input);
     const dataScope = input.dataScope ?? DataScope.ALL;
     // 变更留痕：数据权限范围与部门集合一起记，方便追溯"某角色能看到哪些部门"
     recordBefore({
@@ -217,7 +230,7 @@ export class RoleService {
     if (!role) {
       throw AppException.notFound('角色不存在');
     }
-    if (role.roleCode === SUPER_ADMIN_ROLE) {
+    if (role.roleCode === SUPER_ADMIN_ROLE || (tenantId() && role.roleCode === TENANT_ADMIN)) {
       throw AppException.conflict('内置超级管理员角色不可删除');
     }
     const userCount = await this.prisma.userRole.count({ where: { roleId: BigInt(id) } });
@@ -272,6 +285,9 @@ export class RoleService {
    *    校验与写入之间仍有并发窗口，所以事务不能省。
    */
   async assignMenus(id: number, menuIds: number[]): Promise<void> {
+    if (tenantId() && (await this.prisma.role.findFirst({ where: { id: BigInt(id), roleCode: TENANT_ADMIN } }))) {
+      throw AppException.forbidden('企业管理员权限由平台配置');
+    }
     const role = await this.prisma.role.findUnique({ where: { id: BigInt(id) } });
     if (!role) {
       throw AppException.notFound('角色不存在');

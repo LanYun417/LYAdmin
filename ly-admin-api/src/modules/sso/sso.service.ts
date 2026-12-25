@@ -475,7 +475,7 @@ export class SsoService {
     const base = sub.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 40) || 'sso_user';
     let username = base;
     let attempt = 0;
-    while (await this.prisma.user.findUnique({ where: { username }, select: { id: true } })) {
+    while (await this.prisma.user.findFirst({ where: { username }, select: { id: true } })) {
       attempt += 1;
       username = `${base}${attempt}`;
     }

@@ -1,3 +1,4 @@
+import { withinTenant } from './common/tenant/tenant-context.js';
 /**
  * 应用装配（`main.ts` 与 e2e 测试共用）。
  *
@@ -18,6 +19,7 @@ import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { config } from './common/config/config.js';
 import { HotlinkGuardMiddleware, ImageScaleMiddleware } from './common/file/file-guards.js';
+import { protectTenantAssets } from './common/file/tenant-assets.js';
 import { securityHeaders } from './common/http/security-headers.js';
 import { traceIdMiddleware } from './common/log/trace-id.middleware.js';
 
@@ -122,6 +124,7 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
   // traceId 上下文：必须在所有中间件之前建立，保证后续任何环节（限流、访问日志、
   // 异常过滤器）都能从上下文拿到同一串 id；响应头 `X-Request-Id` 回带给前端
   app.use(traceIdMiddleware);
+  app.use((_req: Request, _res: Response, next: NextFunction) => withinTenant(undefined, next));
 
   // 响应压缩：>1KB 的可压缩响应（JSON / JS / CSS / SVG）按 Accept-Encoding 协商 br / gzip
   // filter 排除 SSE 流：压缩器会攒缓冲再吐，直接破坏实时性（表现为「连上了但收不到帧」）
@@ -180,6 +183,7 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
 
     app.use(
       `/${config.upload.route}`,
+      protectTenantAssets(app),
       (req: Request, res: Response, next: NextFunction) => {
         hotlink().use(req, res, next);
       },
@@ -192,7 +196,7 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
         immutable: true,
       }),
     );
-    logger.log(`静态资源目录: ${config.upload.dir} → /${config.upload.route}/（防盗链 → 缩放，免登录）`);
+    logger.log(`静态资源目录: ${config.upload.dir} → /${config.upload.route}/（企业鉴权 → 防盗链 → 缩放）`);
   } else {
     logger.warn(`上传目录不存在（${config.upload.dir}），/static 将 404；上传时会自动创建`);
   }

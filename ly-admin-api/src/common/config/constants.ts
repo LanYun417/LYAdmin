@@ -140,8 +140,8 @@ export const REGEX = {
   EMAIL: /^[\w.-]+@[\w-]+(\.[\w-]+)+$/,
 } as const;
 
-/** 密码类敏感字段名，日志中需脱敏。 */
-export const SENSITIVE_KEYS = ['password', 'oldPassword', 'newPassword', 'confirmPassword'];
+/** 密码、批量导入名单等敏感字段，日志中需脱敏。 */
+export const SENSITIVE_KEYS = ['password', 'oldPassword', 'newPassword', 'confirmPassword', 'userRoster'];
 
 /** 上传允许的 MIME 类型白名单。 */
 export const UPLOAD_ALLOWED_MIME = [

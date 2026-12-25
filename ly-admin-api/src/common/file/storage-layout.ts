@@ -10,6 +10,7 @@
  * - 所有读盘入口一律经 `resolveStoredPath` 解析，越界（`..`、绝对路径）返回 null。
  */
 import path from 'node:path';
+import { tenantId } from '../tenant/tenant-context.js';
 import { config } from '../config/config.js';
 
 /** 无法识别扩展名时的兜底分组目录。 */
@@ -21,7 +22,8 @@ const FALLBACK_FOLDER = 'other';
  */
 export function extensionFolder(ext: string): string {
   const normalized = ext.replace(/^\./, '').toLowerCase();
-  return /^[a-z0-9]+$/.test(normalized) ? normalized : FALLBACK_FOLDER;
+  const group = /^[a-z0-9]+$/.test(normalized) ? normalized : FALLBACK_FOLDER;
+  return tenantId() ? 'companies/' + tenantId() + '/' + group : group;
 }
 
 /**
@@ -53,6 +55,9 @@ export function resolveStoredPath(relativePath: string): string | null {
   }
   const root = config.upload.dir;
   const absolute = path.resolve(root, relativePath);
+  const normalized = toPosixPath(path.relative(root, absolute));
+  if (tenantId() ? !normalized.startsWith('companies/' + tenantId() + '/') : /^companies\//i.test(normalized))
+    return null;
   const prefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
   if (absolute !== root && !absolute.startsWith(prefix)) {
     return null;

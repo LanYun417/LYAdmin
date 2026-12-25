@@ -150,7 +150,8 @@ async function handleSubmit(): Promise<void> {
     :on-confirm="handleSubmit"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <el-form-item label="账号" prop="username">
+    <!-- 编辑时账号只读，姓名导入的账号无需套用手动新增的规则。 -->
+    <el-form-item label="账号" :prop="isEdit ? undefined : 'username'">
       <el-input v-model="form.username" :disabled="isEdit" placeholder="请输入账号" />
     </el-form-item>
     <el-form-item v-if="!isEdit" label="密码" prop="password">
@@ -185,7 +186,13 @@ async function handleSubmit(): Promise<void> {
     </el-form-item>
     <el-form-item label="角色">
       <el-select v-model="form.roleIds" multiple placeholder="请选择角色" style="width: 100%">
-        <el-option v-for="role in roleOptions" :key="role.id" :label="role.roleName" :value="role.id" />
+        <el-option
+          v-for="role in roleOptions"
+          :key="role.id"
+          :disabled="role.roleCode === 'tenant_admin'"
+          :label="role.roleName"
+          :value="role.id"
+        />
       </el-select>
     </el-form-item>
     <el-form-item label="状态">

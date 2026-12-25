@@ -7,6 +7,7 @@ import type {
   PageResult,
   UserDetail,
   UserImportResult,
+  UserListImport,
   UserMenuOverview,
   UserOption,
   UserQuery,
@@ -80,6 +81,11 @@ export function getUserMenusApi(id: number): Promise<UserMenuOverview> {
  */
 export function assignUserMenusApi(id: number, menuIds: number[]): Promise<null> {
   return put<null>(`/users/${id}/menus`, { menuIds });
+}
+
+/** 名单导入需要为每人单独计算密码哈希，允许比普通请求更长的等待时间。 */
+export function importUserListApi(data: UserListImport): Promise<UserImportResult> {
+  return request<UserImportResult>({ url: '/users/import/list', method: 'POST', data, timeout: 60_000 });
 }
 
 /**

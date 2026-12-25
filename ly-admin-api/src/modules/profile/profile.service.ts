@@ -2,6 +2,7 @@
  * 个人中心服务。
  * 模块职责：修改个人资料、修改密码（校验旧密码并写 passwordChangedAt）、更换头像。
  */
+import { tenantId } from '../../common/tenant/tenant-context.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { AppException } from '../../common/exception/app.exception.js';
 import { GUEST_ROLE_CODES, GUEST_USERNAMES } from '../../common/config/constants.js';
@@ -134,7 +135,10 @@ export class ProfileService {
 
   /** 判断是否为只读访客（固定演示用户名或只读访客角色），用于拦截自助改密 / 改资料 / 换头像。 */
   private isReadonlyGuest(user: { username: string }, roleCodes: string[]): boolean {
-    return GUEST_USERNAMES.includes(user.username) || roleCodes.some((code) => GUEST_ROLE_CODES.includes(code));
+    return (
+      !tenantId() &&
+      (GUEST_USERNAMES.includes(user.username) || roleCodes.some((code) => GUEST_ROLE_CODES.includes(code)))
+    );
   }
 
   /** 修改个人资料。 */
@@ -253,22 +257,24 @@ export class ProfileService {
     try {
       if (this.redis.isReady()) {
         const records = await this.sessionService.list({ username: user.username });
-        sessions = records.map((record) => {
-          // UA 解析与在线用户页同一口径（parseUserAgent）
-          const { browser, os } = parseUserAgent(record.userAgent);
-          return {
-            sid: record.sid,
-            ip: record.ip,
-            location: record.location,
-            browser,
-            os,
-            userAgent: record.userAgent,
-            loginAt: new Date(record.loginAt),
-            lastSeenAt: new Date(record.lastSeenAt),
-            // 「本机」标记：当前请求令牌携带的 sid（守卫写入 req.tokenSid）
-            current: currentSid !== undefined && record.sid === currentSid,
-          };
-        });
+        sessions = records
+          .filter((record) => record.userId === userId)
+          .map((record) => {
+            // UA 解析与在线用户页同一口径（parseUserAgent）
+            const { browser, os } = parseUserAgent(record.userAgent);
+            return {
+              sid: record.sid,
+              ip: record.ip,
+              location: record.location,
+              browser,
+              os,
+              userAgent: record.userAgent,
+              loginAt: new Date(record.loginAt),
+              lastSeenAt: new Date(record.lastSeenAt),
+              // 「本机」标记：当前请求令牌携带的 sid（守卫写入 req.tokenSid）
+              current: currentSid !== undefined && record.sid === currentSid,
+            };
+          });
       }
     } catch (error) {
       this.logger.warn(`读取用户画像失败: ${error instanceof Error ? error.message : String(error)}`);

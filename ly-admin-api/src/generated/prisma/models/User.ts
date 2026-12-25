@@ -27,6 +27,7 @@ export type AggregateUser = {
 }
 
 export type UserAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   status: number | null
   deptId: number | null
@@ -35,6 +36,7 @@ export type UserAvgAggregateOutputType = {
 }
 
 export type UserSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   status: number | null
   deptId: bigint | null
@@ -43,6 +45,7 @@ export type UserSumAggregateOutputType = {
 }
 
 export type UserMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   username: string | null
   password: string | null
@@ -63,6 +66,7 @@ export type UserMinAggregateOutputType = {
 }
 
 export type UserMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   username: string | null
   password: string | null
@@ -83,6 +87,7 @@ export type UserMaxAggregateOutputType = {
 }
 
 export type UserCountAggregateOutputType = {
+  tenantId: number
   id: number
   username: number
   password: number
@@ -105,6 +110,7 @@ export type UserCountAggregateOutputType = {
 
 
 export type UserAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   status?: true
   deptId?: true
@@ -113,6 +119,7 @@ export type UserAvgAggregateInputType = {
 }
 
 export type UserSumAggregateInputType = {
+  tenantId?: true
   id?: true
   status?: true
   deptId?: true
@@ -121,6 +128,7 @@ export type UserSumAggregateInputType = {
 }
 
 export type UserMinAggregateInputType = {
+  tenantId?: true
   id?: true
   username?: true
   password?: true
@@ -141,6 +149,7 @@ export type UserMinAggregateInputType = {
 }
 
 export type UserMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   username?: true
   password?: true
@@ -161,6 +170,7 @@ export type UserMaxAggregateInputType = {
 }
 
 export type UserCountAggregateInputType = {
+  tenantId?: true
   id?: true
   username?: true
   password?: true
@@ -268,6 +278,7 @@ export type UserGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 }
 
 export type UserGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   username: string
   password: string
@@ -311,6 +322,7 @@ export type UserWhereInput = {
   AND?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   OR?: Prisma.UserWhereInput[]
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"User"> | bigint | number
   id?: Prisma.BigIntFilter<"User"> | bigint | number
   username?: Prisma.StringFilter<"User"> | string
   password?: Prisma.StringFilter<"User"> | string
@@ -334,6 +346,7 @@ export type UserWhereInput = {
 }
 
 export type UserOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   password?: Prisma.SortOrder
@@ -359,10 +372,13 @@ export type UserOrderByWithRelationInput = {
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
   id?: bigint | number
-  username?: string
+  tenantId_username?: Prisma.UserTenantIdUsernameCompoundUniqueInput
+  tenantId_id?: Prisma.UserTenantIdIdCompoundUniqueInput
   AND?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   OR?: Prisma.UserWhereInput[]
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"User"> | bigint | number
+  username?: Prisma.StringFilter<"User"> | string
   password?: Prisma.StringFilter<"User"> | string
   nickname?: Prisma.StringFilter<"User"> | string
   avatar?: Prisma.StringNullableFilter<"User"> | string | null
@@ -381,9 +397,10 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   userRoles?: Prisma.UserRoleListRelationFilter
   userMenus?: Prisma.UserMenuListRelationFilter
   apiKeys?: Prisma.ApiKeyListRelationFilter
-}, "id" | "username">
+}, "id" | "tenantId_username" | "tenantId_id">
 
 export type UserOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   password?: Prisma.SortOrder
@@ -412,6 +429,7 @@ export type UserScalarWhereWithAggregatesInput = {
   AND?: Prisma.UserScalarWhereWithAggregatesInput | Prisma.UserScalarWhereWithAggregatesInput[]
   OR?: Prisma.UserScalarWhereWithAggregatesInput[]
   NOT?: Prisma.UserScalarWhereWithAggregatesInput | Prisma.UserScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"User"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"User"> | bigint | number
   username?: Prisma.StringWithAggregatesFilter<"User"> | string
   password?: Prisma.StringWithAggregatesFilter<"User"> | string
@@ -432,6 +450,7 @@ export type UserScalarWhereWithAggregatesInput = {
 }
 
 export type UserCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -455,6 +474,7 @@ export type UserCreateInput = {
 }
 
 export type UserUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -478,6 +498,7 @@ export type UserUncheckedCreateInput = {
 }
 
 export type UserUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -501,6 +522,7 @@ export type UserUpdateInput = {
 }
 
 export type UserUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -524,6 +546,7 @@ export type UserUncheckedUpdateInput = {
 }
 
 export type UserCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -544,6 +567,7 @@ export type UserCreateManyInput = {
 }
 
 export type UserUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -564,6 +588,7 @@ export type UserUpdateManyMutationInput = {
 }
 
 export type UserUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -594,7 +619,18 @@ export type UserOrderByRelevanceInput = {
   search: string
 }
 
+export type UserTenantIdUsernameCompoundUniqueInput = {
+  tenantId: bigint | number
+  username: string
+}
+
+export type UserTenantIdIdCompoundUniqueInput = {
+  tenantId: bigint | number
+  id: bigint | number
+}
+
 export type UserCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   password?: Prisma.SortOrder
@@ -615,6 +651,7 @@ export type UserCountOrderByAggregateInput = {
 }
 
 export type UserAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   status?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
@@ -623,6 +660,7 @@ export type UserAvgOrderByAggregateInput = {
 }
 
 export type UserMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   password?: Prisma.SortOrder
@@ -643,6 +681,7 @@ export type UserMaxOrderByAggregateInput = {
 }
 
 export type UserMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   username?: Prisma.SortOrder
   password?: Prisma.SortOrder
@@ -663,6 +702,7 @@ export type UserMinOrderByAggregateInput = {
 }
 
 export type UserSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   status?: Prisma.SortOrder
   deptId?: Prisma.SortOrder
@@ -713,6 +753,7 @@ export type UserUpdateOneRequiredWithoutUserMenusNestedInput = {
 }
 
 export type UserCreateWithoutApiKeysInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -735,6 +776,7 @@ export type UserCreateWithoutApiKeysInput = {
 }
 
 export type UserUncheckedCreateWithoutApiKeysInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -773,6 +815,7 @@ export type UserUpdateToOneWithWhereWithoutApiKeysInput = {
 }
 
 export type UserUpdateWithoutApiKeysInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -795,6 +838,7 @@ export type UserUpdateWithoutApiKeysInput = {
 }
 
 export type UserUncheckedUpdateWithoutApiKeysInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -817,6 +861,7 @@ export type UserUncheckedUpdateWithoutApiKeysInput = {
 }
 
 export type UserCreateWithoutUserRolesInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -839,6 +884,7 @@ export type UserCreateWithoutUserRolesInput = {
 }
 
 export type UserUncheckedCreateWithoutUserRolesInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -877,6 +923,7 @@ export type UserUpdateToOneWithWhereWithoutUserRolesInput = {
 }
 
 export type UserUpdateWithoutUserRolesInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -899,6 +946,7 @@ export type UserUpdateWithoutUserRolesInput = {
 }
 
 export type UserUncheckedUpdateWithoutUserRolesInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -921,6 +969,7 @@ export type UserUncheckedUpdateWithoutUserRolesInput = {
 }
 
 export type UserCreateWithoutUserMenusInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -943,6 +992,7 @@ export type UserCreateWithoutUserMenusInput = {
 }
 
 export type UserUncheckedCreateWithoutUserMenusInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   username: string
   password: string
@@ -981,6 +1031,7 @@ export type UserUpdateToOneWithWhereWithoutUserMenusInput = {
 }
 
 export type UserUpdateWithoutUserMenusInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1003,6 +1054,7 @@ export type UserUpdateWithoutUserMenusInput = {
 }
 
 export type UserUncheckedUpdateWithoutUserMenusInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
   password?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1074,6 +1126,7 @@ export type UserCountOutputTypeCountApiKeysArgs<ExtArgs extends runtime.Types.Ex
 
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   username?: boolean
   password?: boolean
@@ -1100,6 +1153,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 
 
 export type UserSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   username?: boolean
   password?: boolean
@@ -1119,7 +1173,7 @@ export type UserSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "username" | "password" | "nickname" | "avatar" | "email" | "phone" | "gender" | "status" | "lastLoginAt" | "passwordChangedAt" | "remark" | "deptId" | "maxDevices" | "mustChangePassword" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "username" | "password" | "nickname" | "avatar" | "email" | "phone" | "gender" | "status" | "lastLoginAt" | "passwordChangedAt" | "remark" | "deptId" | "maxDevices" | "mustChangePassword" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   userRoles?: boolean | Prisma.User$userRolesArgs<ExtArgs>
   userMenus?: boolean | Prisma.User$userMenusArgs<ExtArgs>
@@ -1147,6 +1201,10 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     apiKeys: Prisma.$ApiKeyPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -1299,8 +1357,8 @@ export interface UserDelegate<ExtArgs extends runtime.Types.Extensions.InternalA
    * // Get first 10 Users
    * const users = await prisma.user.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const userWithIdOnly = await prisma.user.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const userWithTenantIdOnly = await prisma.user.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends UserFindManyArgs>(args?: Prisma.SelectSubset<T, UserFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1588,6 +1646,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
  * Fields of the User model
  */
 export interface UserFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"User", 'BigInt'>
   readonly id: Prisma.FieldRef<"User", 'BigInt'>
   readonly username: Prisma.FieldRef<"User", 'String'>
   readonly password: Prisma.FieldRef<"User", 'String'>

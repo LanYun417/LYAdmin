@@ -8,6 +8,8 @@
 /// 密钥经 AES-256-GCM 信封加密后存放（见 common/crypto/secret-box.ts）——
 /// 明文落库等于所有人的二次验证形同虚设。
 model UserMfa {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 用户 id（即主键，一对一）
   id        BigInt  @id @db.BigInt
   /// 加密信封格式的 TOTP 种子（v1:iv:ct:tag）
@@ -23,5 +25,6 @@ model UserMfa {
   /// 更新时间
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@index([tenantId])
   @@map("sys_user_mfa")
 }

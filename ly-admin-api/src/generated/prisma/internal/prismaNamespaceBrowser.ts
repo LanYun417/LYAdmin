@@ -82,6 +82,8 @@ export const ModelName = {
   RoleDept: 'RoleDept',
   UserMenu: 'UserMenu',
   TaskLog: 'TaskLog',
+  TenantSetting: 'TenantSetting',
+  Tenant: 'Tenant',
   UserProfile: 'UserProfile'
 } as const
 
@@ -204,6 +206,7 @@ export type WebhookDeliveryScalarFieldEnum = (typeof WebhookDeliveryScalarFieldE
 
 
 export const DictTypeScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   dictName: 'dictName',
   dictType: 'dictType',
@@ -217,6 +220,7 @@ export type DictTypeScalarFieldEnum = (typeof DictTypeScalarFieldEnum)[keyof typ
 
 
 export const DictItemScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   dictType: 'dictType',
   dictLabel: 'dictLabel',
@@ -232,6 +236,7 @@ export type DictItemScalarFieldEnum = (typeof DictItemScalarFieldEnum)[keyof typ
 
 
 export const SysConfigScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   configName: 'configName',
   configKey: 'configKey',
@@ -246,6 +251,7 @@ export type SysConfigScalarFieldEnum = (typeof SysConfigScalarFieldEnum)[keyof t
 
 
 export const ExportTaskScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   username: 'username',
@@ -267,6 +273,7 @@ export type ExportTaskScalarFieldEnum = (typeof ExportTaskScalarFieldEnum)[keyof
 
 
 export const FileScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   originName: 'originName',
   fileName: 'fileName',
@@ -337,6 +344,7 @@ export type LdapConfigScalarFieldEnum = (typeof LdapConfigScalarFieldEnum)[keyof
 
 
 export const LoginLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   username: 'username',
   ip: 'ip',
@@ -351,6 +359,7 @@ export type LoginLogScalarFieldEnum = (typeof LoginLogScalarFieldEnum)[keyof typ
 
 
 export const OperationLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   username: 'username',
@@ -375,6 +384,7 @@ export type OperationLogScalarFieldEnum = (typeof OperationLogScalarFieldEnum)[k
 
 
 export const HttpLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   time: 'time',
   method: 'method',
@@ -398,6 +408,7 @@ export type HttpLogScalarFieldEnum = (typeof HttpLogScalarFieldEnum)[keyof typeo
 
 
 export const NoticeScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   title: 'title',
@@ -414,6 +425,7 @@ export type NoticeScalarFieldEnum = (typeof NoticeScalarFieldEnum)[keyof typeof 
 
 
 export const UserMfaScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   secret: 'secret',
   enabled: 'enabled',
@@ -485,6 +497,7 @@ export type UserSsoScalarFieldEnum = (typeof UserSsoScalarFieldEnum)[keyof typeo
 
 
 export const UserScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   username: 'username',
   password: 'password',
@@ -508,6 +521,7 @@ export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof User
 
 
 export const RoleScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   roleName: 'roleName',
   roleCode: 'roleCode',
@@ -546,6 +560,7 @@ export type MenuScalarFieldEnum = (typeof MenuScalarFieldEnum)[keyof typeof Menu
 
 
 export const DeptScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   parentId: 'parentId',
   deptType: 'deptType',
@@ -563,6 +578,7 @@ export type DeptScalarFieldEnum = (typeof DeptScalarFieldEnum)[keyof typeof Dept
 
 
 export const UserRoleScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   roleId: 'roleId'
@@ -572,6 +588,7 @@ export type UserRoleScalarFieldEnum = (typeof UserRoleScalarFieldEnum)[keyof typ
 
 
 export const RoleMenuScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   roleId: 'roleId',
   menuId: 'menuId'
@@ -581,6 +598,7 @@ export type RoleMenuScalarFieldEnum = (typeof RoleMenuScalarFieldEnum)[keyof typ
 
 
 export const RoleDeptScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   roleId: 'roleId',
   deptId: 'deptId'
@@ -590,6 +608,7 @@ export type RoleDeptScalarFieldEnum = (typeof RoleDeptScalarFieldEnum)[keyof typ
 
 
 export const UserMenuScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   userId: 'userId',
   menuId: 'menuId',
@@ -600,6 +619,7 @@ export type UserMenuScalarFieldEnum = (typeof UserMenuScalarFieldEnum)[keyof typ
 
 
 export const TaskLogScalarFieldEnum = {
+  tenantId: 'tenantId',
   id: 'id',
   taskName: 'taskName',
   taskTitle: 'taskTitle',
@@ -616,7 +636,35 @@ export const TaskLogScalarFieldEnum = {
 export type TaskLogScalarFieldEnum = (typeof TaskLogScalarFieldEnum)[keyof typeof TaskLogScalarFieldEnum]
 
 
+export const TenantSettingScalarFieldEnum = {
+  id: 'id',
+  enabled: 'enabled',
+  version: 'version',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenantSettingScalarFieldEnum = (typeof TenantSettingScalarFieldEnum)[keyof typeof TenantSettingScalarFieldEnum]
+
+
+export const TenantScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  enabled: 'enabled',
+  version: 'version',
+  expiresAt: 'expiresAt',
+  userLimit: 'userLimit',
+  features: 'features',
+  adminName: 'adminName',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TenantScalarFieldEnum = (typeof TenantScalarFieldEnum)[keyof typeof TenantScalarFieldEnum]
+
+
 export const UserProfileScalarFieldEnum = {
+  tenantId: 'tenantId',
   userId: 'userId',
   signature: 'signature',
   birthday: 'birthday',
@@ -985,6 +1033,16 @@ export const TaskLogOrderByRelevanceFieldEnum = {
 } as const
 
 export type TaskLogOrderByRelevanceFieldEnum = (typeof TaskLogOrderByRelevanceFieldEnum)[keyof typeof TaskLogOrderByRelevanceFieldEnum]
+
+
+export const TenantOrderByRelevanceFieldEnum = {
+  code: 'code',
+  name: 'name',
+  features: 'features',
+  adminName: 'adminName'
+} as const
+
+export type TenantOrderByRelevanceFieldEnum = (typeof TenantOrderByRelevanceFieldEnum)[keyof typeof TenantOrderByRelevanceFieldEnum]
 
 
 export const UserProfileOrderByRelevanceFieldEnum = {

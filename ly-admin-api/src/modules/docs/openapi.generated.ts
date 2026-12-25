@@ -101,6 +101,9 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       "name": "数据导入"
     },
     {
+      "name": "租户管理"
+    },
+    {
       "name": "部门/岗位管理"
     }
   ],
@@ -915,6 +918,86 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "bearerAuth": []
           }
         ]
+      }
+    },
+    "/api/auth/tenant-mode": {
+      "get": {
+        "tags": [
+          "认证"
+        ],
+        "summary": "登录页只公开是否显示企业编码，不公开企业清单",
+        "operationId": "get__api_auth_tenant_mode",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/auth/login": {
@@ -1800,6 +1883,61 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "example": "success"
                     },
                     "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/users/import/list": {
+      "post": {
+        "tags": [
+          "用户管理"
+        ],
+        "summary": "粘贴名单批量导入用户，跳过不合格行并按原行号返回原因",
+        "operationId": "post__api_users_import_list",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportUserListDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ImportUserListDto"
+                    }
                   },
                   "required": [
                     "code",
@@ -12167,6 +12305,265 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
+    "/api/tenants": {
+      "get": {
+        "tags": [
+          "租户管理"
+        ],
+        "summary": "平台租户列表与总开关",
+        "operationId": "get__api_tenants",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "租户管理"
+        ],
+        "summary": "开通企业及管理员",
+        "operationId": "post__api_tenants",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CreateTenantDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/tenants/{id}": {
+      "put": {
+        "tags": [
+          "租户管理"
+        ],
+        "summary": "修改企业状态、有效期、人数上限及功能",
+        "operationId": "put__api_tenants__id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TenantSettingsDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/tenants/mode": {
+      "put": {
+        "tags": [
+          "租户管理"
+        ],
+        "summary": "启用或关闭多租户",
+        "operationId": "put__api_tenants_mode",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantModeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TenantModeDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/depts": {
       "get": {
         "tags": [
@@ -12620,6 +13017,11 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       "LoginDto": {
         "type": "object",
         "properties": {
+          "tenantCode": {
+            "type": "string",
+            "description": "企业编码，留空登录原有平台空间",
+            "example": "示例值"
+          },
           "username": {
             "type": "string",
             "description": "登录账号",
@@ -12751,6 +13153,42 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "username",
           "password",
           "nickname"
+        ]
+      },
+      "ImportUserListDto": {
+        "type": "object",
+        "properties": {
+          "userRoster": {
+            "type": "string",
+            "description": "每行一个姓名，同时作为登录账号和昵称，每个姓名最多 50 个字符，每批最多 500 人",
+            "example": "张三\n李四\n张三"
+          },
+          "password": {
+            "type": "string",
+            "description": "整批共用的初始密码",
+            "example": "Example2684"
+          },
+          "deptId": {
+            "type": "number",
+            "description": "部门或岗位 ID，0 表示未分配",
+            "example": 0
+          },
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "统一分配的启用角色 ID",
+            "example": [
+              3
+            ]
+          }
+        },
+        "required": [
+          "userRoster",
+          "password",
+          "deptId",
+          "roleIds"
         ]
       },
       "UpdateUserDto": {
@@ -13349,12 +13787,79 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       "GenCreateDto": {
         "type": "object",
         "properties": {
+          "tableName": {
+            "type": "string",
+            "description": "数据库表名（必须真实存在）",
+            "example": "sys_config"
+          },
+          "moduleName": {
+            "type": "string",
+            "description": "模块名（如 system）：字母开头，仅字母数字",
+            "example": "demo"
+          },
+          "businessName": {
+            "type": "string",
+            "description": "业务名（如 user）：字母开头，仅字母数字，会拼进生成物路径",
+            "example": "demo"
+          },
+          "author": {
+            "type": "string",
+            "description": "作者（写入文件头注释）",
+            "example": "作者"
+          },
+          "isTree": {
+            "type": "boolean",
+            "description": "是否树形表：列表返回整棵树、不生成分页",
+            "example": false
+          },
+          "treeParentField": {
+            "type": "string",
+            "description": "树形表父级字段名（默认 parentId）",
+            "example": "示例值"
+          },
+          "columnOptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenColumnOptionDto"
+            },
+            "description": "各字段的控件类型 / 字典绑定（按 columnName 合并）",
+            "example": []
+          },
           "overwrite": {
             "type": "boolean",
             "description": "同名文件已存在时是否覆盖（默认 false → 409 冲突）",
             "example": false
           }
-        }
+        },
+        "required": [
+          "tableName",
+          "moduleName",
+          "businessName"
+        ]
+      },
+      "GenColumnOptionDto": {
+        "type": "object",
+        "properties": {
+          "columnName": {
+            "type": "string",
+            "description": "列名（下划线形式，与表结构探测结果对应）",
+            "example": "示例值"
+          },
+          "htmlType": {
+            "type": "string",
+            "description": "控件类型：普通输入框 / 字典下拉 / 树形父级选择",
+            "example": "示例值"
+          },
+          "dictType": {
+            "type": "string",
+            "description": "绑定的字典类型编码（htmlType=select 时必填，由服务校验）",
+            "example": "sys_demo"
+          }
+        },
+        "required": [
+          "columnName",
+          "htmlType"
+        ]
       },
       "GenConfigDto": {
         "type": "object",
@@ -13402,30 +13907,6 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "tableName",
           "moduleName",
           "businessName"
-        ]
-      },
-      "GenColumnOptionDto": {
-        "type": "object",
-        "properties": {
-          "columnName": {
-            "type": "string",
-            "description": "列名（下划线形式，与表结构探测结果对应）",
-            "example": "示例值"
-          },
-          "htmlType": {
-            "type": "string",
-            "description": "控件类型：普通输入框 / 字典下拉 / 树形父级选择",
-            "example": "示例值"
-          },
-          "dictType": {
-            "type": "string",
-            "description": "绑定的字典类型编码（htmlType=select 时必填，由服务校验）",
-            "example": "sys_demo"
-          }
-        },
-        "required": [
-          "columnName",
-          "htmlType"
         ]
       },
       "UpdateProfileDto": {
@@ -14038,6 +14519,115 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "example": "示例备注"
           }
         }
+      },
+      "CreateTenantDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "企业名称",
+            "example": "log-archive"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "企业状态",
+            "example": true
+          },
+          "userLimit": {
+            "type": "number",
+            "description": "用户上限，包含管理员",
+            "example": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "到期时间，空表示长期",
+            "example": "示例值"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "选配功能",
+            "example": []
+          },
+          "code": {
+            "type": "string",
+            "description": "企业登录编码",
+            "example": "示例值"
+          },
+          "adminName": {
+            "type": "string",
+            "description": "初始管理员账号",
+            "example": "示例值"
+          },
+          "password": {
+            "type": "string",
+            "description": "首次登录后需修改的密码",
+            "example": "123456"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "userLimit",
+          "features",
+          "code",
+          "adminName",
+          "password"
+        ]
+      },
+      "TenantSettingsDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "企业名称",
+            "example": "log-archive"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "企业状态",
+            "example": true
+          },
+          "userLimit": {
+            "type": "number",
+            "description": "用户上限，包含管理员",
+            "example": 1
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "到期时间，空表示长期",
+            "example": "示例值"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "选配功能",
+            "example": []
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "userLimit",
+          "features"
+        ]
+      },
+      "TenantModeDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "是否允许企业登录",
+            "example": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
       },
       "DeptUpsertDto": {
         "type": "object",

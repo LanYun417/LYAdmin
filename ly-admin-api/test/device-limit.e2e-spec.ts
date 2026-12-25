@@ -114,10 +114,16 @@ describe('登录设备并发控制 (e2e)', () => {
   afterAll(async () => {
     // 恢复种子默认值（直改库即可：本应用实例即将关闭，下一个实例缓存是新的）
     await prisma.sysConfig
-      .update({ where: { configKey: MAX_DEVICES_KEY }, data: { configValue: '3' } })
+      .update({
+        where: { tenantId_configKey: { tenantId: 0n, configKey: MAX_DEVICES_KEY } },
+        data: { configValue: '3' },
+      })
       .catch(() => undefined);
     await prisma.sysConfig
-      .update({ where: { configKey: GUEST_ROLE_KEY }, data: { configValue: 'viewer' } })
+      .update({
+        where: { tenantId_configKey: { tenantId: 0n, configKey: GUEST_ROLE_KEY } },
+        data: { configValue: 'viewer' },
+      })
       .catch(() => undefined);
     // 清理测试用户（先清中间表再删用户）
     await prisma.userRole.deleteMany({ where: { userId: BigInt(limitUserId) } }).catch(() => undefined);

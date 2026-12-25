@@ -25,7 +25,9 @@ const HEARTBEAT_MS = 25_000;
 const METRICS_PUSH_MS = 3_000;
 
 /** 单个连接的订阅主题。 */
+import { tenantId } from '../../common/tenant/tenant-context.js';
 interface SseConnection {
+  tenantId: bigint;
   res: Response;
   topics: Set<'metrics'>;
 }
@@ -82,7 +84,7 @@ export class SseService implements OnModuleDestroy {
       bucket = new Set();
       this.connections.set(userId, bucket);
     }
-    const connection: SseConnection = { res, topics: new Set() };
+    const connection: SseConnection = { tenantId: tenantId(), res, topics: new Set() };
     bucket.add(connection);
     this.startHeartbeat();
 
@@ -98,7 +100,7 @@ export class SseService implements OnModuleDestroy {
     });
 
     // 首帧：告知连接成功与当前在线连接数（前端可据此判断链路健康）
-    this.write(res, SseEvents.CONNECTED, { onlineUsers: this.onlineUserCount() });
+    this.write(res, SseEvents.CONNECTED, tenantId() ? {} : { onlineUsers: this.onlineUserCount() });
   }
 
   /** 切换主题订阅（前端监控页挂载/卸载时调用）。 */
@@ -123,7 +125,7 @@ export class SseService implements OnModuleDestroy {
 
   /** 当前在线连接用户数（用户维度，不是连接维度）。 */
   onlineUserCount(): number {
-    return this.connections.size;
+    return [...this.connections.values()].filter((bucket) => [...bucket].some((c) => !c.tenantId)).length;
   }
 
   /** 推给单个用户的全部连接。 */
@@ -133,15 +135,23 @@ export class SseService implements OnModuleDestroy {
       return;
     }
     for (const connection of bucket) {
-      this.write(connection.res, event, data);
+      if (connection.tenantId === tenantId()) this.write(connection.res, event, data);
     }
   }
 
-  /** 广播给全部在线连接。 */
+  /** 总开关或单个企业设置变化时断开对应连接。 */
+  closeCompanyStreams(id?: bigint): void {
+    for (const bucket of this.connections.values())
+      for (const c of bucket) {
+        if (c.tenantId && (id === undefined || id === c.tenantId)) c.res.end();
+      }
+  }
+
+  /** 系统指标、在线统计只推送至平台。 */
   broadcast(event: string, data: unknown): void {
     for (const bucket of this.connections.values()) {
       for (const connection of bucket) {
-        this.write(connection.res, event, data);
+        if (!connection.tenantId) this.write(connection.res, event, data);
       }
     }
   }

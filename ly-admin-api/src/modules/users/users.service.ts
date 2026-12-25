@@ -7,6 +7,8 @@ import { AppException } from '../../common/exception/app.exception.js';
 import { AuthCacheService } from '../../common/auth/auth-cache.service.js';
 import { DataScopeService } from '../../common/auth/data-scope.service.js';
 import { Status, SUPER_ADMIN_ROLE, UserMenuType } from '../../common/config/constants.js';
+import { TENANT_ADMIN, tenantId } from '../../common/tenant/tenant-context.js';
+import { checkUserLimit } from '../../common/tenant/tenant-limits.js';
 import { loadUserMenuOverrides, mergeEffectiveMenuIds } from '../../common/auth/effective-menu.js';
 import { lookupDeptName, lookupDeptNames } from '../../common/utils/dept-lookup.js';
 import { buildPageResult, hashPassword, parsePagination, readNumber, readString } from '../../common/utils/utils.js';
@@ -65,6 +67,7 @@ export class UsersService {
 
   /** 判断用户是否为超级管理员：内置 `admin` 账号，或持有 `super_admin` 角色。 */
   private isSuperAdmin(username: string, roles: Array<{ roleCode: string }>): boolean {
+    if (tenantId()) return roles.some((role) => role.roleCode === TENANT_ADMIN);
     if (username === BUILTIN_ADMIN) {
       return true;
     }
@@ -122,13 +125,27 @@ export class UsersService {
   }
 
   /** 同步用户角色（先清后建，去重）。 */
-  private async syncUserRoles(userId: number, roleIds: number[]): Promise<void> {
-    await this.prisma.userRole.deleteMany({ where: { userId: BigInt(userId) } });
+  private async syncUserRoles(
+    userId: number,
+    roleIds: number[],
+    db: Pick<Prisma.TransactionClient, 'role' | 'userRole'> = this.prisma,
+  ): Promise<void> {
     const unique = Array.from(
       new Set(roleIds.map((roleId) => Number(roleId)).filter((roleId) => Number.isInteger(roleId) && roleId > 0)),
     );
+    if (tenantId()) {
+      const roles = await db.role.findMany({ where: { id: { in: unique.map(BigInt) } } });
+      if (roles.length !== unique.length) throw AppException.badRequest('所选角色不属于该企业');
+      if (
+        roles.some((r) => r.roleCode === TENANT_ADMIN) !==
+        Boolean(await db.userRole.findFirst({ where: { userId: BigInt(userId), role: { roleCode: TENANT_ADMIN } } }))
+      ) {
+        throw AppException.forbidden('不能变更企业管理员归属');
+      }
+    }
+    await db.userRole.deleteMany({ where: { userId: BigInt(userId) } });
     if (unique.length > 0) {
-      await this.prisma.userRole.createMany({
+      await db.userRole.createMany({
         data: unique.map((roleId) => ({ userId: BigInt(userId), roleId: BigInt(roleId) })),
       });
     }
@@ -217,28 +234,43 @@ export class UsersService {
 
   /** 新增用户：用户名唯一校验 + 口令哈希 + 角色分配。 */
   async createUser(dto: CreateUserDto): Promise<UserDetail> {
-    const exists = await this.prisma.user.findUnique({ where: { username: dto.username } });
+    const exists = await this.prisma.user.findFirst({ where: { username: dto.username } });
     if (exists) {
       throw AppException.conflict('用户名已存在');
     }
     // 口令不得与账号互相包含（DTO 只能校验长度与复杂度，跨字段规则在这里兜）
     assertPasswordNotContainsAccount(dto.password, dto.username);
 
-    const user = await this.prisma.user.create({
-      data: {
-        username: dto.username,
-        password: await hashPassword(dto.password),
-        nickname: dto.nickname,
-        email: dto.email ?? null,
-        phone: dto.phone ?? null,
-        gender: dto.gender ?? null,
-        status: dto.status ?? Status.ENABLED,
-        deptId: BigInt(dto.deptId ?? 0),
-        remark: dto.remark ?? null,
-        maxDevices: dto.maxDevices ?? null,
-      },
-    });
-
+    const data = {
+      username: dto.username,
+      password: await hashPassword(dto.password),
+      nickname: dto.nickname,
+      email: dto.email ?? null,
+      phone: dto.phone ?? null,
+      gender: dto.gender ?? null,
+      status: dto.status ?? Status.ENABLED,
+      deptId: BigInt(dto.deptId ?? 0),
+      remark: dto.remark ?? null,
+      maxDevices: dto.maxDevices ?? null,
+    };
+    if (tenantId()) {
+      const id = await this.prisma.$transaction(async (tx) => {
+        await checkUserLimit(tx, 1);
+        if (data.deptId && !(await tx.dept.findUnique({ where: { id: data.deptId } })))
+          throw AppException.badRequest('所选部门不属于本企业');
+        const roleIds = Array.from(new Set(dto.roleIds ?? [])).map(BigInt);
+        if (
+          roleIds.length !== (await tx.role.count({ where: { id: { in: roleIds }, roleCode: { not: TENANT_ADMIN } } }))
+        )
+          throw AppException.badRequest('不能分配该角色');
+        const created = await tx.user.create({ data: { ...data, mustChangePassword: 1 } });
+        if (roleIds.length)
+          await tx.userRole.createMany({ data: roleIds.map((roleId) => ({ userId: created.id, roleId })) });
+        return Number(created.id);
+      });
+      return this.getUserDetail(id);
+    }
+    const user = await this.prisma.user.create({ data });
     await this.syncUserRoles(Number(user.id), dto.roleIds ?? []);
     // Webhook 外发：把「新用户入职」推给外部系统（如 IM 开通、资产分配）。
     // publish 内部吞掉一切异常——外发失败绝不影响用户创建主流程。
@@ -256,6 +288,8 @@ export class UsersService {
 
   /** 编辑用户：超级管理员不可被禁用；角色变更后失效鉴权缓存。 */
   async updateUser(id: number, dto: UpdateUserDto): Promise<UserDetail> {
+    if (tenantId() && dto.deptId && !(await this.prisma.dept.findUnique({ where: { id: BigInt(dto.deptId) } })))
+      throw AppException.badRequest('所选部门不属于本企业');
     const user = await this.findUserWithRoles(id);
     if (!user) {
       throw AppException.notFound('用户不存在');
@@ -280,21 +314,23 @@ export class UsersService {
       roleIds: user.roles.map((role) => role.id),
     });
 
-    await this.prisma.user.update({
-      where: { id: BigInt(id) },
-      data: {
-        nickname: dto.nickname,
-        email: dto.email ?? null,
-        phone: dto.phone ?? null,
-        gender: dto.gender ?? null,
-        status,
-        deptId: BigInt(dto.deptId ?? 0),
-        remark: dto.remark ?? null,
-        maxDevices: dto.maxDevices ?? null,
-      },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: BigInt(id) },
+        data: {
+          nickname: dto.nickname,
+          email: dto.email ?? null,
+          phone: dto.phone ?? null,
+          gender: dto.gender ?? null,
+          status,
+          deptId: BigInt(dto.deptId ?? 0),
+          remark: dto.remark ?? null,
+          maxDevices: dto.maxDevices ?? null,
+        },
+      });
 
-    await this.syncUserRoles(id, dto.roleIds ?? []);
+      await this.syncUserRoles(id, dto.roleIds ?? [], tx);
+    });
     recordAfter({
       nickname: dto.nickname,
       email: dto.email ?? null,
@@ -445,7 +481,7 @@ export class UsersService {
     if (!user) {
       throw AppException.notFound('用户不存在');
     }
-    await this.syncUserRoles(id, roleIds);
+    await this.prisma.$transaction((tx) => this.syncUserRoles(id, roleIds, tx));
     // 角色变更：立即失效该用户鉴权缓存，确保新权限即时生效
     this.authCache.invalidate(id);
   }
@@ -510,6 +546,11 @@ export class UsersService {
       throw AppException.notFound('用户不存在');
     }
 
+    if (
+      tenantId() &&
+      (await this.prisma.userRole.findFirst({ where: { userId: BigInt(id), role: { roleCode: TENANT_ADMIN } } }))
+    )
+      throw AppException.forbidden('企业管理员权限由平台配置');
     const desired = Array.from(
       new Set(menuIds.map((menuId) => Number(menuId)).filter((menuId) => Number.isInteger(menuId) && menuId > 0)),
     );

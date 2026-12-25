@@ -1,3 +1,4 @@
+import { tenantId } from '../../common/tenant/tenant-context.js';
 /**
  * 仪表盘服务。
  * 模块职责：聚合统计卡片、登录趋势、操作分布、角色用户数等数据。
@@ -99,7 +100,7 @@ export class DashboardService {
         SELECT COUNT(*) AS requests,
                SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) AS errors
         FROM sys_http_log
-        WHERE time >= ${startOfToday} AND time <= ${endOfToday}
+        WHERE tenant_id = ${tenantId()} AND time >= ${startOfToday} AND time <= ${endOfToday}
       `,
     ]);
 
@@ -128,7 +129,7 @@ export class DashboardService {
       SELECT DATE_FORMAT(TIMESTAMPADD(MINUTE, ${offsetMinutes}, login_at), '%Y-%m-%d') AS day,
              COUNT(*) AS total
       FROM sys_login_log
-      WHERE status = ${LogResult.SUCCESS}
+      WHERE tenant_id = ${tenantId()} AND status = ${LogResult.SUCCESS}
         AND login_at >= ${start.toDate()}
         AND login_at <= ${end.toDate()}
       GROUP BY day
@@ -151,7 +152,7 @@ export class DashboardService {
              COUNT(*) AS total,
              SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) AS errors
       FROM sys_http_log
-      WHERE time >= ${start.toDate()}
+      WHERE tenant_id = ${tenantId()} AND time >= ${start.toDate()}
         AND time <= ${end.toDate()}
       GROUP BY day
     `;
@@ -179,7 +180,7 @@ export class DashboardService {
       SELECT DATE_FORMAT(TIMESTAMPADD(MINUTE, ${offsetMinutes}, login_at), '%Y-%m-%d') AS day,
              COUNT(DISTINCT username) AS total
       FROM sys_login_log
-      WHERE status = ${LogResult.SUCCESS}
+      WHERE tenant_id = ${tenantId()} AND status = ${LogResult.SUCCESS}
         AND login_at >= ${start.toDate()}
         AND login_at <= ${end.toDate()}
       GROUP BY day

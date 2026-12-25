@@ -2,6 +2,7 @@
  * 用户 Store：登录 / 登出、Token 与当前用户信息（角色、权限码、菜单树）。
  */
 
+import { clearDictCache } from '@/composables/useDict';
 import { getMenusApi, getProfileApi, loginApi, logoutApi, verifyMfaApi } from '@/api/auth';
 import type { LoginParams, MenuNode, UserDetail } from '@/types/api';
 import { getAccessToken, getRefreshToken, removeToken, setToken } from '@/utils/auth';
@@ -21,6 +22,7 @@ export const useUserStore = defineStore(
     /** 刷新令牌 */
     const refreshToken = ref<string>(getRefreshToken());
     /** 当前用户信息 */
+    const tenant = ref<{ code: string; name: string } | null>(null);
     const userInfo = ref<UserDetail | null>(null);
     /** 角色编码集合 */
     const roles = ref<string[]>([]);
@@ -47,7 +49,9 @@ export const useUserStore = defineStore(
      * 前端据此隐藏「修改密码」「修改资料」入口并禁用头像上传。
      * 仅用于交互呈现，真正的拦截在 `profile.service.ts`。
      */
-    const isReadonlyGuest = computed<boolean>(() => roles.value.some((code) => READONLY_ROLE_CODES.includes(code)));
+    const isReadonlyGuest = computed<boolean>(
+      () => !tenant.value && roles.value.some((code) => READONLY_ROLE_CODES.includes(code)),
+    );
 
     /**
      * 登录：调用接口并写入 Token 与用户信息。
@@ -68,6 +72,7 @@ export const useUserStore = defineStore(
       mustChangePassword.value = res.mustChangePassword ?? false;
       loaded.value = false;
       // 重新登录应拉取新用户的菜单，清掉上一用户的缓存
+      clearDictCache();
       clearMenuCache();
       return null;
     }
@@ -81,12 +86,14 @@ export const useUserStore = defineStore(
       userInfo.value = res.user as UserDetail;
       mustChangePassword.value = res.mustChangePassword ?? false;
       loaded.value = false;
+      clearDictCache();
       clearMenuCache();
     }
 
     /** 拉取当前用户信息（含角色、权限码） */
     async function fetchProfile(): Promise<void> {
       const res = await getProfileApi();
+      tenant.value = res.tenant ?? null;
       userInfo.value = res.user;
       roles.value = res.roles ?? [];
       permissions.value = res.permissions ?? [];
@@ -130,12 +137,14 @@ export const useUserStore = defineStore(
     function resetState(): void {
       accessToken.value = '';
       refreshToken.value = '';
+      tenant.value = null;
       userInfo.value = null;
       roles.value = [];
       permissions.value = [];
       menus.value = [];
       loaded.value = false;
       mustChangePassword.value = false;
+      clearDictCache();
       clearMenuCache();
       removeToken();
     }
@@ -153,6 +162,7 @@ export const useUserStore = defineStore(
     return {
       accessToken,
       refreshToken,
+      tenant,
       userInfo,
       roles,
       permissions,

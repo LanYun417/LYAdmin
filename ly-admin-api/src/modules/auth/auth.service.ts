@@ -1,3 +1,4 @@
+import { tenantId } from '../../common/tenant/tenant-context.js';
 /**
  * 认证服务。
  * 模块职责：登录校验、双 Token 签发、刷新、用户上下文组装、菜单树下发。
@@ -276,7 +277,7 @@ export class AuthService {
    */
   /** 按用户名加载「登录流程所需」的用户记录（含角色关联，供设备控制与令牌签发）。 */
   private loadUserForLogin(username: string): Promise<LoginUserRecord | null> {
-    return this.prisma.user.findUnique({
+    return this.prisma.user.findFirst({
       where: { username },
       include: { userRoles: { select: { role: { select: { roleCode: true, maxDevices: true } } } } },
     });
@@ -297,7 +298,7 @@ export class AuthService {
     userAgent: string,
     location: string,
   ): Promise<LoginUserRecord | null> {
-    if (!this.ldapService.isEnabled()) {
+    if (tenantId() || !this.ldapService.isEnabled()) {
       return null;
     }
     const ldapUser = await this.ldapService.authenticate(username, password);
@@ -308,7 +309,7 @@ export class AuthService {
     await this.ldapService.ensureLocalUser(ldapUser);
     await this.writeLoginLog(username, ip, userAgent, LogResult.SUCCESS, '登录成功（LDAP）', location);
     // 重新加载本地账号（含角色关联，供设备控制与令牌签发使用）
-    return this.prisma.user.findUnique({
+    return this.prisma.user.findFirst({
       where: { username: ldapUser.username },
       include: { userRoles: { select: { role: { select: { roleCode: true, maxDevices: true } } } } },
     });

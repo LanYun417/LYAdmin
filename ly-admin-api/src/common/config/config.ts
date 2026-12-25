@@ -238,6 +238,7 @@ export const config = {
     fileMaxBytes: LOG_FILE_BYTES,
     totalMaxBytes: LOG_TOTAL_BYTES,
     httpQueueMaxSize: logLimit('LOG_HTTP_QUEUE_MAX_SIZE', 5000),
+    /** 内置参数的初始值。日常调整以参数管理中保存的值为准。 */
     maxRows: {
       httpLog: logLimit('LOG_HTTP_MAX_ROWS', 50_000),
       operationLog: logLimit('LOG_OPERATION_MAX_ROWS', 50_000),

@@ -11,6 +11,8 @@
 import { Injectable } from '@nestjs/common';
 import { errors as joseErrors, jwtVerify, SignJWT } from 'jose';
 import { config } from '../config/config.js';
+import { currentTenant } from '../tenant/tenant-context.js';
+import { TenantDirectory } from '../tenant/tenant-directory.service.js';
 import type { JwtPayload, JwtUserPayload } from '../types.js';
 
 /** 把密钥字符串转为 jose 所需的 Uint8Array。 */
@@ -20,6 +22,12 @@ function toSecretKey(secret: string): Uint8Array {
 
 @Injectable()
 export class JwtService {
+  constructor(private readonly tenants: TenantDirectory) {}
+
+  private tenantClaims() {
+    const scope = currentTenant();
+    return scope ? { tenantId: Number(scope.id), tenantEpoch: scope.epoch } : {};
+  }
   /** accessToken 有效期（供响应体透出，如需展示过期时间）。 */
   readonly accessExpiresIn = config.jwt.accessExpiresIn;
   readonly refreshExpiresIn = config.jwt.refreshExpiresIn;
@@ -45,7 +53,11 @@ export class JwtService {
 
   /** 统一签发：三处（access / refresh）只有密钥与有效期不同，抽出来避免各写一遍 sid 处理。 */
   private async sign(payload: JwtUserPayload, key: Uint8Array, expiresIn: string, sid?: string): Promise<string> {
-    const claims: Record<string, unknown> = { userId: payload.userId, username: payload.username };
+    const claims: Record<string, unknown> = {
+      userId: payload.userId,
+      username: payload.username,
+      ...this.tenantClaims(),
+    };
     if (sid) {
       claims.sid = sid;
     }
@@ -66,6 +78,7 @@ export class JwtService {
       userId: payload.userId,
       username: payload.username,
       purpose: 'mfa-challenge',
+      ...this.tenantClaims(),
     };
     return new SignJWT(claims)
       .setProtectedHeader({ alg: 'HS256' })
@@ -83,6 +96,7 @@ export class JwtService {
     if (payload.purpose !== 'mfa-challenge') {
       throw new joseErrors.JWTInvalid('令牌用途不符');
     }
+    await this.tenants.bindClaims(payload);
     return {
       userId: Number(payload.userId),
       username: typeof payload.username === 'string' ? payload.username : '',
@@ -99,6 +113,7 @@ export class JwtService {
    */
   async verifyAccessToken(token: string): Promise<JwtPayload> {
     const { payload } = await jwtVerify(token, this.accessKey);
+    await this.tenants.bindClaims(payload);
     return {
       userId: Number(payload.userId),
       username: typeof payload.username === 'string' ? payload.username : '',
@@ -115,6 +130,7 @@ export class JwtService {
    */
   async verifyRefreshToken(token: string): Promise<JwtPayload> {
     const { payload } = await jwtVerify(token, this.refreshKey);
+    await this.tenants.bindClaims(payload);
     return {
       userId: Number(payload.userId),
       username: typeof payload.username === 'string' ? payload.username : '',

@@ -1,0 +1,42 @@
+// use prisma-next
+/// 平台级多租户开关，关闭不删除企业数据
+model TenantSetting {
+  /// 固定为 1
+  id Int @id
+  /// 默认关闭
+  enabled Boolean @default(false)
+  /// 开关变更后令旧企业会话失效
+  version Int @default(1)
+  /// 更新时间
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("sys_tenant_setting")
+}
+
+/// 企业目录，仅平台超管可维护
+model Tenant {
+  /// 企业 ID
+  id BigInt @id @default(autoincrement()) @db.BigInt
+  /// 登录编码，创建后不可修改
+  code String @unique @db.VarChar(32)
+  /// 企业名称
+  name String @db.VarChar(100)
+  /// 是否允许登录
+  enabled Boolean @default(true)
+  /// 会话版本
+  version Int @default(1)
+  /// 到期时间，空表示长期有效
+  expiresAt DateTime? @map("expires_at")
+  /// 最大用户数，含管理员
+  userLimit Int @default(500) @map("user_limit")
+  /// 可选功能清单
+  features String @db.VarChar(255)
+  /// 初始管理员登录账号
+  adminName String @map("admin_name") @db.VarChar(50)
+  /// 创建时间
+  createdAt DateTime @default(now()) @map("created_at")
+  /// 更新时间
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("sys_tenant")
+}

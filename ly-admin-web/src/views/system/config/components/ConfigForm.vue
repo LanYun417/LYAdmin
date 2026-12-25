@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 参数新增 / 编辑弹窗。模块职责：维护参数名称、键名（编辑时不可改）、参数值与备注。 */
 
-import { ElMessage } from '@/utils/element';
+import { ElMessage, ElMessageBox } from '@/utils/element';
 import type { FormRules } from 'element-plus';
 import { createConfigApi, getConfigDetailApi, updateConfigApi } from '@/api/config';
 import FormDialog from '@/components/FormDialog/index.vue';
@@ -31,6 +31,8 @@ const defaultForm = (): ConfigUpsert => ({
 });
 
 const form = reactive<ConfigUpsert>(defaultForm());
+const isLogLimit = computed(() => /^sys\.log\.(http|operation|login|task)\.maxRows$/i.test(form.configKey ?? ''));
+const previousValue = ref('');
 
 const rules: FormRules = {
   configName: [{ required: true, message: '请输入参数名称', trigger: 'blur' }],
@@ -42,16 +44,29 @@ const rules: FormRules = {
       trigger: 'blur',
     },
   ],
+  configValue: [
+    {
+      validator: (_rule, value: string, callback) => {
+        if (isLogLimit.value && (!/^\d+$/.test(value.trim()) || Number(value) < 1 || Number(value) > 2_147_483_647)) {
+          return callback(new Error('请输入 1 到 2147483647 之间的整数'));
+        }
+        callback();
+      },
+      trigger: 'blur',
+    },
+  ],
 };
 
 /** 重置表单（校验残留由 FormDialog 在打开时统一清理） */
 function resetForm(): void {
+  previousValue.value = '';
   Object.assign(form, defaultForm());
 }
 
 /** 加载参数详情 */
 async function loadDetail(id: number): Promise<void> {
   const detail = await getConfigDetailApi(id);
+  previousValue.value = detail.configValue;
   Object.assign(form, {
     configName: detail.configName,
     configKey: detail.configKey,
@@ -82,6 +97,13 @@ watch(
 async function handleSubmit(): Promise<void> {
   if (isEdit.value && props.configId) {
     const { configKey: _configKey, ...rest } = form;
+    if (isLogLimit.value && Number(rest.configValue) < Number(previousValue.value)) {
+      await ElMessageBox.confirm(
+        `保留上限将从 ${previousValue.value} 条下调至 ${Number(rest.configValue)} 条。超出上限的旧日志会自动删除，删除后无法恢复。`,
+        '确认下调日志保留上限？',
+        { type: 'warning', confirmButtonText: '确认下调', cancelButtonText: '取消' },
+      );
+    }
     await updateConfigApi(props.configId, rest);
     ElMessage.success('更新成功');
   } else {
@@ -113,8 +135,11 @@ async function handleSubmit(): Promise<void> {
     <el-form-item label="参数键名" prop="configKey">
       <el-input v-model="form.configKey" :disabled="isEdit" placeholder="如 sys.page.watermark" />
     </el-form-item>
-    <el-form-item label="参数值" prop="configValue">
-      <el-input v-model="form.configValue" type="textarea" :rows="2" placeholder="请输入参数值" />
+    <el-form-item :label="isLogLimit ? '保留上限' : '参数值'" prop="configValue">
+      <el-input v-if="isLogLimit" v-model="form.configValue" inputmode="numeric" placeholder="请输入正整数">
+        <template #append>条</template>
+      </el-input>
+      <el-input v-else v-model="form.configValue" type="textarea" :rows="2" placeholder="请输入参数值" />
     </el-form-item>
     <el-form-item label="备注">
       <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />

@@ -5,7 +5,7 @@ import { resetSeedRoleMenus, seedRole } from '../src/prisma/seed.service.js';
 function fakePrisma() {
   return {
     role: {
-      findUnique: vi.fn(),
+      findFirst: vi.fn(),
       create: vi.fn(),
     },
     roleMenu: {
@@ -25,7 +25,7 @@ function fakePrisma() {
 describe('seedRole（启动种子）', () => {
   it('角色已存在 → 不清空授权，只增量补种子新增的菜单（升级部署不留死角）', async () => {
     const prisma = fakePrisma();
-    prisma.role.findUnique.mockResolvedValue({ id: 1n });
+    prisma.role.findFirst.mockResolvedValue({ id: 1n });
     // 已有授权里已含 dashboard（10），种子新增了 system（11）：补权只该补 11
     prisma.roleMenu.findMany.mockResolvedValue([{ menuId: 10n }]);
 
@@ -51,7 +51,7 @@ describe('seedRole（启动种子）', () => {
 
   it('角色已存在且授权已齐 → 一次都不写（幂等，重启无副作用）', async () => {
     const prisma = fakePrisma();
-    prisma.role.findUnique.mockResolvedValue({ id: 1n });
+    prisma.role.findFirst.mockResolvedValue({ id: 1n });
     // 三个角色的期望授权全都已拥有
     prisma.roleMenu.findMany.mockResolvedValue([{ menuId: 10n }]);
 
@@ -66,7 +66,7 @@ describe('seedRole（启动种子）', () => {
 
   it('角色不存在 → 创建并按种子写授权', async () => {
     const prisma = fakePrisma();
-    prisma.role.findUnique.mockResolvedValue(null);
+    prisma.role.findFirst.mockResolvedValue(null);
     prisma.role.create.mockResolvedValue({ id: 5n });
     const menuIdMap = new Map([
       ['dashboard', 10],
@@ -94,14 +94,14 @@ describe('seedRole（启动种子）', () => {
 describe('resetSeedRoleMenus（恢复默认授权）', () => {
   it('指定 roleCode → 只重建该角色', async () => {
     const prisma = fakePrisma();
-    prisma.role.findUnique.mockResolvedValue({ id: 7n, roleName: '只读访客' });
+    prisma.role.findFirst.mockResolvedValue({ id: 7n, roleName: '只读访客' });
 
     const result = await resetSeedRoleMenus(prisma as never, 'viewer');
 
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ id: 7, roleCode: 'viewer', roleName: '只读访客' });
-    expect(prisma.role.findUnique).toHaveBeenCalledTimes(1);
-    expect(prisma.role.findUnique.mock.calls[0][0].where.roleCode).toBe('viewer');
+    expect(prisma.role.findFirst).toHaveBeenCalledTimes(1);
+    expect(prisma.role.findFirst.mock.calls[0][0].where.roleCode).toBe('viewer');
     // 显式重置是"先清后建"的覆盖语义
     expect(prisma.roleMenu.deleteMany).toHaveBeenCalledTimes(1);
     expect(prisma.roleMenu.createMany).toHaveBeenCalledTimes(1);
@@ -109,7 +109,7 @@ describe('resetSeedRoleMenus（恢复默认授权）', () => {
 
   it('不传 roleCode → 重建全部种子角色', async () => {
     const prisma = fakePrisma();
-    prisma.role.findUnique.mockResolvedValue({ id: 1n, roleName: 'x' });
+    prisma.role.findFirst.mockResolvedValue({ id: 1n, roleName: 'x' });
 
     const result = await resetSeedRoleMenus(prisma as never);
 
@@ -119,7 +119,7 @@ describe('resetSeedRoleMenus（恢复默认授权）', () => {
 
   it('角色不存在 → 跳过，且不清授权（不顺手创建角色）', async () => {
     const prisma = fakePrisma();
-    prisma.role.findUnique.mockResolvedValue(null);
+    prisma.role.findFirst.mockResolvedValue(null);
 
     const result = await resetSeedRoleMenus(prisma as never, 'viewer');
 

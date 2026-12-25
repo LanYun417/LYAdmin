@@ -72,9 +72,12 @@ export class NoticeService {
       const deptUserIds = input.deptIds && input.deptIds.length > 0 ? await this.resolveDeptUserIds(input.deptIds) : [];
 
       let targets: number[];
-      if (explicitUserIds.length > 0 || deptUserIds.length > 0) {
+      if (explicitUserIds.length > 0 || input.deptIds?.length) {
         // 指定范围：用户与部门取并集（去重）
-        targets = Array.from(new Set([...explicitUserIds, ...deptUserIds]));
+        const selected = Array.from(new Set([...explicitUserIds, ...deptUserIds]));
+        targets = (
+          await this.prisma.user.findMany({ where: { id: { in: selected.map(BigInt) } }, select: { id: true } })
+        ).map((row) => Number(row.id));
       } else {
         // 未指定任何范围 → 发给全部启用中的用户（向后兼容）
         targets = (

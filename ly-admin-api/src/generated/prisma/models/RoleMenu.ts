@@ -27,30 +27,35 @@ export type AggregateRoleMenu = {
 }
 
 export type RoleMenuAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   roleId: number | null
   menuId: number | null
 }
 
 export type RoleMenuSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleId: bigint | null
   menuId: bigint | null
 }
 
 export type RoleMenuMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleId: bigint | null
   menuId: bigint | null
 }
 
 export type RoleMenuMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   roleId: bigint | null
   menuId: bigint | null
 }
 
 export type RoleMenuCountAggregateOutputType = {
+  tenantId: number
   id: number
   roleId: number
   menuId: number
@@ -59,30 +64,35 @@ export type RoleMenuCountAggregateOutputType = {
 
 
 export type RoleMenuAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   menuId?: true
 }
 
 export type RoleMenuSumAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   menuId?: true
 }
 
 export type RoleMenuMinAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   menuId?: true
 }
 
 export type RoleMenuMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   menuId?: true
 }
 
 export type RoleMenuCountAggregateInputType = {
+  tenantId?: true
   id?: true
   roleId?: true
   menuId?: true
@@ -176,6 +186,7 @@ export type RoleMenuGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 }
 
 export type RoleMenuGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   roleId: bigint
   menuId: bigint
@@ -205,6 +216,7 @@ export type RoleMenuWhereInput = {
   AND?: Prisma.RoleMenuWhereInput | Prisma.RoleMenuWhereInput[]
   OR?: Prisma.RoleMenuWhereInput[]
   NOT?: Prisma.RoleMenuWhereInput | Prisma.RoleMenuWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   id?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   roleId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   menuId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
@@ -213,6 +225,7 @@ export type RoleMenuWhereInput = {
 }
 
 export type RoleMenuOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -226,6 +239,7 @@ export type RoleMenuWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.RoleMenuWhereInput | Prisma.RoleMenuWhereInput[]
   OR?: Prisma.RoleMenuWhereInput[]
   NOT?: Prisma.RoleMenuWhereInput | Prisma.RoleMenuWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   roleId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   menuId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   role?: Prisma.XOR<Prisma.RoleScalarRelationFilter, Prisma.RoleWhereInput>
@@ -233,6 +247,7 @@ export type RoleMenuWhereUniqueInput = Prisma.AtLeast<{
 }, "id" | "roleId_menuId">
 
 export type RoleMenuOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -247,6 +262,7 @@ export type RoleMenuScalarWhereWithAggregatesInput = {
   AND?: Prisma.RoleMenuScalarWhereWithAggregatesInput | Prisma.RoleMenuScalarWhereWithAggregatesInput[]
   OR?: Prisma.RoleMenuScalarWhereWithAggregatesInput[]
   NOT?: Prisma.RoleMenuScalarWhereWithAggregatesInput | Prisma.RoleMenuScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"RoleMenu"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"RoleMenu"> | bigint | number
   roleId?: Prisma.BigIntWithAggregatesFilter<"RoleMenu"> | bigint | number
   menuId?: Prisma.BigIntWithAggregatesFilter<"RoleMenu"> | bigint | number
@@ -259,6 +275,7 @@ export type RoleMenuCreateInput = {
 }
 
 export type RoleMenuUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleId: bigint | number
   menuId: bigint | number
@@ -271,12 +288,14 @@ export type RoleMenuUpdateInput = {
 }
 
 export type RoleMenuUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   menuId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
 }
 
 export type RoleMenuCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleId: bigint | number
   menuId: bigint | number
@@ -287,6 +306,7 @@ export type RoleMenuUpdateManyMutationInput = {
 }
 
 export type RoleMenuUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   menuId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -308,30 +328,35 @@ export type RoleMenuRoleIdMenuIdCompoundUniqueInput = {
 }
 
 export type RoleMenuCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
 }
 
 export type RoleMenuAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
 }
 
 export type RoleMenuMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
 }
 
 export type RoleMenuMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
 }
 
 export type RoleMenuSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   roleId?: Prisma.SortOrder
   menuId?: Prisma.SortOrder
@@ -461,6 +486,7 @@ export type RoleMenuScalarWhereInput = {
   AND?: Prisma.RoleMenuScalarWhereInput | Prisma.RoleMenuScalarWhereInput[]
   OR?: Prisma.RoleMenuScalarWhereInput[]
   NOT?: Prisma.RoleMenuScalarWhereInput | Prisma.RoleMenuScalarWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   id?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   roleId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
   menuId?: Prisma.BigIntFilter<"RoleMenu"> | bigint | number
@@ -472,6 +498,7 @@ export type RoleMenuCreateWithoutMenuInput = {
 }
 
 export type RoleMenuUncheckedCreateWithoutMenuInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleId: bigint | number
 }
@@ -523,6 +550,7 @@ export type RoleMenuUncheckedUpdateManyWithoutRoleInput = {
 }
 
 export type RoleMenuCreateManyMenuInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   roleId: bigint | number
 }
@@ -533,11 +561,13 @@ export type RoleMenuUpdateWithoutMenuInput = {
 }
 
 export type RoleMenuUncheckedUpdateWithoutMenuInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
 }
 
 export type RoleMenuUncheckedUpdateManyWithoutMenuInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   roleId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
 }
@@ -545,6 +575,7 @@ export type RoleMenuUncheckedUpdateManyWithoutMenuInput = {
 
 
 export type RoleMenuSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   roleId?: boolean
   menuId?: boolean
@@ -555,12 +586,13 @@ export type RoleMenuSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
 
 
 export type RoleMenuSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   roleId?: boolean
   menuId?: boolean
 }
 
-export type RoleMenuOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "roleId" | "menuId", ExtArgs["result"]["roleMenu"]>
+export type RoleMenuOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "roleId" | "menuId", ExtArgs["result"]["roleMenu"]>
 export type RoleMenuInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   role?: boolean | Prisma.RoleDefaultArgs<ExtArgs>
   menu?: boolean | Prisma.MenuDefaultArgs<ExtArgs>
@@ -573,6 +605,10 @@ export type $RoleMenuPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     menu: Prisma.$MenuPayload<ExtArgs>
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -668,8 +704,8 @@ export interface RoleMenuDelegate<ExtArgs extends runtime.Types.Extensions.Inter
    * // Get first 10 RoleMenus
    * const roleMenus = await prisma.roleMenu.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const roleMenuWithIdOnly = await prisma.roleMenu.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const roleMenuWithTenantIdOnly = await prisma.roleMenu.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends RoleMenuFindManyArgs>(args?: Prisma.SelectSubset<T, RoleMenuFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RoleMenuPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -956,6 +992,7 @@ export interface Prisma__RoleMenuClient<T, Null = never, ExtArgs extends runtime
  * Fields of the RoleMenu model
  */
 export interface RoleMenuFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"RoleMenu", 'BigInt'>
   readonly id: Prisma.FieldRef<"RoleMenu", 'BigInt'>
   readonly roleId: Prisma.FieldRef<"RoleMenu", 'BigInt'>
   readonly menuId: Prisma.FieldRef<"RoleMenu", 'BigInt'>

@@ -1,3 +1,4 @@
+import { currentTenant } from '../../common/tenant/tenant-context.js';
 /**
  * 菜单服务。
  * 模块职责：菜单树查询、按角色过滤下发的菜单（供动态路由）、菜单 CRUD、防成环校验。
@@ -88,10 +89,11 @@ export class MenuService {
    * `authCache.invalidate()` 全清；用户级覆盖变更由 `authCache.invalidate(userId)` 精确清理。
    */
   async getMenusForUser(userId: number, roleCodes: string[]): Promise<MenuNode[]> {
-    const isSuperAdmin = roleCodes.includes(SUPER_ADMIN_ROLE);
+    const tenant = currentTenant();
+    const isSuperAdmin = !tenant && roleCodes.includes(SUPER_ADMIN_ROLE);
 
     // 非超管且无角色：直接返回空，不查库也不缓存
-    if (!isSuperAdmin && roleCodes.length === 0) {
+    if (!tenant && !isSuperAdmin && roleCodes.length === 0) {
       return [];
     }
 
@@ -105,14 +107,15 @@ export class MenuService {
           select: { id: true },
         })
       ).map((role) => Number(role.id));
-      if (roleIds.length === 0) {
+      if (!tenant && roleIds.length === 0) {
         return [];
       }
       overrides = await loadUserMenuOverrides(this.prisma, userId);
     }
 
     // 缓存键：无覆盖时按角色组合共享；有覆盖时追加用户维度
-    const baseKey = isSuperAdmin ? 'super' : [...roleCodes].sort().join(',');
+    const baseKey =
+      (tenant ? tenant.id + ':' + tenant.epoch + ':' : '') + (isSuperAdmin ? 'super' : [...roleCodes].sort().join(','));
     const cacheKey = overrides.length > 0 ? `${baseKey}||u${userId}` : baseKey;
     const cached = this.authCache.getMenuTree(cacheKey);
     if (cached) {
@@ -138,7 +141,7 @@ export class MenuService {
         status: Status.ENABLED,
         menuType: { in: [MenuType.DIRECTORY, MenuType.MENU] },
         // 超管不加此条件（看全部启用菜单）
-        ...(isSuperAdmin ? {} : idFilter),
+        ...(isSuperAdmin ? {} : tenant ? { OR: [idFilter, { path: { in: ['/profile', '/home'] } }] } : idFilter),
       },
       orderBy: [{ sort: 'asc' }, { id: 'asc' }],
     });

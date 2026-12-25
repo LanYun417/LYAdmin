@@ -27,16 +27,19 @@ export type AggregateSysConfig = {
 }
 
 export type SysConfigAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   systemFlag: number | null
 }
 
 export type SysConfigSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   systemFlag: number | null
 }
 
 export type SysConfigMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   configName: string | null
   configKey: string | null
@@ -48,6 +51,7 @@ export type SysConfigMinAggregateOutputType = {
 }
 
 export type SysConfigMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   configName: string | null
   configKey: string | null
@@ -59,6 +63,7 @@ export type SysConfigMaxAggregateOutputType = {
 }
 
 export type SysConfigCountAggregateOutputType = {
+  tenantId: number
   id: number
   configName: number
   configKey: number
@@ -72,16 +77,19 @@ export type SysConfigCountAggregateOutputType = {
 
 
 export type SysConfigAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   systemFlag?: true
 }
 
 export type SysConfigSumAggregateInputType = {
+  tenantId?: true
   id?: true
   systemFlag?: true
 }
 
 export type SysConfigMinAggregateInputType = {
+  tenantId?: true
   id?: true
   configName?: true
   configKey?: true
@@ -93,6 +101,7 @@ export type SysConfigMinAggregateInputType = {
 }
 
 export type SysConfigMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   configName?: true
   configKey?: true
@@ -104,6 +113,7 @@ export type SysConfigMaxAggregateInputType = {
 }
 
 export type SysConfigCountAggregateInputType = {
+  tenantId?: true
   id?: true
   configName?: true
   configKey?: true
@@ -202,6 +212,7 @@ export type SysConfigGroupByArgs<ExtArgs extends runtime.Types.Extensions.Intern
 }
 
 export type SysConfigGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   configName: string
   configKey: string
@@ -236,6 +247,7 @@ export type SysConfigWhereInput = {
   AND?: Prisma.SysConfigWhereInput | Prisma.SysConfigWhereInput[]
   OR?: Prisma.SysConfigWhereInput[]
   NOT?: Prisma.SysConfigWhereInput | Prisma.SysConfigWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"SysConfig"> | bigint | number
   id?: Prisma.BigIntFilter<"SysConfig"> | bigint | number
   configName?: Prisma.StringFilter<"SysConfig"> | string
   configKey?: Prisma.StringFilter<"SysConfig"> | string
@@ -247,6 +259,7 @@ export type SysConfigWhereInput = {
 }
 
 export type SysConfigOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   configName?: Prisma.SortOrder
   configKey?: Prisma.SortOrder
@@ -260,19 +273,22 @@ export type SysConfigOrderByWithRelationInput = {
 
 export type SysConfigWhereUniqueInput = Prisma.AtLeast<{
   id?: bigint | number
-  configKey?: string
+  tenantId_configKey?: Prisma.SysConfigTenantIdConfigKeyCompoundUniqueInput
   AND?: Prisma.SysConfigWhereInput | Prisma.SysConfigWhereInput[]
   OR?: Prisma.SysConfigWhereInput[]
   NOT?: Prisma.SysConfigWhereInput | Prisma.SysConfigWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"SysConfig"> | bigint | number
   configName?: Prisma.StringFilter<"SysConfig"> | string
+  configKey?: Prisma.StringFilter<"SysConfig"> | string
   configValue?: Prisma.StringFilter<"SysConfig"> | string
   systemFlag?: Prisma.IntFilter<"SysConfig"> | number
   remark?: Prisma.StringNullableFilter<"SysConfig"> | string | null
   createdAt?: Prisma.DateTimeFilter<"SysConfig"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"SysConfig"> | Date | string
-}, "id" | "configKey">
+}, "id" | "tenantId_configKey">
 
 export type SysConfigOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   configName?: Prisma.SortOrder
   configKey?: Prisma.SortOrder
@@ -292,6 +308,7 @@ export type SysConfigScalarWhereWithAggregatesInput = {
   AND?: Prisma.SysConfigScalarWhereWithAggregatesInput | Prisma.SysConfigScalarWhereWithAggregatesInput[]
   OR?: Prisma.SysConfigScalarWhereWithAggregatesInput[]
   NOT?: Prisma.SysConfigScalarWhereWithAggregatesInput | Prisma.SysConfigScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"SysConfig"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"SysConfig"> | bigint | number
   configName?: Prisma.StringWithAggregatesFilter<"SysConfig"> | string
   configKey?: Prisma.StringWithAggregatesFilter<"SysConfig"> | string
@@ -303,6 +320,7 @@ export type SysConfigScalarWhereWithAggregatesInput = {
 }
 
 export type SysConfigCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   configName: string
   configKey: string
@@ -314,6 +332,7 @@ export type SysConfigCreateInput = {
 }
 
 export type SysConfigUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   configName: string
   configKey: string
@@ -325,6 +344,7 @@ export type SysConfigUncheckedCreateInput = {
 }
 
 export type SysConfigUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   configName?: Prisma.StringFieldUpdateOperationsInput | string
   configKey?: Prisma.StringFieldUpdateOperationsInput | string
@@ -336,6 +356,7 @@ export type SysConfigUpdateInput = {
 }
 
 export type SysConfigUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   configName?: Prisma.StringFieldUpdateOperationsInput | string
   configKey?: Prisma.StringFieldUpdateOperationsInput | string
@@ -347,6 +368,7 @@ export type SysConfigUncheckedUpdateInput = {
 }
 
 export type SysConfigCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   configName: string
   configKey: string
@@ -358,6 +380,7 @@ export type SysConfigCreateManyInput = {
 }
 
 export type SysConfigUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   configName?: Prisma.StringFieldUpdateOperationsInput | string
   configKey?: Prisma.StringFieldUpdateOperationsInput | string
@@ -369,6 +392,7 @@ export type SysConfigUpdateManyMutationInput = {
 }
 
 export type SysConfigUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   configName?: Prisma.StringFieldUpdateOperationsInput | string
   configKey?: Prisma.StringFieldUpdateOperationsInput | string
@@ -385,7 +409,13 @@ export type SysConfigOrderByRelevanceInput = {
   search: string
 }
 
+export type SysConfigTenantIdConfigKeyCompoundUniqueInput = {
+  tenantId: bigint | number
+  configKey: string
+}
+
 export type SysConfigCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   configName?: Prisma.SortOrder
   configKey?: Prisma.SortOrder
@@ -397,11 +427,13 @@ export type SysConfigCountOrderByAggregateInput = {
 }
 
 export type SysConfigAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   systemFlag?: Prisma.SortOrder
 }
 
 export type SysConfigMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   configName?: Prisma.SortOrder
   configKey?: Prisma.SortOrder
@@ -413,6 +445,7 @@ export type SysConfigMaxOrderByAggregateInput = {
 }
 
 export type SysConfigMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   configName?: Prisma.SortOrder
   configKey?: Prisma.SortOrder
@@ -424,6 +457,7 @@ export type SysConfigMinOrderByAggregateInput = {
 }
 
 export type SysConfigSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   systemFlag?: Prisma.SortOrder
 }
@@ -431,6 +465,7 @@ export type SysConfigSumOrderByAggregateInput = {
 
 
 export type SysConfigSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   configName?: boolean
   configKey?: boolean
@@ -444,6 +479,7 @@ export type SysConfigSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
 
 
 export type SysConfigSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   configName?: boolean
   configKey?: boolean
@@ -454,12 +490,16 @@ export type SysConfigSelectScalar = {
   updatedAt?: boolean
 }
 
-export type SysConfigOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "configName" | "configKey" | "configValue" | "systemFlag" | "remark" | "createdAt" | "updatedAt", ExtArgs["result"]["sysConfig"]>
+export type SysConfigOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "configName" | "configKey" | "configValue" | "systemFlag" | "remark" | "createdAt" | "updatedAt", ExtArgs["result"]["sysConfig"]>
 
 export type $SysConfigPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "SysConfig"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -575,8 +615,8 @@ export interface SysConfigDelegate<ExtArgs extends runtime.Types.Extensions.Inte
    * // Get first 10 SysConfigs
    * const sysConfigs = await prisma.sysConfig.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const sysConfigWithIdOnly = await prisma.sysConfig.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const sysConfigWithTenantIdOnly = await prisma.sysConfig.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends SysConfigFindManyArgs>(args?: Prisma.SelectSubset<T, SysConfigFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SysConfigPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -861,6 +901,7 @@ export interface Prisma__SysConfigClient<T, Null = never, ExtArgs extends runtim
  * Fields of the SysConfig model
  */
 export interface SysConfigFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"SysConfig", 'BigInt'>
   readonly id: Prisma.FieldRef<"SysConfig", 'BigInt'>
   readonly configName: Prisma.FieldRef<"SysConfig", 'String'>
   readonly configKey: Prisma.FieldRef<"SysConfig", 'String'>

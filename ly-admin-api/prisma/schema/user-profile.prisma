@@ -6,6 +6,8 @@
 /// **资料域**（个人中心视角，字段随业务增长）。拆表后账户表保持精简稳定，
 /// 资料字段增减不动账户结构；未填写的用户本表无记录（懒创建，upsert）。
 model UserProfile {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键（与 sys_user 一对一：user_id 唯一且即主键，天然防重复）
   userId      BigInt   @id @map("user_id") @db.BigInt
   /// 个人简介（签名）
@@ -23,5 +25,6 @@ model UserProfile {
   /// 更新时间
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  @@index([tenantId])
   @@map("sys_user_profile")
 }

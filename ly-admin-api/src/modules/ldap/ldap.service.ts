@@ -341,7 +341,7 @@ export class LdapService {
    * - 不存在 → 按 defaultRoleCodes 建号（口令用随机值占位：该账号只能走 LDAP 登录）。
    */
   async ensureLocalUser(info: LdapUserInfo): Promise<number> {
-    const existing = await this.prisma.user.findUnique({
+    const existing = await this.prisma.user.findFirst({
       where: { username: info.username },
       select: { id: true, status: true },
     });

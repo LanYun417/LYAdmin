@@ -40,7 +40,17 @@ export function requiredRule(message = '该项为必填项'): FormItemRule {
   return { required: true, message, trigger: 'blur' };
 }
 
-/** 用户名规则 */
+/** 登录与后端 LoginDto 一致，允许导入名单中的中文姓名。 */
+export const loginUsernameRule: FormItemRule = {
+  validator: (_rule, value, callback) => {
+    const username = String(value ?? '').trim();
+    if (!username) return callback(new Error('请输入账号'));
+    return Array.from(username).length <= 50 ? callback() : callback(new Error('账号长度不能超过 50'));
+  },
+  trigger: 'blur',
+};
+
+/** 手动新增用户时的账号规则 */
 export const usernameRule: FormItemRule = {
   validator: (_rule, value, callback) => {
     if (!value) {

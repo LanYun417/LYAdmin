@@ -27,6 +27,7 @@ export type AggregateHttpLog = {
 }
 
 export type HttpLogAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   statusCode: number | null
   duration: number | null
@@ -35,6 +36,7 @@ export type HttpLogAvgAggregateOutputType = {
 }
 
 export type HttpLogSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   statusCode: number | null
   duration: number | null
@@ -43,6 +45,7 @@ export type HttpLogSumAggregateOutputType = {
 }
 
 export type HttpLogMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   time: Date | null
   method: string | null
@@ -62,6 +65,7 @@ export type HttpLogMinAggregateOutputType = {
 }
 
 export type HttpLogMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   time: Date | null
   method: string | null
@@ -81,6 +85,7 @@ export type HttpLogMaxAggregateOutputType = {
 }
 
 export type HttpLogCountAggregateOutputType = {
+  tenantId: number
   id: number
   time: number
   method: number
@@ -103,6 +108,7 @@ export type HttpLogCountAggregateOutputType = {
 
 
 export type HttpLogAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   statusCode?: true
   duration?: true
@@ -111,6 +117,7 @@ export type HttpLogAvgAggregateInputType = {
 }
 
 export type HttpLogSumAggregateInputType = {
+  tenantId?: true
   id?: true
   statusCode?: true
   duration?: true
@@ -119,6 +126,7 @@ export type HttpLogSumAggregateInputType = {
 }
 
 export type HttpLogMinAggregateInputType = {
+  tenantId?: true
   id?: true
   time?: true
   method?: true
@@ -138,6 +146,7 @@ export type HttpLogMinAggregateInputType = {
 }
 
 export type HttpLogMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   time?: true
   method?: true
@@ -157,6 +166,7 @@ export type HttpLogMaxAggregateInputType = {
 }
 
 export type HttpLogCountAggregateInputType = {
+  tenantId?: true
   id?: true
   time?: true
   method?: true
@@ -264,6 +274,7 @@ export type HttpLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
 }
 
 export type HttpLogGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   time: Date
   method: string
@@ -307,6 +318,7 @@ export type HttpLogWhereInput = {
   AND?: Prisma.HttpLogWhereInput | Prisma.HttpLogWhereInput[]
   OR?: Prisma.HttpLogWhereInput[]
   NOT?: Prisma.HttpLogWhereInput | Prisma.HttpLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"HttpLog"> | bigint | number
   id?: Prisma.BigIntFilter<"HttpLog"> | bigint | number
   time?: Prisma.DateTimeFilter<"HttpLog"> | Date | string
   method?: Prisma.StringFilter<"HttpLog"> | string
@@ -327,6 +339,7 @@ export type HttpLogWhereInput = {
 }
 
 export type HttpLogOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   time?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -352,6 +365,7 @@ export type HttpLogWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.HttpLogWhereInput | Prisma.HttpLogWhereInput[]
   OR?: Prisma.HttpLogWhereInput[]
   NOT?: Prisma.HttpLogWhereInput | Prisma.HttpLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"HttpLog"> | bigint | number
   time?: Prisma.DateTimeFilter<"HttpLog"> | Date | string
   method?: Prisma.StringFilter<"HttpLog"> | string
   url?: Prisma.StringFilter<"HttpLog"> | string
@@ -371,6 +385,7 @@ export type HttpLogWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type HttpLogOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   time?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -399,6 +414,7 @@ export type HttpLogScalarWhereWithAggregatesInput = {
   AND?: Prisma.HttpLogScalarWhereWithAggregatesInput | Prisma.HttpLogScalarWhereWithAggregatesInput[]
   OR?: Prisma.HttpLogScalarWhereWithAggregatesInput[]
   NOT?: Prisma.HttpLogScalarWhereWithAggregatesInput | Prisma.HttpLogScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"HttpLog"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"HttpLog"> | bigint | number
   time?: Prisma.DateTimeWithAggregatesFilter<"HttpLog"> | Date | string
   method?: Prisma.StringWithAggregatesFilter<"HttpLog"> | string
@@ -419,6 +435,7 @@ export type HttpLogScalarWhereWithAggregatesInput = {
 }
 
 export type HttpLogCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   time: Date | string
   method: string
@@ -439,6 +456,7 @@ export type HttpLogCreateInput = {
 }
 
 export type HttpLogUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   time: Date | string
   method: string
@@ -459,6 +477,7 @@ export type HttpLogUncheckedCreateInput = {
 }
 
 export type HttpLogUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   time?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   method?: Prisma.StringFieldUpdateOperationsInput | string
@@ -479,6 +498,7 @@ export type HttpLogUpdateInput = {
 }
 
 export type HttpLogUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   time?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   method?: Prisma.StringFieldUpdateOperationsInput | string
@@ -499,6 +519,7 @@ export type HttpLogUncheckedUpdateInput = {
 }
 
 export type HttpLogCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   time: Date | string
   method: string
@@ -519,6 +540,7 @@ export type HttpLogCreateManyInput = {
 }
 
 export type HttpLogUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   time?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   method?: Prisma.StringFieldUpdateOperationsInput | string
@@ -539,6 +561,7 @@ export type HttpLogUpdateManyMutationInput = {
 }
 
 export type HttpLogUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   time?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   method?: Prisma.StringFieldUpdateOperationsInput | string
@@ -565,6 +588,7 @@ export type HttpLogOrderByRelevanceInput = {
 }
 
 export type HttpLogCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   time?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -585,6 +609,7 @@ export type HttpLogCountOrderByAggregateInput = {
 }
 
 export type HttpLogAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   statusCode?: Prisma.SortOrder
   duration?: Prisma.SortOrder
@@ -593,6 +618,7 @@ export type HttpLogAvgOrderByAggregateInput = {
 }
 
 export type HttpLogMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   time?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -612,6 +638,7 @@ export type HttpLogMaxOrderByAggregateInput = {
 }
 
 export type HttpLogMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   time?: Prisma.SortOrder
   method?: Prisma.SortOrder
@@ -631,6 +658,7 @@ export type HttpLogMinOrderByAggregateInput = {
 }
 
 export type HttpLogSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   statusCode?: Prisma.SortOrder
   duration?: Prisma.SortOrder
@@ -641,6 +669,7 @@ export type HttpLogSumOrderByAggregateInput = {
 
 
 export type HttpLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   time?: boolean
   method?: boolean
@@ -663,6 +692,7 @@ export type HttpLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
 
 
 export type HttpLogSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   time?: boolean
   method?: boolean
@@ -682,12 +712,16 @@ export type HttpLogSelectScalar = {
   traceId?: boolean
 }
 
-export type HttpLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "time" | "method" | "url" | "statusCode" | "duration" | "ip" | "location" | "userAgent" | "userId" | "username" | "deptId" | "deptName" | "query" | "reqBody" | "resBody" | "traceId", ExtArgs["result"]["httpLog"]>
+export type HttpLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "time" | "method" | "url" | "statusCode" | "duration" | "ip" | "location" | "userAgent" | "userId" | "username" | "deptId" | "deptName" | "query" | "reqBody" | "resBody" | "traceId", ExtArgs["result"]["httpLog"]>
 
 export type $HttpLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "HttpLog"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -839,8 +873,8 @@ export interface HttpLogDelegate<ExtArgs extends runtime.Types.Extensions.Intern
    * // Get first 10 HttpLogs
    * const httpLogs = await prisma.httpLog.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const httpLogWithIdOnly = await prisma.httpLog.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const httpLogWithTenantIdOnly = await prisma.httpLog.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends HttpLogFindManyArgs>(args?: Prisma.SelectSubset<T, HttpLogFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$HttpLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1125,6 +1159,7 @@ export interface Prisma__HttpLogClient<T, Null = never, ExtArgs extends runtime.
  * Fields of the HttpLog model
  */
 export interface HttpLogFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"HttpLog", 'BigInt'>
   readonly id: Prisma.FieldRef<"HttpLog", 'BigInt'>
   readonly time: Prisma.FieldRef<"HttpLog", 'DateTime'>
   readonly method: Prisma.FieldRef<"HttpLog", 'String'>

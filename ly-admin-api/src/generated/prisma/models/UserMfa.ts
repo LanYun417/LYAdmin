@@ -29,16 +29,19 @@ export type AggregateUserMfa = {
 }
 
 export type UserMfaAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   enabled: number | null
 }
 
 export type UserMfaSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   enabled: number | null
 }
 
 export type UserMfaMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   secret: string | null
   enabled: number | null
@@ -49,6 +52,7 @@ export type UserMfaMinAggregateOutputType = {
 }
 
 export type UserMfaMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   secret: string | null
   enabled: number | null
@@ -59,6 +63,7 @@ export type UserMfaMaxAggregateOutputType = {
 }
 
 export type UserMfaCountAggregateOutputType = {
+  tenantId: number
   id: number
   secret: number
   enabled: number
@@ -71,16 +76,19 @@ export type UserMfaCountAggregateOutputType = {
 
 
 export type UserMfaAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   enabled?: true
 }
 
 export type UserMfaSumAggregateInputType = {
+  tenantId?: true
   id?: true
   enabled?: true
 }
 
 export type UserMfaMinAggregateInputType = {
+  tenantId?: true
   id?: true
   secret?: true
   enabled?: true
@@ -91,6 +99,7 @@ export type UserMfaMinAggregateInputType = {
 }
 
 export type UserMfaMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   secret?: true
   enabled?: true
@@ -101,6 +110,7 @@ export type UserMfaMaxAggregateInputType = {
 }
 
 export type UserMfaCountAggregateInputType = {
+  tenantId?: true
   id?: true
   secret?: true
   enabled?: true
@@ -198,6 +208,7 @@ export type UserMfaGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
 }
 
 export type UserMfaGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   secret: string
   enabled: number
@@ -231,6 +242,7 @@ export type UserMfaWhereInput = {
   AND?: Prisma.UserMfaWhereInput | Prisma.UserMfaWhereInput[]
   OR?: Prisma.UserMfaWhereInput[]
   NOT?: Prisma.UserMfaWhereInput | Prisma.UserMfaWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"UserMfa"> | bigint | number
   id?: Prisma.BigIntFilter<"UserMfa"> | bigint | number
   secret?: Prisma.StringFilter<"UserMfa"> | string
   enabled?: Prisma.IntFilter<"UserMfa"> | number
@@ -241,6 +253,7 @@ export type UserMfaWhereInput = {
 }
 
 export type UserMfaOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   secret?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
@@ -256,6 +269,7 @@ export type UserMfaWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.UserMfaWhereInput | Prisma.UserMfaWhereInput[]
   OR?: Prisma.UserMfaWhereInput[]
   NOT?: Prisma.UserMfaWhereInput | Prisma.UserMfaWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"UserMfa"> | bigint | number
   secret?: Prisma.StringFilter<"UserMfa"> | string
   enabled?: Prisma.IntFilter<"UserMfa"> | number
   recovery?: Prisma.StringNullableFilter<"UserMfa"> | string | null
@@ -265,6 +279,7 @@ export type UserMfaWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type UserMfaOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   secret?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
@@ -283,6 +298,7 @@ export type UserMfaScalarWhereWithAggregatesInput = {
   AND?: Prisma.UserMfaScalarWhereWithAggregatesInput | Prisma.UserMfaScalarWhereWithAggregatesInput[]
   OR?: Prisma.UserMfaScalarWhereWithAggregatesInput[]
   NOT?: Prisma.UserMfaScalarWhereWithAggregatesInput | Prisma.UserMfaScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"UserMfa"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"UserMfa"> | bigint | number
   secret?: Prisma.StringWithAggregatesFilter<"UserMfa"> | string
   enabled?: Prisma.IntWithAggregatesFilter<"UserMfa"> | number
@@ -293,6 +309,7 @@ export type UserMfaScalarWhereWithAggregatesInput = {
 }
 
 export type UserMfaCreateInput = {
+  tenantId?: bigint | number
   id: bigint | number
   secret: string
   enabled?: number
@@ -303,6 +320,7 @@ export type UserMfaCreateInput = {
 }
 
 export type UserMfaUncheckedCreateInput = {
+  tenantId?: bigint | number
   id: bigint | number
   secret: string
   enabled?: number
@@ -313,6 +331,7 @@ export type UserMfaUncheckedCreateInput = {
 }
 
 export type UserMfaUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   secret?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.IntFieldUpdateOperationsInput | number
@@ -323,6 +342,7 @@ export type UserMfaUpdateInput = {
 }
 
 export type UserMfaUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   secret?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.IntFieldUpdateOperationsInput | number
@@ -333,6 +353,7 @@ export type UserMfaUncheckedUpdateInput = {
 }
 
 export type UserMfaCreateManyInput = {
+  tenantId?: bigint | number
   id: bigint | number
   secret: string
   enabled?: number
@@ -343,6 +364,7 @@ export type UserMfaCreateManyInput = {
 }
 
 export type UserMfaUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   secret?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.IntFieldUpdateOperationsInput | number
@@ -353,6 +375,7 @@ export type UserMfaUpdateManyMutationInput = {
 }
 
 export type UserMfaUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   secret?: Prisma.StringFieldUpdateOperationsInput | string
   enabled?: Prisma.IntFieldUpdateOperationsInput | number
@@ -369,6 +392,7 @@ export type UserMfaOrderByRelevanceInput = {
 }
 
 export type UserMfaCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   secret?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
@@ -379,11 +403,13 @@ export type UserMfaCountOrderByAggregateInput = {
 }
 
 export type UserMfaAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
 }
 
 export type UserMfaMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   secret?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
@@ -394,6 +420,7 @@ export type UserMfaMaxOrderByAggregateInput = {
 }
 
 export type UserMfaMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   secret?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
@@ -404,6 +431,7 @@ export type UserMfaMinOrderByAggregateInput = {
 }
 
 export type UserMfaSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
 }
@@ -411,6 +439,7 @@ export type UserMfaSumOrderByAggregateInput = {
 
 
 export type UserMfaSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   secret?: boolean
   enabled?: boolean
@@ -423,6 +452,7 @@ export type UserMfaSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
 
 
 export type UserMfaSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   secret?: boolean
   enabled?: boolean
@@ -432,12 +462,16 @@ export type UserMfaSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserMfaOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "secret" | "enabled" | "recovery" | "enabledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["userMfa"]>
+export type UserMfaOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "secret" | "enabled" | "recovery" | "enabledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["userMfa"]>
 
 export type $UserMfaPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "UserMfa"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 用户 id（即主键，一对一）
      */
@@ -549,8 +583,8 @@ export interface UserMfaDelegate<ExtArgs extends runtime.Types.Extensions.Intern
    * // Get first 10 UserMfas
    * const userMfas = await prisma.userMfa.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const userMfaWithIdOnly = await prisma.userMfa.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const userMfaWithTenantIdOnly = await prisma.userMfa.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends UserMfaFindManyArgs>(args?: Prisma.SelectSubset<T, UserMfaFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -835,6 +869,7 @@ export interface Prisma__UserMfaClient<T, Null = never, ExtArgs extends runtime.
  * Fields of the UserMfa model
  */
 export interface UserMfaFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"UserMfa", 'BigInt'>
   readonly id: Prisma.FieldRef<"UserMfa", 'BigInt'>
   readonly secret: Prisma.FieldRef<"UserMfa", 'String'>
   readonly enabled: Prisma.FieldRef<"UserMfa", 'Int'>

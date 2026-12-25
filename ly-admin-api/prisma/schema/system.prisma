@@ -6,10 +6,12 @@
 // 公共约定（snake_case 映射 / 哨兵值 / 注释落库）见 base.prisma。
 /// 用户表
 model User {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id                BigInt    @id @default(autoincrement()) @db.BigInt
   /// 登录账号
-  username          String    @unique @db.VarChar(50)
+  username          String    @db.VarChar(50)
   /// bcrypt 哈希
   password          String    @db.VarChar(100)
   /// 昵称
@@ -55,17 +57,21 @@ model User {
   apiKeys ApiKey[]
 
   @@index([deptId])
+  @@unique([tenantId, username])
+  @@unique([tenantId, id])
   @@map("sys_user")
 }
 
 /// 角色表
 model Role {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id        BigInt   @id @default(autoincrement()) @db.BigInt
   /// 角色名称
   roleName  String   @map("role_name") @db.VarChar(50)
   /// 角色编码
-  roleCode  String   @unique @map("role_code") @db.VarChar(50)
+  roleCode  String   @map("role_code") @db.VarChar(50)
   /// 排序
   sort      Int      @default(0)
   /// 1 启用 / 0 禁用
@@ -86,6 +92,8 @@ model Role {
   roleMenus RoleMenu[]
   roleDepts RoleDept[]
 
+  @@unique([tenantId, roleCode])
+  @@unique([tenantId, id])
   @@map("sys_role")
 }
 
@@ -133,6 +141,8 @@ model Menu {
 
 /// 部门表
 model Dept {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id        BigInt   @id @default(autoincrement()) @db.BigInt
   /// 父级 id（0 表示顶级，故不建外键、也不声明 Prisma 自关联）
@@ -159,11 +169,15 @@ model Dept {
   roleDepts RoleDept[]
 
   @@index([parentId])
+  @@index([tenantId])
+  @@unique([tenantId, id])
   @@map("sys_dept")
 }
 
 /// 用户角色关联表
 model UserRole {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id     BigInt @id @default(autoincrement()) @db.BigInt
   /// 用户 id
@@ -171,16 +185,19 @@ model UserRole {
   /// 角色 id
   roleId BigInt @map("role_id") @db.BigInt
 
-  user User @relation(fields: [userId], references: [id])
-  role Role @relation(fields: [roleId], references: [id])
+  user User @relation(fields: [tenantId, userId], references: [tenantId, id])
+  role Role @relation(fields: [tenantId, roleId], references: [tenantId, id])
 
   @@unique([userId, roleId])
   @@index([roleId])
+  @@index([tenantId])
   @@map("sys_user_role")
 }
 
 /// 角色菜单关联表
 model RoleMenu {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id     BigInt @id @default(autoincrement()) @db.BigInt
   /// 角色 id
@@ -188,16 +205,19 @@ model RoleMenu {
   /// 菜单 id
   menuId BigInt @map("menu_id") @db.BigInt
 
-  role Role @relation(fields: [roleId], references: [id])
+  role Role @relation(fields: [tenantId, roleId], references: [tenantId, id])
   menu Menu @relation(fields: [menuId], references: [id])
 
   @@unique([roleId, menuId])
   @@index([menuId])
+  @@index([tenantId])
   @@map("sys_role_menu")
 }
 
 /// 角色数据权限部门关联表（承载 data_scope=2 的自定义部门集合）
 model RoleDept {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id     BigInt @id @default(autoincrement()) @db.BigInt
   /// 角色 id
@@ -205,11 +225,12 @@ model RoleDept {
   /// 部门 id
   deptId BigInt @map("dept_id") @db.BigInt
 
-  role Role @relation(fields: [roleId], references: [id])
-  dept Dept @relation(fields: [deptId], references: [id])
+  role Role @relation(fields: [tenantId, roleId], references: [tenantId, id])
+  dept Dept @relation(fields: [tenantId, deptId], references: [tenantId, id])
 
   @@unique([roleId, deptId])
   @@index([deptId])
+  @@index([tenantId])
   @@map("sys_role_dept")
 }
 
@@ -218,6 +239,8 @@ model RoleDept {
 /// 用于「只给某一个人加点权限 / 收掉一点权限」，而不必改动角色（改角色会波及该角色下所有人）。
 /// 该表**不参与种子重建**（角色授权每次种子会重建，但用户级覆盖需长期保留）。
 model UserMenu {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
   /// 主键
   id     BigInt @id @default(autoincrement()) @db.BigInt
   /// 用户 id
@@ -227,10 +250,11 @@ model UserMenu {
   /// 覆盖类型：1 额外授予（grant）/ 2 额外撤销（revoke）
   type   Int    @db.TinyInt
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [tenantId, userId], references: [tenantId, id])
   menu Menu @relation(fields: [menuId], references: [id])
 
   @@unique([userId, menuId])
   @@index([menuId])
+  @@index([tenantId])
   @@map("sys_user_menu")
 }

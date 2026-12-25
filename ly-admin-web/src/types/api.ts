@@ -107,6 +107,8 @@ export interface RoleBrief {
   id: number;
   roleName: string;
   roleCode: string;
+  /** 角色下拉接口返回启用状态，用户详情中的角色摘要可能不含此项 */
+  status?: number;
   /** 数据权限范围：1 全部 / 2 自定义部门 / 3 本部门及以下 / 4 仅本人 */
   dataScope?: number;
   /** 自定义部门 id 列表（仅 dataScope=2 时非空） */
@@ -417,15 +419,24 @@ export interface FileQuery extends PageQuery {
 
 /* ------------------------------- 用户导入 ------------------------------- */
 
-/** CSV 导入结果 */
+/** 粘贴名单，共用一个部门或岗位、角色集合和初始密码 */
+export interface UserListImport {
+  /** 每行一个姓名，登录账号和昵称均为该姓名 */
+  userRoster: string;
+  deptId: number;
+  roleIds: number[];
+  password: string;
+}
+
+/** 用户导入结果 */
 export interface UserImportResult {
   /** 数据行总数 */
   total: number;
-  /** 成功写入条数（全成功或全不写：非 0 即等于 total） */
+  /** 成功写入条数（CSV 整批写入，粘贴名单可部分成功） */
   created: number;
   /** 失败明细（为空表示导入成功） */
   failed: Array<{
-    /** 文件中的物理行号（含表头，便于定位） */
+    /** 原始行号，保留表头或空行 */
     line: number;
     /** 该行账号（无法解析时为「第 N 行」） */
     username: string;
@@ -819,6 +830,7 @@ export interface ConfigData {
 
 /** 登录参数 */
 export interface LoginParams {
+  tenantCode?: string;
   username: string;
   password: string;
   /** 图形验证码 id（GET /auth/captcha 获取） */
@@ -858,6 +870,7 @@ export interface RefreshResult {
 
 /** 当前用户信息返回 */
 export interface ProfileResult {
+  tenant?: { code: string; name: string } | null;
   user: UserDetail;
   roles: string[];
   permissions: string[];

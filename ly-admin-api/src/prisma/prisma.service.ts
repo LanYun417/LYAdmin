@@ -10,6 +10,7 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { config } from '../common/config/config.js';
 import { PrismaClient } from '../generated/prisma/client.js';
+import { scopeQuery } from './tenant-query.js';
 
 /** PrismaClient 的实例类型（供业务层泛型引用）。 */
 export type PrismaClientType = PrismaClient;
@@ -39,6 +40,18 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       // 查询事件用于慢 SQL 日志（FileLoggerService 订阅后按 LOG_SLOW_SQL_MS 过滤）
       log: config.db.logging ? [{ emit: 'event', level: 'query' }] : [],
     });
+    // Prisma 扩展同时作用于普通查询、批量操作和事务。保留原始客户端的事件订阅能力。
+    const onQuery = this.onQuery.bind(this);
+    return this.$extends({
+      client: { onQuery },
+      query: {
+        $allModels: {
+          $allOperations({ model, operation, args, query }) {
+            return query(scopeQuery(model, operation, args) as typeof args);
+          },
+        },
+      },
+    }) as unknown as PrismaService;
   }
 
   async onModuleInit(): Promise<void> {

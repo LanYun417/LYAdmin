@@ -29,6 +29,10 @@ export function verifyMfaApi(data: { mfaToken: string; code: string }): Promise<
   return post<LoginResult>('/auth/mfa/verify', data);
 }
 
+export function getTenantModeApi() {
+  return get<{ enabled: boolean }>('/auth/tenant-mode', undefined, { silent: true });
+}
+
 /** 刷新 Token */
 export function refreshApi(refreshToken: string): Promise<RefreshResult> {
   return post<RefreshResult>('/auth/refresh', { refreshToken });

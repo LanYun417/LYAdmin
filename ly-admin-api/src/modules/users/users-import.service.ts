@@ -12,6 +12,8 @@
  *   且统一异常信封的 `data` 恒为 null，装不下逐行明细。
  */
 import { Injectable, Logger } from '@nestjs/common';
+import { checkUserLimit } from '../../common/tenant/tenant-limits.js';
+import { tenantId, TENANT_ADMIN } from '../../common/tenant/tenant-context.js';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { AppException } from '../../common/exception/app.exception.js';
@@ -53,7 +55,7 @@ const STATUS_MAP: Record<string, number> = {
 
 /** 单行导入失败原因。 */
 export interface ImportRowError {
-  /** 文件中的物理行号（含表头，便于用户定位） */
+  /** 原始行号（CSV 包含表头，粘贴名单包含空行） */
   line: number;
   /** 账号（能解析出来时带上，方便对号入座） */
   username: string;
@@ -65,7 +67,7 @@ export interface ImportRowError {
 export interface ImportResult {
   /** 数据行总数 */
   total: number;
-  /** 成功写入条数（全成功或全不写，故非 0 即 total） */
+  /** 成功写入条数（CSV 整批写入，粘贴名单允许部分成功） */
   created: number;
   /** 失败明细（为空表示导入成功） */
   failed: ImportRowError[];
@@ -145,7 +147,14 @@ export class UsersImportService {
           select: { id: true, roleCode: true },
         })
       : [];
-    const roleIdByCode = new Map(roles.map((role) => [role.roleCode, Number(role.id)]));
+    const roleIdByCode = new Map(
+      roles
+        .filter((role) => !tenantId() || role.roleCode !== TENANT_ADMIN)
+        .map((role) => [role.roleCode, Number(role.id)]),
+    );
+    const departments = tenantId()
+      ? new Set((await this.prisma.dept.findMany({ select: { id: true } })).map((d) => Number(d.id)))
+      : null;
 
     // 2) 逐行解析 + 校验（不落库）
     const failed: ImportRowError[] = [];
@@ -180,6 +189,7 @@ export class UsersImportService {
       });
 
       const violations = await validate(dto, { whitelist: true });
+      if (departments && dto.deptId && !departments.has(dto.deptId)) rowErrors.push('部门不属于本企业');
       violations.forEach((violation) => {
         rowErrors.push(...Object.values(violation.constraints ?? {}));
       });
@@ -258,12 +268,14 @@ export class UsersImportService {
    */
   private async writeAll(items: Array<{ dto: CreateUserDto; roleIds: number[] }>): Promise<number> {
     await this.prisma.$transaction(async (tx) => {
+      await checkUserLimit(tx, items.length);
       for (const item of items) {
         const dto = item.dto;
         const user = await tx.user.create({
           data: {
             username: dto.username,
             password: await hashPassword(dto.password),
+            ...(tenantId() ? { mustChangePassword: 1 } : {}),
             nickname: dto.nickname,
             email: dto.email ?? null,
             phone: dto.phone ?? null,

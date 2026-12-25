@@ -32,6 +32,7 @@ export type AggregateTaskLog = {
 }
 
 export type TaskLogAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   triggerType: number | null
   status: number | null
@@ -39,6 +40,7 @@ export type TaskLogAvgAggregateOutputType = {
 }
 
 export type TaskLogSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   triggerType: number | null
   status: number | null
@@ -46,6 +48,7 @@ export type TaskLogSumAggregateOutputType = {
 }
 
 export type TaskLogMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   taskName: string | null
   taskTitle: string | null
@@ -60,6 +63,7 @@ export type TaskLogMinAggregateOutputType = {
 }
 
 export type TaskLogMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   taskName: string | null
   taskTitle: string | null
@@ -74,6 +78,7 @@ export type TaskLogMaxAggregateOutputType = {
 }
 
 export type TaskLogCountAggregateOutputType = {
+  tenantId: number
   id: number
   taskName: number
   taskTitle: number
@@ -90,6 +95,7 @@ export type TaskLogCountAggregateOutputType = {
 
 
 export type TaskLogAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   triggerType?: true
   status?: true
@@ -97,6 +103,7 @@ export type TaskLogAvgAggregateInputType = {
 }
 
 export type TaskLogSumAggregateInputType = {
+  tenantId?: true
   id?: true
   triggerType?: true
   status?: true
@@ -104,6 +111,7 @@ export type TaskLogSumAggregateInputType = {
 }
 
 export type TaskLogMinAggregateInputType = {
+  tenantId?: true
   id?: true
   taskName?: true
   taskTitle?: true
@@ -118,6 +126,7 @@ export type TaskLogMinAggregateInputType = {
 }
 
 export type TaskLogMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   taskName?: true
   taskTitle?: true
@@ -132,6 +141,7 @@ export type TaskLogMaxAggregateInputType = {
 }
 
 export type TaskLogCountAggregateInputType = {
+  tenantId?: true
   id?: true
   taskName?: true
   taskTitle?: true
@@ -233,6 +243,7 @@ export type TaskLogGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
 }
 
 export type TaskLogGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   taskName: string
   taskTitle: string
@@ -270,6 +281,7 @@ export type TaskLogWhereInput = {
   AND?: Prisma.TaskLogWhereInput | Prisma.TaskLogWhereInput[]
   OR?: Prisma.TaskLogWhereInput[]
   NOT?: Prisma.TaskLogWhereInput | Prisma.TaskLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"TaskLog"> | bigint | number
   id?: Prisma.BigIntFilter<"TaskLog"> | bigint | number
   taskName?: Prisma.StringFilter<"TaskLog"> | string
   taskTitle?: Prisma.StringFilter<"TaskLog"> | string
@@ -284,6 +296,7 @@ export type TaskLogWhereInput = {
 }
 
 export type TaskLogOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   taskName?: Prisma.SortOrder
   taskTitle?: Prisma.SortOrder
@@ -303,6 +316,7 @@ export type TaskLogWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.TaskLogWhereInput | Prisma.TaskLogWhereInput[]
   OR?: Prisma.TaskLogWhereInput[]
   NOT?: Prisma.TaskLogWhereInput | Prisma.TaskLogWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"TaskLog"> | bigint | number
   taskName?: Prisma.StringFilter<"TaskLog"> | string
   taskTitle?: Prisma.StringFilter<"TaskLog"> | string
   triggerType?: Prisma.IntFilter<"TaskLog"> | number
@@ -316,6 +330,7 @@ export type TaskLogWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type TaskLogOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   taskName?: Prisma.SortOrder
   taskTitle?: Prisma.SortOrder
@@ -338,6 +353,7 @@ export type TaskLogScalarWhereWithAggregatesInput = {
   AND?: Prisma.TaskLogScalarWhereWithAggregatesInput | Prisma.TaskLogScalarWhereWithAggregatesInput[]
   OR?: Prisma.TaskLogScalarWhereWithAggregatesInput[]
   NOT?: Prisma.TaskLogScalarWhereWithAggregatesInput | Prisma.TaskLogScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"TaskLog"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"TaskLog"> | bigint | number
   taskName?: Prisma.StringWithAggregatesFilter<"TaskLog"> | string
   taskTitle?: Prisma.StringWithAggregatesFilter<"TaskLog"> | string
@@ -352,6 +368,7 @@ export type TaskLogScalarWhereWithAggregatesInput = {
 }
 
 export type TaskLogCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   taskName: string
   taskTitle: string
@@ -366,6 +383,7 @@ export type TaskLogCreateInput = {
 }
 
 export type TaskLogUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   taskName: string
   taskTitle: string
@@ -380,6 +398,7 @@ export type TaskLogUncheckedCreateInput = {
 }
 
 export type TaskLogUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   taskName?: Prisma.StringFieldUpdateOperationsInput | string
   taskTitle?: Prisma.StringFieldUpdateOperationsInput | string
@@ -394,6 +413,7 @@ export type TaskLogUpdateInput = {
 }
 
 export type TaskLogUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   taskName?: Prisma.StringFieldUpdateOperationsInput | string
   taskTitle?: Prisma.StringFieldUpdateOperationsInput | string
@@ -408,6 +428,7 @@ export type TaskLogUncheckedUpdateInput = {
 }
 
 export type TaskLogCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   taskName: string
   taskTitle: string
@@ -422,6 +443,7 @@ export type TaskLogCreateManyInput = {
 }
 
 export type TaskLogUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   taskName?: Prisma.StringFieldUpdateOperationsInput | string
   taskTitle?: Prisma.StringFieldUpdateOperationsInput | string
@@ -436,6 +458,7 @@ export type TaskLogUpdateManyMutationInput = {
 }
 
 export type TaskLogUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   taskName?: Prisma.StringFieldUpdateOperationsInput | string
   taskTitle?: Prisma.StringFieldUpdateOperationsInput | string
@@ -456,6 +479,7 @@ export type TaskLogOrderByRelevanceInput = {
 }
 
 export type TaskLogCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   taskName?: Prisma.SortOrder
   taskTitle?: Prisma.SortOrder
@@ -470,6 +494,7 @@ export type TaskLogCountOrderByAggregateInput = {
 }
 
 export type TaskLogAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   triggerType?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -477,6 +502,7 @@ export type TaskLogAvgOrderByAggregateInput = {
 }
 
 export type TaskLogMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   taskName?: Prisma.SortOrder
   taskTitle?: Prisma.SortOrder
@@ -491,6 +517,7 @@ export type TaskLogMaxOrderByAggregateInput = {
 }
 
 export type TaskLogMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   taskName?: Prisma.SortOrder
   taskTitle?: Prisma.SortOrder
@@ -505,6 +532,7 @@ export type TaskLogMinOrderByAggregateInput = {
 }
 
 export type TaskLogSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   triggerType?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -514,6 +542,7 @@ export type TaskLogSumOrderByAggregateInput = {
 
 
 export type TaskLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   taskName?: boolean
   taskTitle?: boolean
@@ -530,6 +559,7 @@ export type TaskLogSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
 
 
 export type TaskLogSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   taskName?: boolean
   taskTitle?: boolean
@@ -543,12 +573,16 @@ export type TaskLogSelectScalar = {
   createdAt?: boolean
 }
 
-export type TaskLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "taskName" | "taskTitle" | "triggerType" | "status" | "startedAt" | "finishedAt" | "duration" | "errorMessage" | "operator" | "createdAt", ExtArgs["result"]["taskLog"]>
+export type TaskLogOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "taskName" | "taskTitle" | "triggerType" | "status" | "startedAt" | "finishedAt" | "duration" | "errorMessage" | "operator" | "createdAt", ExtArgs["result"]["taskLog"]>
 
 export type $TaskLogPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "TaskLog"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -676,8 +710,8 @@ export interface TaskLogDelegate<ExtArgs extends runtime.Types.Extensions.Intern
    * // Get first 10 TaskLogs
    * const taskLogs = await prisma.taskLog.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const taskLogWithIdOnly = await prisma.taskLog.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const taskLogWithTenantIdOnly = await prisma.taskLog.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends TaskLogFindManyArgs>(args?: Prisma.SelectSubset<T, TaskLogFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TaskLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -962,6 +996,7 @@ export interface Prisma__TaskLogClient<T, Null = never, ExtArgs extends runtime.
  * Fields of the TaskLog model
  */
 export interface TaskLogFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"TaskLog", 'BigInt'>
   readonly id: Prisma.FieldRef<"TaskLog", 'BigInt'>
   readonly taskName: Prisma.FieldRef<"TaskLog", 'String'>
   readonly taskTitle: Prisma.FieldRef<"TaskLog", 'String'>

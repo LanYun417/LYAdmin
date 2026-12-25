@@ -1,3 +1,4 @@
+import { tenantId } from '../tenant/tenant-context.js';
 /**
  * 鉴权用户服务：加载用户 + 角色码 + 权限码。
  * 模块职责：为鉴权守卫与 /auth/profile 等接口提供统一的用户上下文查询（带 30s 缓存）。
@@ -52,7 +53,7 @@ export class AuthUserService {
    * @returns 上下文；用户不存在时返回 null
    */
   async loadAuthUser(userId: number): Promise<AuthContext | null> {
-    const cached = this.cache.get(userId);
+    const cached = tenantId() ? null : this.cache.get(userId);
     if (cached) {
       return cached;
     }
@@ -62,7 +63,10 @@ export class AuthUserService {
     const user = await this.prisma.user.findUnique({
       where: { id: BigInt(userId) },
       include: {
-        userRoles: { include: { role: { select: { id: true, roleCode: true } } } },
+        userRoles: {
+          where: { role: { status: Status.ENABLED } },
+          include: { role: { select: { id: true, roleCode: true } } },
+        },
       },
     });
     if (!user) {
@@ -74,9 +78,10 @@ export class AuthUserService {
     const roleCodes = roles.map((role) => role.roleCode);
     const roleIds = roles.map((role) => Number(role.id));
     // 超管直通全部权限；其余按「角色并集 ∪ 用户额外授予 − 用户额外撤销」汇总
-    const permissions = roleCodes.includes(SUPER_ADMIN_ROLE)
-      ? ['*']
-      : await this.collectPermissions((await resolveEffectiveMenuIds(this.prisma, Number(user.id), roleIds)).menuIds);
+    const permissions =
+      !tenantId() && roleCodes.includes(SUPER_ADMIN_ROLE)
+        ? ['*']
+        : await this.collectPermissions((await resolveEffectiveMenuIds(this.prisma, Number(user.id), roleIds)).menuIds);
 
     const context: AuthContext = {
       userId: Number(user.id),
@@ -86,6 +91,7 @@ export class AuthUserService {
       status: Number(user.status),
       deptId: Number(user.deptId ?? 0),
       deptName,
+      mustChangePassword: user.mustChangePassword === 1,
       passwordChangedAt: user.passwordChangedAt,
       avatar: user.avatar,
       nickname: user.nickname,
@@ -97,7 +103,7 @@ export class AuthUserService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
-    this.cache.set(userId, context);
+    if (!tenantId()) this.cache.set(userId, context);
     return context;
   }
 }

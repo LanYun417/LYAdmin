@@ -12,6 +12,8 @@ import { ResponseInterceptor } from './common/http/response.interceptor.js';
 import { OperationLogInterceptor } from './common/log/operation-log.interceptor.js';
 import { CommonModule } from './common/common.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { TenantsController, PlatformAdminGuard } from './modules/tenants/tenants.controller.js';
+import { TenantsService } from './modules/tenants/tenants.service.js';
 import { HttpAccessLoggerMiddleware } from './common/log/http-access-log.middleware.js';
 import { RateLimitMiddleware } from './common/http/rate-limit.middleware.js';
 import { IpAccessMiddleware } from './common/http/ip-access.middleware.js';
@@ -77,7 +79,10 @@ import { SecurityModule } from './modules/security/security.module.js';
     ImportModule,
     SecurityModule,
   ],
+  controllers: [TenantsController],
   providers: [
+    TenantsService,
+    PlatformAdminGuard,
     // 守卫顺序：先鉴权（挂 req.user），再校验权限码
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },

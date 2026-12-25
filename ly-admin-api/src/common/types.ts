@@ -44,6 +44,7 @@ export interface AuthUserContext extends JwtUserPayload {
 
 /** 鉴权上下文（含完整用户字段，供 /auth/profile 直接复用，避免二次查库）。 */
 export interface AuthContext {
+  mustChangePassword?: boolean;
   userId: number;
   username: string;
   roleCodes: string[];

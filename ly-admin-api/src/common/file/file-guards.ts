@@ -254,7 +254,7 @@ export class ImageScaleMiddleware implements NestMiddleware {
     try {
       const buffer = await this.imageScaleService.scale(relativePath, Math.floor(width));
       res.setHeader('Content-Type', 'image/jpeg');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      if (!res.hasHeader('Cache-Control')) res.setHeader('Cache-Control', 'public, max-age=86400');
       res.status(200).send(buffer);
     } catch {
       // 缩放失败不阻断：回退到原图

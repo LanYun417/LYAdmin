@@ -21,6 +21,7 @@ import { useTable } from '@/composables/useTable';
 import { hasPermission } from '@/utils/permission';
 import { formatDateTime } from '@/utils/format';
 import { PASSWORD_MESSAGE, PASSWORD_REGEX } from '@/utils/validate';
+import { useUserStore } from '@/store/modules/user';
 import { useAppStore } from '@/store/modules/app';
 import type { DeptNode, RoleBrief, UserDetail } from '@/types/api';
 import TablePage from '@/components/TablePage/index.vue';
@@ -34,6 +35,7 @@ import { withUploadToken } from '@/utils/uploadToken';
 defineOptions({ name: 'SystemUser' });
 
 const appStore = useAppStore();
+const userStore = useUserStore();
 
 const roleOptions = ref<RoleBrief[]>([]);
 const deptTree = ref<DeptNode[]>([]);
@@ -54,7 +56,7 @@ const { loading, list, total, query, search, reset, getList, changePage, changeP
 );
 
 const formVisible = ref(false);
-/** CSV 批量导入弹窗 */
+/** 粘贴名单及 CSV 批量导入弹窗 */
 const importVisible = ref(false);
 
 /** 打开导入弹窗 */
@@ -358,7 +360,8 @@ onMounted(() => {
         fixed="right"
       >
         <template #default="{ row }">
-          <div class="table-action">
+          <span v-if="userStore.tenant && row.isSuperAdmin" class="text-muted">由平台管理</span>
+          <div v-else class="table-action">
             <el-button v-permission="'system:user:edit'" type="primary" link @click="handleEdit(row as UserDetail)">
               编辑
             </el-button>
@@ -430,7 +433,7 @@ onMounted(() => {
       </el-table-column>
     </TablePage>
 
-    <UserImportDialog v-model="importVisible" @imported="getList" />
+    <UserImportDialog v-model="importVisible" :dept-tree="deptTree" :role-options="roleOptions" @imported="getList" />
     <UserForm v-model="formVisible" :user-id="editId" :role-options="roleOptions" @success="handleFormSuccess" />
 
     <AssignRoleDialog

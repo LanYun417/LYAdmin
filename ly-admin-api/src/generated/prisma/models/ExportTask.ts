@@ -27,6 +27,7 @@ export type AggregateExportTask = {
 }
 
 export type ExportTaskAvgAggregateOutputType = {
+  tenantId: number | null
   id: number | null
   userId: number | null
   timezoneOffset: number | null
@@ -36,6 +37,7 @@ export type ExportTaskAvgAggregateOutputType = {
 }
 
 export type ExportTaskSumAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   timezoneOffset: number | null
@@ -45,6 +47,7 @@ export type ExportTaskSumAggregateOutputType = {
 }
 
 export type ExportTaskMinAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   username: string | null
@@ -62,6 +65,7 @@ export type ExportTaskMinAggregateOutputType = {
 }
 
 export type ExportTaskMaxAggregateOutputType = {
+  tenantId: bigint | null
   id: bigint | null
   userId: bigint | null
   username: string | null
@@ -79,6 +83,7 @@ export type ExportTaskMaxAggregateOutputType = {
 }
 
 export type ExportTaskCountAggregateOutputType = {
+  tenantId: number
   id: number
   userId: number
   username: number
@@ -99,6 +104,7 @@ export type ExportTaskCountAggregateOutputType = {
 
 
 export type ExportTaskAvgAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   timezoneOffset?: true
@@ -108,6 +114,7 @@ export type ExportTaskAvgAggregateInputType = {
 }
 
 export type ExportTaskSumAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   timezoneOffset?: true
@@ -117,6 +124,7 @@ export type ExportTaskSumAggregateInputType = {
 }
 
 export type ExportTaskMinAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   username?: true
@@ -134,6 +142,7 @@ export type ExportTaskMinAggregateInputType = {
 }
 
 export type ExportTaskMaxAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   username?: true
@@ -151,6 +160,7 @@ export type ExportTaskMaxAggregateInputType = {
 }
 
 export type ExportTaskCountAggregateInputType = {
+  tenantId?: true
   id?: true
   userId?: true
   username?: true
@@ -256,6 +266,7 @@ export type ExportTaskGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inter
 }
 
 export type ExportTaskGroupByOutputType = {
+  tenantId: bigint
   id: bigint
   userId: bigint
   username: string
@@ -297,6 +308,7 @@ export type ExportTaskWhereInput = {
   AND?: Prisma.ExportTaskWhereInput | Prisma.ExportTaskWhereInput[]
   OR?: Prisma.ExportTaskWhereInput[]
   NOT?: Prisma.ExportTaskWhereInput | Prisma.ExportTaskWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"ExportTask"> | bigint | number
   id?: Prisma.BigIntFilter<"ExportTask"> | bigint | number
   userId?: Prisma.BigIntFilter<"ExportTask"> | bigint | number
   username?: Prisma.StringFilter<"ExportTask"> | string
@@ -315,6 +327,7 @@ export type ExportTaskWhereInput = {
 }
 
 export type ExportTaskOrderByWithRelationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -338,6 +351,7 @@ export type ExportTaskWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.ExportTaskWhereInput | Prisma.ExportTaskWhereInput[]
   OR?: Prisma.ExportTaskWhereInput[]
   NOT?: Prisma.ExportTaskWhereInput | Prisma.ExportTaskWhereInput[]
+  tenantId?: Prisma.BigIntFilter<"ExportTask"> | bigint | number
   userId?: Prisma.BigIntFilter<"ExportTask"> | bigint | number
   username?: Prisma.StringFilter<"ExportTask"> | string
   module?: Prisma.StringFilter<"ExportTask"> | string
@@ -355,6 +369,7 @@ export type ExportTaskWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type ExportTaskOrderByWithAggregationInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -381,6 +396,7 @@ export type ExportTaskScalarWhereWithAggregatesInput = {
   AND?: Prisma.ExportTaskScalarWhereWithAggregatesInput | Prisma.ExportTaskScalarWhereWithAggregatesInput[]
   OR?: Prisma.ExportTaskScalarWhereWithAggregatesInput[]
   NOT?: Prisma.ExportTaskScalarWhereWithAggregatesInput | Prisma.ExportTaskScalarWhereWithAggregatesInput[]
+  tenantId?: Prisma.BigIntWithAggregatesFilter<"ExportTask"> | bigint | number
   id?: Prisma.BigIntWithAggregatesFilter<"ExportTask"> | bigint | number
   userId?: Prisma.BigIntWithAggregatesFilter<"ExportTask"> | bigint | number
   username?: Prisma.StringWithAggregatesFilter<"ExportTask"> | string
@@ -399,6 +415,7 @@ export type ExportTaskScalarWhereWithAggregatesInput = {
 }
 
 export type ExportTaskCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   username: string
@@ -417,6 +434,7 @@ export type ExportTaskCreateInput = {
 }
 
 export type ExportTaskUncheckedCreateInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   username: string
@@ -435,6 +453,7 @@ export type ExportTaskUncheckedCreateInput = {
 }
 
 export type ExportTaskUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
@@ -453,6 +472,7 @@ export type ExportTaskUpdateInput = {
 }
 
 export type ExportTaskUncheckedUpdateInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
@@ -471,6 +491,7 @@ export type ExportTaskUncheckedUpdateInput = {
 }
 
 export type ExportTaskCreateManyInput = {
+  tenantId?: bigint | number
   id?: bigint | number
   userId: bigint | number
   username: string
@@ -489,6 +510,7 @@ export type ExportTaskCreateManyInput = {
 }
 
 export type ExportTaskUpdateManyMutationInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
@@ -507,6 +529,7 @@ export type ExportTaskUpdateManyMutationInput = {
 }
 
 export type ExportTaskUncheckedUpdateManyInput = {
+  tenantId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   id?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   userId?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   username?: Prisma.StringFieldUpdateOperationsInput | string
@@ -531,6 +554,7 @@ export type ExportTaskOrderByRelevanceInput = {
 }
 
 export type ExportTaskCountOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -549,6 +573,7 @@ export type ExportTaskCountOrderByAggregateInput = {
 }
 
 export type ExportTaskAvgOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   timezoneOffset?: Prisma.SortOrder
@@ -558,6 +583,7 @@ export type ExportTaskAvgOrderByAggregateInput = {
 }
 
 export type ExportTaskMaxOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -575,6 +601,7 @@ export type ExportTaskMaxOrderByAggregateInput = {
 }
 
 export type ExportTaskMinOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   username?: Prisma.SortOrder
@@ -592,6 +619,7 @@ export type ExportTaskMinOrderByAggregateInput = {
 }
 
 export type ExportTaskSumOrderByAggregateInput = {
+  tenantId?: Prisma.SortOrder
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   timezoneOffset?: Prisma.SortOrder
@@ -611,6 +639,7 @@ export type NullableIntFieldUpdateOperationsInput = {
 
 
 export type ExportTaskSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   username?: boolean
@@ -631,6 +660,7 @@ export type ExportTaskSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
 
 
 export type ExportTaskSelectScalar = {
+  tenantId?: boolean
   id?: boolean
   userId?: boolean
   username?: boolean
@@ -648,12 +678,16 @@ export type ExportTaskSelectScalar = {
   expiresAt?: boolean
 }
 
-export type ExportTaskOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "username" | "module" | "query" | "timezoneOffset" | "status" | "fileName" | "filePath" | "total" | "size" | "message" | "createdAt" | "finishedAt" | "expiresAt", ExtArgs["result"]["exportTask"]>
+export type ExportTaskOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"tenantId" | "id" | "userId" | "username" | "module" | "query" | "timezoneOffset" | "status" | "fileName" | "filePath" | "total" | "size" | "message" | "createdAt" | "finishedAt" | "expiresAt", ExtArgs["result"]["exportTask"]>
 
 export type $ExportTaskPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "ExportTask"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    /**
+     * 企业 ID，0 为原有平台空间
+     */
+    tenantId: bigint
     /**
      * 主键
      */
@@ -797,8 +831,8 @@ export interface ExportTaskDelegate<ExtArgs extends runtime.Types.Extensions.Int
    * // Get first 10 ExportTasks
    * const exportTasks = await prisma.exportTask.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const exportTaskWithIdOnly = await prisma.exportTask.findMany({ select: { id: true } })
+   * // Only select the `tenantId`
+   * const exportTaskWithTenantIdOnly = await prisma.exportTask.findMany({ select: { tenantId: true } })
    * 
    */
   findMany<T extends ExportTaskFindManyArgs>(args?: Prisma.SelectSubset<T, ExportTaskFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ExportTaskPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -1083,6 +1117,7 @@ export interface Prisma__ExportTaskClient<T, Null = never, ExtArgs extends runti
  * Fields of the ExportTask model
  */
 export interface ExportTaskFieldRefs {
+  readonly tenantId: Prisma.FieldRef<"ExportTask", 'BigInt'>
   readonly id: Prisma.FieldRef<"ExportTask", 'BigInt'>
   readonly userId: Prisma.FieldRef<"ExportTask", 'BigInt'>
   readonly username: Prisma.FieldRef<"ExportTask", 'String'>

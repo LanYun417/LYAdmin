@@ -7,6 +7,7 @@ import { useStatusDict } from '@/composables/useDict';
 import { useBatchDelete } from '@/composables/useBatchDelete';
 import { useTable } from '@/composables/useTable';
 import { formatDateTime } from '@/utils/format';
+import { useUserStore } from '@/store/modules/user';
 import { useAppStore } from '@/store/modules/app';
 import { DATA_SCOPE_OPTIONS, type Role } from '@/types/api';
 import TablePage from '@/components/TablePage/index.vue';
@@ -18,6 +19,7 @@ import { hasPermission } from '@/utils/permission';
 defineOptions({ name: 'SystemRole' });
 
 const appStore = useAppStore();
+const userStore = useUserStore();
 
 /** 状态字典（字典管理 → 通用状态 sys_common_status），驱动状态筛选与标签文案 */
 const { statusOptions } = useStatusDict();
@@ -194,7 +196,8 @@ async function handleResetMenus(row: Role): Promise<void> {
         fixed="right"
       >
         <template #default="{ row }">
-          <div class="table-action">
+          <span v-if="userStore.tenant && row.roleCode === 'tenant_admin'" class="text-muted">由平台管理</span>
+          <div v-else class="table-action">
             <el-button v-permission="'system:role:edit'" type="primary" link @click="handleEdit(row as Role)">
               编辑
             </el-button>
@@ -206,7 +209,7 @@ async function handleResetMenus(row: Role): Promise<void> {
                     <el-dropdown-item v-permission="'system:role:assignMenu'">
                       <el-button type="warning" link @click="handlePermission(row as Role)">菜单权限</el-button>
                     </el-dropdown-item>
-                    <el-dropdown-item v-permission="'system:role:assignMenu'">
+                    <el-dropdown-item v-if="!userStore.tenant" v-permission="'system:role:assignMenu'">
                       <el-button type="info" link @click="handleResetMenus(row as Role)">恢复默认授权</el-button>
                     </el-dropdown-item>
                     <el-dropdown-item v-permission="'system:role:remove'" divided>
@@ -232,6 +235,7 @@ async function handleResetMenus(row: Role): Promise<void> {
                 权限
               </el-button>
               <el-button
+                v-if="!userStore.tenant"
                 v-permission="'system:role:assignMenu'"
                 type="info"
                 link
