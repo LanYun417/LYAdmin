@@ -72,6 +72,8 @@ describe('ApiKeyService', () => {
     expect(created.key.startsWith('lyak_')).toBe(true);
     expect(created.key.length).toBeGreaterThan(30);
     const stored = rows[0];
+    expect(stored.scopes).toBe('[]');
+    expect(stored.allowIps).toBe('[]');
     expect(stored.keyHash).toBe(createHash('sha256').update(created.key).digest('hex'));
     expect(stored.prefix).toBe(created.key.slice(0, 13));
     // 列表 / 详情永不回传明文

@@ -356,9 +356,18 @@ export class UsersService {
     if (this.isSuperAdmin(user.username, user.roles)) {
       throw AppException.conflict('超级管理员不可删除');
     }
-    // 先清中间表（userRole 无 DB 级联），再删用户
-    await this.prisma.userRole.deleteMany({ where: { userId: BigInt(id) } });
-    await this.prisma.user.delete({ where: { id: BigInt(id) } });
+    // API Key 等外键可能阻止删除账号，此时应同时回滚角色解绑。
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.userRole.deleteMany({ where: { userId: BigInt(id) } });
+        await tx.user.delete({ where: { id: BigInt(id) } });
+      });
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'P2003') {
+        throw AppException.conflict('该用户仍有关联数据，请先解除 API Key 等关联后再删除');
+      }
+      throw error;
+    }
     this.authCache.invalidate(id);
   }
 

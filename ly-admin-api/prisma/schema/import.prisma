@@ -21,7 +21,7 @@ model ImportRecord {
   /// 成功行数
   created  Int      @default(0)
   /// 逐行失败报告（JSON：[{ row, message }]）
-  failed   String   @default("[]") @db.Text
+  failed   String   @db.Text
   /// ok 全部成功 / partial 部分失败 / failed 全部失败
   status   String   @default("ok") @db.VarChar(20)
   /// 创建时间

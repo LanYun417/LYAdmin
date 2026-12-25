@@ -140,6 +140,19 @@ docker compose -f deploy/docker-compose.yml up -d --build
 启动时用 `LOG_*_MAX_ROWS` 补齐缺失的内置参数，重新创建容器不会覆盖已有值。保存后无需重启，后台按 10 秒窗口合并检查，
 按时间和主键优先保留最新记录。每日任务还会按 `LOG_*_RETENTION_DAYS` 删除过期记录。
 
+### 升级前检查 API Key 归属
+
+迁移 `20261225000300_api_key_owner_fk` 会补齐 API Key 与用户之间的外键。已有 `sys_api_key` 表的旧库可在迁移前检查是否有失去所属用户的记录。
+
+```sql
+SELECT k.id, k.user_id
+FROM sys_api_key AS k
+LEFT JOIN sys_user AS u ON u.id = k.user_id
+WHERE u.id IS NULL;
+```
+
+若有结果，请先备份并逐条核实这些记录的归属和处置方式。迁移不会自动删除或转移密钥，存在无主记录时会停止。升级后，删除用户前需先处理其名下的 API Key。
+
 ### 多租户升级与隔离
 
 1. 先完整备份数据库和上传卷，核对备份可恢复。在维护窗口内暂停旧 API 实例和后台写入。迁移 `20261225000100_tenants` 会为已有记录加上默认值为 0 的企业 ID，并重建账号、角色、参数和字典的唯一约束及关联外键。大表改索引可能锁表。

@@ -342,7 +342,7 @@ export type ImportRecordCreateInput = {
   fileName: string
   total?: number
   created?: number
-  failed?: string
+  failed: string
   status?: string
   createdAt?: Date | string
 }
@@ -355,7 +355,7 @@ export type ImportRecordUncheckedCreateInput = {
   fileName: string
   total?: number
   created?: number
-  failed?: string
+  failed: string
   status?: string
   createdAt?: Date | string
 }
@@ -394,7 +394,7 @@ export type ImportRecordCreateManyInput = {
   fileName: string
   total?: number
   created?: number
-  failed?: string
+  failed: string
   status?: string
   createdAt?: Date | string
 }

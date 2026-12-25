@@ -376,8 +376,8 @@ export type ApiKeyCreateInput = {
   name: string
   prefix: string
   keyHash: string
-  scopes?: string
-  allowIps?: string
+  scopes: string
+  allowIps: string
   expiresAt?: Date | string | null
   lastUsedAt?: Date | string | null
   status?: number
@@ -393,8 +393,8 @@ export type ApiKeyUncheckedCreateInput = {
   prefix: string
   keyHash: string
   userId: bigint | number
-  scopes?: string
-  allowIps?: string
+  scopes: string
+  allowIps: string
   expiresAt?: Date | string | null
   lastUsedAt?: Date | string | null
   status?: number
@@ -441,8 +441,8 @@ export type ApiKeyCreateManyInput = {
   prefix: string
   keyHash: string
   userId: bigint | number
-  scopes?: string
-  allowIps?: string
+  scopes: string
+  allowIps: string
   expiresAt?: Date | string | null
   lastUsedAt?: Date | string | null
   status?: number
@@ -605,8 +605,8 @@ export type ApiKeyCreateWithoutUserInput = {
   name: string
   prefix: string
   keyHash: string
-  scopes?: string
-  allowIps?: string
+  scopes: string
+  allowIps: string
   expiresAt?: Date | string | null
   lastUsedAt?: Date | string | null
   status?: number
@@ -620,8 +620,8 @@ export type ApiKeyUncheckedCreateWithoutUserInput = {
   name: string
   prefix: string
   keyHash: string
-  scopes?: string
-  allowIps?: string
+  scopes: string
+  allowIps: string
   expiresAt?: Date | string | null
   lastUsedAt?: Date | string | null
   status?: number
@@ -680,8 +680,8 @@ export type ApiKeyCreateManyUserInput = {
   name: string
   prefix: string
   keyHash: string
-  scopes?: string
-  allowIps?: string
+  scopes: string
+  allowIps: string
   expiresAt?: Date | string | null
   lastUsedAt?: Date | string | null
   status?: number

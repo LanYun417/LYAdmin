@@ -20,10 +20,11 @@ model ApiKey {
   userId     BigInt   @map("user_id") @db.BigInt
   /// 所属用户（只读关联，仅用于列表展示用户名）
   user       User     @relation(fields: [userId], references: [id])
+  // MySQL 不接受 TEXT 的字面量 DEFAULT。两列均由 ApiKeyService 在创建时写入 JSON 数组。
   /// 权限范围：空 = 与所属用户完全一致；否则仅限列出的权限码
-  scopes     String   @default("") @db.Text
+  scopes     String   @db.Text
   /// 允许的调用 IP / CIDR（JSON 数组；空 = 不限制）
-  allowIps   String   @default("") @map("allow_ips") @db.Text
+  allowIps   String   @map("allow_ips") @db.Text
   /// 过期时间（NULL = 永久）
   expiresAt  DateTime? @map("expires_at")
   /// 最后使用时间
