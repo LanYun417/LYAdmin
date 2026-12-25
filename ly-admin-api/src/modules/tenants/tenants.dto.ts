@@ -28,7 +28,7 @@ import { REGEX } from '../../common/config/constants.js';
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class TenantModeDto {
-  /** 是否允许企业登录 */
+  /** 是否开启对应策略 */
   @Transform(({ obj, key }) => obj[key])
   @IsBoolean({ message: '请指定开关状态' })
   enabled!: boolean;

@@ -4,8 +4,9 @@ import type { Tenant } from '../../generated/prisma/client.js';
 import { AppException } from '../exception/app.exception.js';
 import { bindTenant, currentTenant, withinTenant, type TenantScope } from './tenant-context.js';
 
-export function tenantScope(row: Tenant, version: number): TenantScope {
+export function tenantScope(row: Tenant, version: number, requireAdminMfa = false): TenantScope {
   return {
+    requireAdminMfa,
     id: row.id,
     code: row.code,
     name: row.name,
@@ -39,7 +40,7 @@ export class TenantDirectory {
     if (!row?.enabled || (row.expiresAt && row.expiresAt.getTime() <= Date.now())) {
       throw AppException.badRequest('企业编码无效或企业不可用');
     }
-    bindTenant(tenantScope(row, setting.version));
+    bindTenant(tenantScope(row, setting.version, setting.requireAdminMfa));
   }
 
   /** 在验签后使用签名内的企业信息，每次复核开关、状态、到期时间和版本。 */
@@ -57,7 +58,7 @@ export class TenantDirectory {
     if (!setting?.enabled || !row?.enabled || (row.expiresAt && row.expiresAt.getTime() <= Date.now())) {
       throw AppException.unauthorized('企业已停用或到期');
     }
-    const scope = tenantScope(row, setting.version);
+    const scope = tenantScope(row, setting.version, setting.requireAdminMfa);
     if (claims.tenantEpoch !== scope.epoch) throw AppException.unauthorized('企业设置已更新，请重新登录');
     bindTenant(scope);
   }

@@ -639,6 +639,7 @@ export type TaskLogScalarFieldEnum = (typeof TaskLogScalarFieldEnum)[keyof typeo
 export const TenantSettingScalarFieldEnum = {
   id: 'id',
   enabled: 'enabled',
+  requireAdminMfa: 'requireAdminMfa',
   version: 'version',
   updatedAt: 'updatedAt'
 } as const

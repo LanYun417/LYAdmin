@@ -13,12 +13,11 @@ import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { getClientIp } from './operation-log.interceptor.js';
 import { IpRegionService } from '../ip/ip-region.service.js';
 import { getTraceId } from './trace-id.js';
+import { auditPath, isSensitiveField, metadataOnly } from './log-privacy.js';
+import { tenantId } from '../tenant/tenant-context.js';
 
 /** 单条日志体上限（2KB），超出截断。 */
 const BODY_LIMIT = 2048;
-
-/** 敏感字段正则（比操作日志的精确匹配更宽，覆盖 token/secret 等）。 */
-const SENSITIVE_PATTERN = /password|pwd|pass|token|secret|authorization|credential|^userRoster$/i;
 
 /** 递归脱敏（正则匹配键名，命中则替换为 `******`）。 */
 function mask(value: unknown, depth = 0): unknown {
@@ -31,7 +30,7 @@ function mask(value: unknown, depth = 0): unknown {
   if (value !== null && typeof value === 'object') {
     const result: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-      result[key] = SENSITIVE_PATTERN.test(key) ? '******' : mask(item, depth + 1);
+      result[key] = isSensitiveField(key) ? '******' : mask(item, depth + 1);
     }
     return result;
   }
@@ -99,7 +98,8 @@ export class HttpAccessLoggerMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction): void {
     // 静态资源与健康检查不记访问日志（避免噪音）
     const originalUrl = req.originalUrl ?? req.url ?? '';
-    const pathOnly = originalUrl.split('?')[0];
+    const pathOnly = auditPath(originalUrl);
+    const privateAction = metadataOnly(pathOnly);
     if (pathOnly.startsWith('/static') || pathOnly === '/api' || pathOnly.startsWith('/api-docs')) {
       next();
       return;
@@ -116,7 +116,7 @@ export class HttpAccessLoggerMiddleware implements NestMiddleware {
     res.json = (body: unknown): Response => {
       // 成功 GET 不保留响应体：列表响应体积大，序列化 + 递归脱敏纯属额外开销；
       // 失败响应与写操作仍保留，便于审计与排障。
-      if (req.method !== 'GET' || res.statusCode >= 400) {
+      if (!privateAction && (req.method !== 'GET' || res.statusCode >= 400)) {
         responseBody = body;
       }
       return originalJson(body);
@@ -129,7 +129,7 @@ export class HttpAccessLoggerMiddleware implements NestMiddleware {
         const userAgent = String(req.headers['user-agent'] ?? '');
         const ip = getClientIp(req);
         const authReq = req as AuthenticatedRequest;
-        const url = originalUrl.slice(0, 1024);
+        const url = pathOnly;
 
         const record = {
           time: new Date(),
@@ -143,10 +143,9 @@ export class HttpAccessLoggerMiddleware implements NestMiddleware {
           username: authReq.user?.username ?? null,
           deptId: authReq.user?.deptId ?? 0,
           deptName: authReq.user?.deptName ?? null,
-          query: mask(req.query) as Prisma.InputJsonValue,
-          reqBody: safeSerialize(req.body),
-          // 名单导入的逐行报告可能包含整批账号，操作日志已单独记录汇总数字。
-          resBody: pathOnly === '/api/users/import/list' ? null : serializeResponse(responseBody),
+          query: privateAction ? {} : (mask(req.query) as Prisma.InputJsonValue),
+          reqBody: privateAction ? null : safeSerialize(req.body),
+          resBody: privateAction ? null : serializeResponse(responseBody),
           traceId,
         };
 
@@ -154,6 +153,7 @@ export class HttpAccessLoggerMiddleware implements NestMiddleware {
         void this.ipRegion.locate(ip).then((location) => {
           // 1) 写文件（留痕）
           this.fileLogger.access({
+            tenantId: String(tenantId()),
             method: record.method,
             url: record.url,
             statusCode: record.statusCode,

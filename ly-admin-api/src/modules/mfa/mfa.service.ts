@@ -18,6 +18,7 @@ import { comparePassword, hashPassword } from '../../common/utils/utils.js';
 import { buildOtpAuthUrl, generateTotpSecret, verifyTotp } from '../../common/crypto/totp.js';
 import { decryptSecret, encryptSecret } from '../../common/crypto/secret-box.js';
 import { config } from '../../common/config/config.js';
+import { currentTenant } from '../../common/tenant/tenant-context.js';
 
 /** 一次性恢复码数量。 */
 const RECOVERY_CODE_COUNT = 10;
@@ -76,7 +77,12 @@ export class MfaService {
       update: { secret: encryptSecret(secret), enabled: 0, recovery: null, enabledAt: null },
       create: { id: BigInt(userId), secret: encryptSecret(secret), enabled: 0 },
     });
-    const otpauthUrl = buildOtpAuthUrl({ account: username, issuer: config.mfa.issuer, secretBase32: secret });
+    const tenant = currentTenant();
+    const otpauthUrl = buildOtpAuthUrl({
+      account: tenant ? tenant.code + ' / ' + username : username,
+      issuer: config.mfa.issuer,
+      secretBase32: secret,
+    });
     return { secret, otpauthUrl };
   }
 
@@ -134,8 +140,7 @@ export class MfaService {
   async verifyLoginCode(userId: number, code: string): Promise<void> {
     const row = await this.prisma.userMfa.findUnique({ where: { id: BigInt(userId) } });
     if (!row || Number(row.enabled) !== 1) {
-      // 账号在拿到挑战令牌后解绑了 MFA：按「无需第二因子」放行更合理
-      return;
+      throw AppException.unauthorized('二次验证状态已变更，请重新登录');
     }
     const secret = decryptSecret(row.secret);
     if (verifyTotp(secret, code)) {
@@ -146,10 +151,11 @@ export class MfaService {
     for (const hash of hashes) {
       if (await comparePassword(code, hash)) {
         const remaining = hashes.filter((item) => item !== hash);
-        await this.prisma.userMfa.update({
-          where: { id: BigInt(userId) },
+        const consumed = await this.prisma.userMfa.updateMany({
+          where: { id: BigInt(userId), enabled: 1, recovery: row.recovery },
           data: { recovery: JSON.stringify(remaining) },
         });
+        if (consumed.count !== 1) throw AppException.unauthorized('恢复码状态已变更，请重试');
         this.logger.log(`用户 ${userId} 使用恢复码登录，剩余 ${remaining.length} 个`);
         return;
       }

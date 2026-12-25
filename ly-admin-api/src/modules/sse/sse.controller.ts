@@ -22,6 +22,7 @@ import { SessionService } from '../../common/auth/session.service.js';
 import { RedisService } from '../../common/redis/redis.service.js';
 import { authenticateRequest } from '../../common/auth/auth.guard.js';
 import { currentTenant, withinTenant } from '../../common/tenant/tenant-context.js';
+import { SUPER_ADMIN_ROLE } from '../../common/config/constants.js';
 import { SseService } from './sse.service.js';
 
 /** 主题订阅开关入参。 */
@@ -72,7 +73,7 @@ export class SseController {
 
     this.sseService.subscribe(Number(user.userId), res);
     // 多实例部署时，其他节点的停用、到期或用户登出也能结束现有推送。
-    if (currentTenant()) {
+    if (currentTenant() || user.roles.includes(SUPER_ADMIN_ROLE)) {
       const recheck = setInterval(() => {
         void withinTenant(undefined, () =>
           authenticateRequest(

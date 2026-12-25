@@ -11,8 +11,20 @@ import { ElMessage, ElMessageBox } from '@/utils/element';
 import { disableMfaApi, enableMfaApi, getMfaStatusApi, regenerateMfaRecoveryApi, setupMfaApi } from '@/api/mfa';
 import type { MfaStatus } from '@/types/api';
 import BasicDialog from '@/components/BasicDialog/index.vue';
+import { useUserStore } from '@/store/modules/user';
+import { usePermissionStore } from '@/store/modules/permission';
 
 defineOptions({ name: 'MfaCard' });
+defineProps<{ required?: boolean; enrollment?: boolean }>();
+const router = useRouter();
+const userStore = useUserStore();
+const permissionStore = usePermissionStore();
+async function loginAgain() {
+  const code = userStore.tenant?.code;
+  await userStore.logout();
+  permissionStore.resetRoutes();
+  await router.replace({ path: '/login', query: code ? { tenant: code } : {} });
+}
 
 const loading = ref(false);
 const status = ref<MfaStatus>({ enabled: false, pending: false, recoveryRemaining: 0, enabledAt: null });
@@ -163,9 +175,13 @@ watch(recoveryViewVisible, (open) => {
         {{ status.recoveryRemaining }} 个。
       </p>
       <div class="mt-3 flex flex-wrap items-center gap-2">
-        <el-button @click="recoveryDialogVisible = true">重签恢复码</el-button>
-        <el-input v-model="passwordInput" type="password" show-password placeholder="登录口令" style="width: 200px" />
-        <el-button type="danger" @click="handleDisable">解绑</el-button>
+        <el-button v-if="enrollment" type="primary" @click="loginAgain">使用动态码重新登录</el-button>
+        <el-button v-else @click="recoveryDialogVisible = true">重签恢复码</el-button>
+        <template v-if="!(status.required ?? required)">
+          <el-input v-model="passwordInput" type="password" show-password placeholder="登录口令" style="width: 200px" />
+          <el-button type="danger" @click="handleDisable">解绑</el-button>
+        </template>
+        <span v-else class="text-sm text-muted">平台要求管理员保留二次验证</span>
       </div>
     </template>
 
@@ -205,20 +221,14 @@ watch(recoveryViewVisible, (open) => {
       </template>
     </BasicDialog>
 
-    <BasicDialog
-      v-if="recoveryCodes.length || newRecoveryCodes.length"
-      :model-value="true"
-      title="保存恢复码"
-      width="480px"
-      @update:model-value="recoveryCodes = []"
-    >
+    <BasicDialog v-if="recoveryViewVisible" v-model="recoveryViewVisible" title="保存恢复码" width="480px">
       <p class="text-[13px] text-danger">恢复码仅此一次展示，刷新或离开后无法再次查看，请立即保存。</p>
       <div class="recovery-codes">
         <code v-for="item in recoveryCodes.length ? recoveryCodes : newRecoveryCodes" :key="item">{{ item }}</code>
       </div>
       <template #footer>
         <el-button type="primary" @click="copyRecovery">复制</el-button>
-        <el-button @click="recoveryCodes = []">我已保存</el-button>
+        <el-button @click="recoveryViewVisible = false">我已保存</el-button>
       </template>
     </BasicDialog>
   </div>

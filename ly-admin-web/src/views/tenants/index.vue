@@ -6,6 +6,7 @@ import {
   featureNames,
   listTenantsApi,
   setTenantModeApi,
+  setAdminMfaApi,
   updateTenantApi,
   type Feature,
   type Tenant,
@@ -16,6 +17,9 @@ defineOptions({ name: 'Tenants' });
 const router = useRouter();
 const companies = ref<Tenant[]>([]);
 const enabled = ref(false);
+const requireAdminMfa = ref(false);
+const mfaAvailable = ref(false);
+const mfaVerified = ref(false);
 const ready = ref(false);
 const busy = ref(false);
 const search = ref('');
@@ -37,12 +41,36 @@ async function reload() {
     const result = await listTenantsApi();
     companies.value = result.items;
     enabled.value = result.enabled;
+    requireAdminMfa.value = result.requireAdminMfa;
+    mfaAvailable.value = result.mfaAvailable;
+    mfaVerified.value = result.mfaVerified;
     ready.value = true;
   } finally {
     busy.value = false;
   }
 }
 onMounted(reload);
+
+async function toggleAdminMfa() {
+  if (busy.value || !ready.value || !mfaAvailable.value || !mfaVerified.value) return;
+  const next = !requireAdminMfa.value;
+  const confirmed = await ElMessageBox.confirm(
+    next
+      ? '平台超级管理员和企业管理员都需要二次验证，未绑定者将先进入绑定流程。管理员名下的 API Key 暂停使用，自动任务请使用独立服务账号。请确认已保存恢复码。'
+      : '管理员可自行解绑二次验证，已绑定的账号仍需要动态码登录。',
+    next ? '强制管理员二次验证？' : '取消强制二次验证？',
+    { type: 'warning', confirmButtonText: next ? '确认开启' : '确认取消强制', cancelButtonText: '返回' },
+  ).catch(() => false);
+  if (!confirmed) return;
+  busy.value = true;
+  try {
+    const result = await setAdminMfaApi(next);
+    requireAdminMfa.value = result.enabled;
+    ElMessage.success('管理员二次验证策略已更新');
+  } finally {
+    busy.value = false;
+  }
+}
 
 async function toggleMode() {
   if (busy.value || !ready.value) return;
@@ -158,6 +186,32 @@ const expired = (row: Tenant) => row.expiresAt && Date.parse(row.expiresAt) <= D
           inactive-text="关"
           size="large"
           @change="toggleMode"
+        />
+      </div>
+      <div
+        v-if="ready"
+        class="mt-4 flex items-center justify-between gap-4 border-t border-[var(--el-border-color-light)] pt-4"
+      >
+        <div>
+          <h2 class="mb-2 text-base font-semibold">强制管理员二次验证</h2>
+          <p class="text-sm text-[var(--el-text-color-secondary)]">
+            <template v-if="!mfaAvailable">请先在服务器配置二次验证密钥 SECRETS_ENCRYPTION_KEY。</template>
+            <template v-else-if="!mfaVerified"
+              >先绑定验证器并使用动态码重新登录，再开启强制验证。
+              <el-button link type="primary" @click="router.push('/profile')">前往个人中心</el-button>
+            </template>
+            <template v-else>适用于平台超级管理员和所有企业管理员。此设置独立于多租户开关。</template>
+          </p>
+        </div>
+        <el-switch
+          :model-value="requireAdminMfa"
+          :disabled="busy || !mfaAvailable || !mfaVerified"
+          aria-label="强制管理员二次验证"
+          inline-prompt
+          active-text="开"
+          inactive-text="关"
+          size="large"
+          @change="toggleAdminMfa"
         />
       </div>
     </el-card>

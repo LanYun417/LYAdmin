@@ -80,6 +80,7 @@ export async function authenticateRequest(
   sessionService: SessionService,
   redis: RedisService,
   sidHolder: { value?: string } = {},
+  allowEnrollment = false,
 ): Promise<{ user: AuthUserContext; context: AuthContext | null }> {
   const token = extractToken(req);
   if (!token) {
@@ -142,8 +143,13 @@ export async function authenticateRequest(
 
   // sid 需要挂到请求上供登出使用；通过闭包返回避免改 AuthUserContext 结构
   sidHolder.value = payload.sid;
+  const adminMfaRequired = await authUserService.requiresAdminMfa(context.roleCodes);
+  if (adminMfaRequired && !payload.mfaVerified && !allowEnrollment)
+    throw AppException.forbidden('请先完成管理员二次验证');
 
   const user: AuthUserContext = {
+    adminMfaRequired,
+    mfaVerified: payload.mfaVerified,
     userId: context.userId,
     username: context.username,
     roles: context.roleCodes,
@@ -200,15 +206,28 @@ export class AuthGuard implements CanActivate {
       this.sessionService,
       this.redis,
       sidHolder,
+      true,
     );
     req.user = user;
     req.tokenIat = user.tokenIat;
     req.tokenSid = sidHolder.value;
     req.authContext = authContext;
     const tenant = currentTenant();
-    if (!tenant) return true;
     const controller = this.reflector.get<string>(PATH_METADATA, context.getClass());
     const method = context.getHandler().name;
+    if (user.adminMfaRequired) {
+      if (controller === 'mfa' && method === 'disable') throw AppException.forbidden('平台要求管理员保留二次验证');
+      if (!user.mfaVerified) {
+        const setup =
+          controller === 'mfa' && ['status', 'setup', 'enable'].includes(method) && !authContext?.mustChangePassword;
+        const initialPassword =
+          controller === 'profile' && method === 'changePassword' && authContext?.mustChangePassword;
+        const session = controller === 'auth' && ['profile', 'menus', 'logout'].includes(method);
+        if (!setup && !initialPassword && !session)
+          throw AppException.forbidden('请先在个人中心绑定二次验证并重新登录');
+      }
+    }
+    if (!tenant) return true;
     if (
       authContext?.mustChangePassword &&
       controller !== 'auth' &&
@@ -269,6 +288,8 @@ export class AuthGuard implements CanActivate {
     if (!ctx) {
       throw AppException.unauthorized('API Key 所属用户不存在');
     }
+    if (await this.authUserService.requiresAdminMfa(ctx.roleCodes))
+      fail('管理员必须使用二次验证登录，请改用独立的服务账号');
     const scopes = parseJsonArray(row.scopes).filter((item) => item.length > 0);
     const permissions = scopes.length > 0 ? ctx.permissions.filter((code) => scopes.includes(code)) : ctx.permissions;
     req.user = {

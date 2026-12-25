@@ -4,7 +4,7 @@
  */
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { SENSITIVE_KEYS } from '../config/constants.js';
+import { isSensitiveField } from './log-privacy.js';
 import { LogRetentionService } from './log-retention.service.js';
 
 /** 写入操作日志的入参。 */
@@ -32,8 +32,7 @@ export interface OperationLogInput {
 }
 
 /**
- * 递归脱敏：命中敏感键名（password/oldPassword/newPassword/confirmPassword）
- * 的值整体替换为 `***`。大小写敏感、精确匹配。
+ * 使用和访问日志一致的字段规则递归脱敏。
  */
 export function maskSensitive(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -42,7 +41,7 @@ export function maskSensitive(value: unknown): unknown {
   if (value !== null && typeof value === 'object') {
     const result: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-      result[key] = (SENSITIVE_KEYS as string[]).includes(key) ? '***' : maskSensitive(item);
+      result[key] = isSensitiveField(key) ? '***' : maskSensitive(item);
     }
     return result;
   }

@@ -64,6 +64,7 @@ export function setupRouterGuard(router: Router): void {
       return `/profile?forcePassword=1`;
     }
 
+    if (userStore.needsMfa && !PASSWORD_CHANGE_ALLOWED.includes(to.path)) return '/profile';
     // 动态路由已注入 → 校验路由级权限后放行
     if (permissionStore.added) {
       // 路由 meta.permission 来自菜单节点权限码（见 permission store 的 buildRoutes）。

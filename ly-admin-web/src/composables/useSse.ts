@@ -31,7 +31,7 @@ export function useSseBridge(): void {
 
   // 登录态变化：已登录且未连接 → 连；登出 → 断
   watch(
-    () => userStore.isLogin,
+    () => userStore.isLogin && userStore.loaded && !userStore.needsMfa,
     (isLogin) => {
       if (isLogin) {
         void connectSse();

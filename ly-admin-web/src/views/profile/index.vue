@@ -37,7 +37,7 @@ const username = computed(() => userStore.userInfo?.username ?? '');
 const roles = computed(() => userStore.roles.join('、') || '-');
 
 /** 性别字典（字典管理 → 用户性别 sys_user_sex），把存储值渲染成标签 */
-const { labelOf: genderLabel } = useDict('sys_user_sex');
+const genderLabel = userStore.needsMfa || forcePasswordChange.value ? String : useDict('sys_user_sex').labelOf;
 
 /** 拉取详情（首次进入 + 保存扩展资料/下线设备后刷新）。 */
 async function loadDetail(): Promise<void> {
@@ -49,7 +49,9 @@ async function loadDetail(): Promise<void> {
   }
 }
 
-onMounted(loadDetail);
+onMounted(() => {
+  if (!userStore.needsMfa && !forcePasswordChange.value) void loadDetail();
+});
 
 /** 头像上传前校验 */
 function beforeAvatarUpload(file: File): boolean {
@@ -94,9 +96,14 @@ async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> 
       show-icon
       class="mb-4"
     />
-    <el-card v-if="forcePasswordChange && userStore.tenant" shadow="never" class="mx-auto max-w-2xl">
-      <template #header>{{ userStore.tenant.name }} · 修改初始密码</template>
+    <el-card v-if="forcePasswordChange" shadow="never" class="mx-auto max-w-2xl">
+      <template #header>修改初始密码</template>
       <PasswordForm />
+    </el-card>
+    <el-card v-else-if="userStore.needsMfa" shadow="never" class="mx-auto max-w-2xl">
+      <template #header>管理员二次验证</template>
+      <p class="mb-4">平台要求管理员使用二次验证。请完成绑定并保存恢复码，然后重新登录。</p>
+      <MfaCard required enrollment />
     </el-card>
     <el-row v-else :gutter="16">
       <el-col :xs="24" :md="8">
@@ -164,7 +171,7 @@ async function handleAvatarUpload(options: UploadRequestOptions): Promise<void> 
         <!-- 二次验证（TOTP）：绑定 / 解绑 / 恢复码管理 -->
         <el-card shadow="never" class="mt-4">
           <template #header>二次验证</template>
-          <MfaCard v-if="!userStore.isReadonlyGuest" />
+          <MfaCard v-if="!userStore.isReadonlyGuest" :required="userStore.adminMfaRequired" />
           <p v-else class="text-[13px] text-muted">只读访客账号不支持绑定二次验证。</p>
         </el-card>
 

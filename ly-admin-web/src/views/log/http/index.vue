@@ -6,6 +6,7 @@
  */
 
 import { ElMessage } from '@/utils/element';
+import { useUserStore } from '@/store/modules/user';
 import {
   clearHttpLogsApi,
   deleteHttpLogApi,
@@ -195,7 +196,9 @@ function formatParams(row: HttpLog | undefined): string {
 }
 
 /** 清空确认文案：必须逐字手动输入（粘贴被禁用），防止手滑清空全表。 */
-const CLEAR_CONFIRM_TEXT = '清空所有日志';
+const userStore = useUserStore();
+const logOwner = computed(() => (userStore.tenant ? '企业「' + userStore.tenant.name + '」' : '平台空间'));
+const CLEAR_CONFIRM_TEXT = '清空访问日志';
 const clearVisible = ref(false);
 const clearInput = ref('');
 const clearSubmitting = ref(false);
@@ -225,7 +228,7 @@ async function handleClear(): Promise<void> {
     await clearHttpLogsApi();
     detailMap.value = {};
     detailLoading.value = {};
-    ElMessage.success('已清空所有 HTTP 日志');
+    ElMessage.success('已清空' + logOwner.value + '的 HTTP 访问日志');
     clearVisible.value = false;
     query.page = 1;
     await getList();
@@ -328,7 +331,7 @@ onMounted(() => {
             删除{{ selected.length > 0 ? `（${selected.length}）` : '' }}
           </el-button>
           <el-button v-permission="'log:http:clear'" type="danger" plain @click="openClearDialog">
-            <template #icon><i class="bi bi-trash" /></template>清空所有日志</el-button
+            <template #icon><i class="bi bi-trash" /></template>清空访问日志</el-button
           >
         </div>
       </template>
@@ -406,7 +409,12 @@ onMounted(() => {
       :confirm-loading="clearSubmitting"
       @confirm="handleClear"
     >
-      <el-alert type="error" :closable="false" show-icon title="将删除全部 HTTP 访问日志，删除后无法恢复。" />
+      <el-alert
+        type="error"
+        :closable="false"
+        show-icon
+        :title="'将删除' + logOwner + '的全部 HTTP 访问日志，包括筛选范围外的记录。删除后无法恢复。'"
+      />
       <p class="mt-4 mb-2 text-sm text-ink-regular">
         请手动输入
         <span class="font-semibold text-danger">{{ CLEAR_CONFIRM_TEXT }}</span>

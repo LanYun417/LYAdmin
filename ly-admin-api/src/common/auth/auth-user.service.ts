@@ -1,4 +1,4 @@
-import { tenantId } from '../tenant/tenant-context.js';
+import { tenantId, currentTenant, TENANT_ADMIN } from '../tenant/tenant-context.js';
 /**
  * 鉴权用户服务：加载用户 + 角色码 + 权限码。
  * 模块职责：为鉴权守卫与 /auth/profile 等接口提供统一的用户上下文查询（带 30s 缓存）。
@@ -17,6 +17,17 @@ export class AuthUserService {
     private readonly prisma: PrismaService,
     private readonly cache: AuthCacheService,
   ) {}
+
+  /** 该策略独立于用户权限缓存，开启后已有管理员会话也要满足要求。 */
+  async requiresAdminMfa(roles: string[]): Promise<boolean> {
+    const scope = currentTenant();
+    if (scope) return !!scope.requireAdminMfa && roles.includes(TENANT_ADMIN);
+    if (!roles.includes(SUPER_ADMIN_ROLE)) return false;
+    return (
+      (await this.prisma.tenantSetting.findUnique({ where: { id: 1 }, select: { requireAdminMfa: true } }))
+        ?.requireAdminMfa ?? false
+    );
+  }
 
   /**
    * 汇总「有效菜单集合」对应的权限码。

@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createTestApp } from './setup-app.js';
 import { config } from '../src/common/config/config.js';
-import { JwtService } from '../src/common/auth/jwt.service.js';
+import { currentTotpCode } from './totp-fixture.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { hashPassword } from '../src/common/utils/utils.js';
 import { HttpLogQueueService } from '../src/common/log/http-log-queue.service.js';
+import { LogRetentionService } from '../src/common/log/log-retention.service.js';
 
 // 会切换整个实例的多租户模式，限定为本机专用的可丢弃测试库。
 describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
@@ -14,6 +15,8 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
     expect(config.db.name).toMatch(/^ly_admin_tenant_test_[a-z0-9]+$/);
     expect(config.redis.host).toBe('');
     expect(config.captcha.enabled).toBe(false);
+    expect(config.log.retentionEnabled).toBe(true);
+    expect(config.mfa.enabled).toBe(true);
     const app = await createTestApp({ serveStatic: true });
     const api = request(app.getHttpServer());
     const db = app.get(PrismaService);
@@ -27,14 +30,15 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
     const put = (url: string, token: string) => api.put('/api/' + url).auth(token, { type: 'bearer' });
     const original = (await ok(api.get('/api/auth/tenant-mode'))).enabled;
     const root = await db.user.findFirstOrThrow({ where: { username: 'admin' } });
-    if (root.mustChangePassword)
-      await db.user.update({
-        where: { id: root.id },
-        data: { password: await hashPassword(randomUUID()), mustChangePassword: 0 },
-      });
-    const platform = await app.get(JwtService).signAccessToken({ userId: Number(root.id), username: root.username });
-    const mode = (enabled: boolean) => ok(put('tenants/mode', platform).send({ enabled }));
     const fresh = () => randomUUID().slice(0, 12) + 'Aa2';
+    const rootPassword = fresh();
+    await db.user.update({
+      where: { id: root.id },
+      data: { password: await hashPassword(rootPassword), mustChangePassword: 0 },
+    });
+    const loginRoot = () => ok(api.post('/api/auth/login').send({ username: 'admin', password: rootPassword }));
+    let platform = (await loginRoot()).accessToken;
+    const mode = (enabled: boolean) => ok(put('tenants/mode', platform).send({ enabled }));
     try {
       await mode(false);
       expect((await put('tenants/mode', platform).send({ enabled: 'false' })).body.code).toBe(400);
@@ -52,12 +56,17 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
         };
         const row = await ok(post('tenants', platform).send({ ...settings, code, adminName: 'admin', password }));
         const login = (pwd: string) =>
-          ok(api.post('/api/auth/login').send({ tenantCode: code, username: 'admin', password: pwd }));
+          ok(
+            api
+              .post('/api/auth/login')
+              .set('User-Agent', code)
+              .send({ tenantCode: code, username: 'admin', password: pwd }),
+          );
         const first = await login(password);
         expect(first.mustChangePassword).toBe(true);
         expect((await get('users', first.accessToken)).body.code).toBe(403);
         await ok(put('profile/password', first.accessToken).send({ oldPassword: password, newPassword: next }));
-        return { row, settings, login: () => login(next) };
+        return { row, settings, login: () => login(next), password: next };
       };
       const [a, b] = await Promise.all([open(), open()]);
       await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -91,10 +100,81 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
         expect((await post('users/import/list', token).send({ ...body, userRoster: '王五' })).body.code).toBe(409);
       };
       await Promise.all([roster(A), roster(B)]);
+      // 两个企业保留同名管理员和员工，分别用不同标记产生真实 HTTP、登录与操作记录。
+      await Promise.all(
+        [
+          [A, a.row.code],
+          [B, b.row.code],
+        ].map(([token, code]) =>
+          ok(post('roles', token).set('User-Agent', code).send({ roleName: code, roleCode: 'regional' })),
+        ),
+      );
       await app.get(HttpLogQueueService).flush();
       expect((await ok(get('logs/login', A))).total).toBe(2);
       expect((await ok(get('logs/http', A))).total).toBeGreaterThan(0);
       expect((await ok(get('logs/operation', B))).total).toBeGreaterThan(0);
+      const csv = async (url: string, token: string) => {
+        const res = await get(url, token)
+          .buffer(true)
+          .parse((stream, done) => {
+            const chunks: Buffer[] = [];
+            stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+            stream.on('end', () => done(null, Buffer.concat(chunks).toString('utf8')));
+          })
+          .expect(200);
+        expect(res.headers['content-type']).toContain('text/csv');
+        return String(res.body);
+      };
+      const verifyCompanyLogs = async (token: string, own: string, other: string) => {
+        for (const type of ['login', 'operation', 'http']) {
+          const page = await ok(get('logs/' + type + '?pageSize=100', token));
+          expect(JSON.stringify(page.list)).toContain(own);
+          expect(JSON.stringify(page.list)).not.toContain(other);
+          const direct = await csv('logs/' + type + '/export', token);
+          expect(direct).toContain(own);
+          expect(direct).not.toContain(other);
+        }
+        const events = (await ok(get('logs/http?pageSize=100', token))).list as Array<{
+          id: number;
+          url: string;
+          userAgent: string;
+        }>;
+        const auth = events.find((e) => e.url === '/api/auth/login')!;
+        const detail = await ok(get('logs/http/detail/' + auth.id, token));
+        expect(detail.userAgent).toBe(own);
+        expect(detail.reqBody).toBeNull();
+        expect(detail.resBody).toBeNull();
+        const task = await ok(post('export-tasks', token).send({ module: 'http-log' }));
+        await vi.waitFor(
+          async () => {
+            const tasks = await ok(get('export-tasks', token));
+            expect(tasks.total).toBe(1);
+            expect(tasks.list[0].id).toBe(task.id);
+            expect(tasks.list[0].downloadable).toBe(true);
+          },
+          { timeout: 5000, interval: 100 },
+        );
+        const download = await csv('export-tasks/' + task.id + '/download', token);
+        expect(download).toContain(own);
+        expect(download).not.toContain(other);
+        await ok(api.delete('/api/export-tasks/' + task.id).auth(token, { type: 'bearer' }));
+        return auth.id;
+      };
+      const [logA, logB] = await Promise.all([
+        verifyCompanyLogs(A, a.row.code, b.row.code),
+        verifyCompanyLogs(B, b.row.code, a.row.code),
+      ]);
+      await ok(api.delete('/api/logs/http').auth(A, { type: 'bearer' }));
+      expect((await get('logs/http/detail/' + logA, A)).body.code).toBe(404);
+      expect((await ok(get('logs/http/detail/' + logB, B))).userAgent).toBe(b.row.code);
+      const aLogin = await ok(get('logs/login', A));
+      const bLogin = await ok(get('logs/login', B));
+      const limits = await ok(get('configs?configKey=sys.log.login.maxRows', A));
+      const limit = limits.list.find((row: { configKey: string }) => row.configKey === 'sys.log.login.maxRows');
+      await ok(put('configs/' + limit.id, A).send({ configName: limit.configName, configValue: '1' }));
+      await app.get(LogRetentionService).flush();
+      expect((await ok(get('logs/login', A))).list).toEqual([aLogin.list[0]]);
+      expect((await ok(get('logs/login', B))).list).toEqual(bLogin.list);
       expect((await put('tenants/' + a.row.id, platform).send({ ...a.settings, userLimit: 1 })).body.code).toBe(409);
       const [file] = await ok(post('files/upload', A).attach('file', Buffer.from(randomUUID()), 'test.txt'));
       expect(file.fileUrl).toContain('/companies/' + a.row.id + '/');
@@ -135,6 +215,44 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
       await ok(put('tenants/' + a.row.id, platform).send({ ...a.settings, features: [] }));
       expect((await api.get(file.fileUrl).auth((await a.login()).accessToken, { type: 'bearer' })).status).toBe(403);
       await ok(get('auth/profile', platform));
+      const enroll = async (token: string, password: string) => {
+        const setup = await ok(post('mfa/setup', token).send({ password }));
+        const codes = await ok(post('mfa/enable', token).send({ code: currentTotpCode(setup.secret) }));
+        expect(codes).toHaveLength(10);
+        return setup.secret as string;
+      };
+      const verify = async (challenge: { mfaRequired: boolean; mfaToken: string }, secret: string) => {
+        expect(challenge.mfaRequired).toBe(true);
+        return ok(
+          api.post('/api/auth/mfa/verify').send({ mfaToken: challenge.mfaToken, code: currentTotpCode(secret) }),
+        );
+      };
+      const adminPolicy = (enabled: boolean) => ok(put('tenants/admin-mfa', platform).send({ enabled }));
+      expect((await put('tenants/admin-mfa', platform).send({ enabled: true })).body.code).toBe(403);
+      const platformSecret = await enroll(platform, rootPassword);
+      const verified = await verify(await loginRoot(), platformSecret);
+      await app.get(HttpLogQueueService).flush();
+      const sensitiveLogs = await db.httpLog.findMany({
+        where: { url: { in: ['/api/mfa/setup', '/api/mfa/enable', '/api/auth/mfa/verify'] } },
+        select: { reqBody: true, resBody: true },
+      });
+      expect(sensitiveLogs.length).toBeGreaterThanOrEqual(2);
+      expect(sensitiveLogs.every((row) => row.reqBody === null && row.resBody === null)).toBe(true);
+      platform = (await ok(api.post('/api/auth/refresh').send({ refreshToken: verified.refreshToken }))).accessToken;
+      const companyAdmin = (await a.login()).accessToken;
+      await adminPolicy(true);
+      try {
+        expect((await ok(get('auth/profile', companyAdmin))).needsMfa).toBe(true);
+        expect((await get('users', companyAdmin)).body.code).toBe(403);
+        const orgSecret = await enroll(companyAdmin, a.password);
+        const authorized = await verify(await a.login(), orgSecret);
+        expect((await ok(get('auth/profile', authorized.accessToken))).needsMfa).toBe(false);
+        await ok(get('users', authorized.accessToken));
+        expect((await post('mfa/disable', authorized.accessToken).send({ password: a.password })).body.code).toBe(403);
+      } finally {
+        await adminPolicy(false);
+        await ok(post('mfa/disable', platform).send({ password: rootPassword }));
+      }
     } finally {
       try {
         await mode(original);

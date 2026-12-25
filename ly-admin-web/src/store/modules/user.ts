@@ -37,6 +37,8 @@ export const useUserStore = defineStore(
      * 随 user store 持久化：刷新页面后路由守卫仍需拦截，不能只在登录响应里存活一次。
      */
     const mustChangePassword = ref<boolean>(false);
+    const adminMfaRequired = ref(false);
+    const needsMfa = ref(false);
 
     /** 是否已登录 */
     const isLogin = computed<boolean>(() => Boolean(accessToken.value));
@@ -93,6 +95,8 @@ export const useUserStore = defineStore(
     /** 拉取当前用户信息（含角色、权限码） */
     async function fetchProfile(): Promise<void> {
       const res = await getProfileApi();
+      adminMfaRequired.value = !!res.adminMfaRequired;
+      needsMfa.value = !!res.needsMfa;
       tenant.value = res.tenant ?? null;
       userInfo.value = res.user;
       roles.value = res.roles ?? [];
@@ -137,6 +141,8 @@ export const useUserStore = defineStore(
     function resetState(): void {
       accessToken.value = '';
       refreshToken.value = '';
+      adminMfaRequired.value = false;
+      needsMfa.value = false;
       tenant.value = null;
       userInfo.value = null;
       roles.value = [];
@@ -168,6 +174,8 @@ export const useUserStore = defineStore(
       permissions,
       menus,
       loaded,
+      adminMfaRequired,
+      needsMfa,
       mustChangePassword,
       isLogin,
       nickname,

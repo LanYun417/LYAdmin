@@ -21,7 +21,11 @@ export interface Tenant extends TenantSettings {
   adminName: string;
   userCount: number;
 }
-export const listTenantsApi = () => get<{ enabled: boolean; items: Tenant[] }>('/tenants');
+export const listTenantsApi = () =>
+  get<{ enabled: boolean; requireAdminMfa: boolean; mfaAvailable: boolean; mfaVerified: boolean; items: Tenant[] }>(
+    '/tenants',
+  );
+export const setAdminMfaApi = (enabled: boolean) => put<{ enabled: boolean }>('/tenants/admin-mfa', { enabled });
 export const setTenantModeApi = (enabled: boolean) => put<{ enabled: boolean }>('/tenants/mode', { enabled });
 export const createTenantApi = (data: TenantSettings & { code: string; adminName: string; password: string }) =>
   post<Tenant>('/tenants', data);

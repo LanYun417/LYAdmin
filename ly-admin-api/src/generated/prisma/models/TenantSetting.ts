@@ -39,6 +39,7 @@ export type TenantSettingSumAggregateOutputType = {
 export type TenantSettingMinAggregateOutputType = {
   id: number | null
   enabled: boolean | null
+  requireAdminMfa: boolean | null
   version: number | null
   updatedAt: Date | null
 }
@@ -46,6 +47,7 @@ export type TenantSettingMinAggregateOutputType = {
 export type TenantSettingMaxAggregateOutputType = {
   id: number | null
   enabled: boolean | null
+  requireAdminMfa: boolean | null
   version: number | null
   updatedAt: Date | null
 }
@@ -53,6 +55,7 @@ export type TenantSettingMaxAggregateOutputType = {
 export type TenantSettingCountAggregateOutputType = {
   id: number
   enabled: number
+  requireAdminMfa: number
   version: number
   updatedAt: number
   _all: number
@@ -72,6 +75,7 @@ export type TenantSettingSumAggregateInputType = {
 export type TenantSettingMinAggregateInputType = {
   id?: true
   enabled?: true
+  requireAdminMfa?: true
   version?: true
   updatedAt?: true
 }
@@ -79,6 +83,7 @@ export type TenantSettingMinAggregateInputType = {
 export type TenantSettingMaxAggregateInputType = {
   id?: true
   enabled?: true
+  requireAdminMfa?: true
   version?: true
   updatedAt?: true
 }
@@ -86,6 +91,7 @@ export type TenantSettingMaxAggregateInputType = {
 export type TenantSettingCountAggregateInputType = {
   id?: true
   enabled?: true
+  requireAdminMfa?: true
   version?: true
   updatedAt?: true
   _all?: true
@@ -180,6 +186,7 @@ export type TenantSettingGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 export type TenantSettingGroupByOutputType = {
   id: number
   enabled: boolean
+  requireAdminMfa: boolean
   version: number
   updatedAt: Date
   _count: TenantSettingCountAggregateOutputType | null
@@ -210,6 +217,7 @@ export type TenantSettingWhereInput = {
   NOT?: Prisma.TenantSettingWhereInput | Prisma.TenantSettingWhereInput[]
   id?: Prisma.IntFilter<"TenantSetting"> | number
   enabled?: Prisma.BoolFilter<"TenantSetting"> | boolean
+  requireAdminMfa?: Prisma.BoolFilter<"TenantSetting"> | boolean
   version?: Prisma.IntFilter<"TenantSetting"> | number
   updatedAt?: Prisma.DateTimeFilter<"TenantSetting"> | Date | string
 }
@@ -217,6 +225,7 @@ export type TenantSettingWhereInput = {
 export type TenantSettingOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
+  requireAdminMfa?: Prisma.SortOrder
   version?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -227,6 +236,7 @@ export type TenantSettingWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.TenantSettingWhereInput[]
   NOT?: Prisma.TenantSettingWhereInput | Prisma.TenantSettingWhereInput[]
   enabled?: Prisma.BoolFilter<"TenantSetting"> | boolean
+  requireAdminMfa?: Prisma.BoolFilter<"TenantSetting"> | boolean
   version?: Prisma.IntFilter<"TenantSetting"> | number
   updatedAt?: Prisma.DateTimeFilter<"TenantSetting"> | Date | string
 }, "id">
@@ -234,6 +244,7 @@ export type TenantSettingWhereUniqueInput = Prisma.AtLeast<{
 export type TenantSettingOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
+  requireAdminMfa?: Prisma.SortOrder
   version?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.TenantSettingCountOrderByAggregateInput
@@ -249,6 +260,7 @@ export type TenantSettingScalarWhereWithAggregatesInput = {
   NOT?: Prisma.TenantSettingScalarWhereWithAggregatesInput | Prisma.TenantSettingScalarWhereWithAggregatesInput[]
   id?: Prisma.IntWithAggregatesFilter<"TenantSetting"> | number
   enabled?: Prisma.BoolWithAggregatesFilter<"TenantSetting"> | boolean
+  requireAdminMfa?: Prisma.BoolWithAggregatesFilter<"TenantSetting"> | boolean
   version?: Prisma.IntWithAggregatesFilter<"TenantSetting"> | number
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"TenantSetting"> | Date | string
 }
@@ -256,6 +268,7 @@ export type TenantSettingScalarWhereWithAggregatesInput = {
 export type TenantSettingCreateInput = {
   id: number
   enabled?: boolean
+  requireAdminMfa?: boolean
   version?: number
   updatedAt?: Date | string
 }
@@ -263,6 +276,7 @@ export type TenantSettingCreateInput = {
 export type TenantSettingUncheckedCreateInput = {
   id: number
   enabled?: boolean
+  requireAdminMfa?: boolean
   version?: number
   updatedAt?: Date | string
 }
@@ -270,6 +284,7 @@ export type TenantSettingUncheckedCreateInput = {
 export type TenantSettingUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requireAdminMfa?: Prisma.BoolFieldUpdateOperationsInput | boolean
   version?: Prisma.IntFieldUpdateOperationsInput | number
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -277,6 +292,7 @@ export type TenantSettingUpdateInput = {
 export type TenantSettingUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requireAdminMfa?: Prisma.BoolFieldUpdateOperationsInput | boolean
   version?: Prisma.IntFieldUpdateOperationsInput | number
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -284,6 +300,7 @@ export type TenantSettingUncheckedUpdateInput = {
 export type TenantSettingCreateManyInput = {
   id: number
   enabled?: boolean
+  requireAdminMfa?: boolean
   version?: number
   updatedAt?: Date | string
 }
@@ -291,6 +308,7 @@ export type TenantSettingCreateManyInput = {
 export type TenantSettingUpdateManyMutationInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requireAdminMfa?: Prisma.BoolFieldUpdateOperationsInput | boolean
   version?: Prisma.IntFieldUpdateOperationsInput | number
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -298,6 +316,7 @@ export type TenantSettingUpdateManyMutationInput = {
 export type TenantSettingUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requireAdminMfa?: Prisma.BoolFieldUpdateOperationsInput | boolean
   version?: Prisma.IntFieldUpdateOperationsInput | number
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -305,6 +324,7 @@ export type TenantSettingUncheckedUpdateManyInput = {
 export type TenantSettingCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
+  requireAdminMfa?: Prisma.SortOrder
   version?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -317,6 +337,7 @@ export type TenantSettingAvgOrderByAggregateInput = {
 export type TenantSettingMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
+  requireAdminMfa?: Prisma.SortOrder
   version?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -324,6 +345,7 @@ export type TenantSettingMaxOrderByAggregateInput = {
 export type TenantSettingMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   enabled?: Prisma.SortOrder
+  requireAdminMfa?: Prisma.SortOrder
   version?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -338,6 +360,7 @@ export type TenantSettingSumOrderByAggregateInput = {
 export type TenantSettingSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   enabled?: boolean
+  requireAdminMfa?: boolean
   version?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["tenantSetting"]>
@@ -347,11 +370,12 @@ export type TenantSettingSelect<ExtArgs extends runtime.Types.Extensions.Interna
 export type TenantSettingSelectScalar = {
   id?: boolean
   enabled?: boolean
+  requireAdminMfa?: boolean
   version?: boolean
   updatedAt?: boolean
 }
 
-export type TenantSettingOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "enabled" | "version" | "updatedAt", ExtArgs["result"]["tenantSetting"]>
+export type TenantSettingOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "enabled" | "requireAdminMfa" | "version" | "updatedAt", ExtArgs["result"]["tenantSetting"]>
 
 export type $TenantSettingPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "TenantSetting"
@@ -365,6 +389,10 @@ export type $TenantSettingPayload<ExtArgs extends runtime.Types.Extensions.Inter
      * 默认关闭
      */
     enabled: boolean
+    /**
+     * 管理员必须完成二次验证，独立于企业登录开关
+     */
+    requireAdminMfa: boolean
     /**
      * 开关变更后令旧企业会话失效
      */
@@ -744,6 +772,7 @@ export interface Prisma__TenantSettingClient<T, Null = never, ExtArgs extends ru
 export interface TenantSettingFieldRefs {
   readonly id: Prisma.FieldRef<"TenantSetting", 'Int'>
   readonly enabled: Prisma.FieldRef<"TenantSetting", 'Boolean'>
+  readonly requireAdminMfa: Prisma.FieldRef<"TenantSetting", 'Boolean'>
   readonly version: Prisma.FieldRef<"TenantSetting", 'Int'>
   readonly updatedAt: Prisma.FieldRef<"TenantSetting", 'DateTime'>
 }

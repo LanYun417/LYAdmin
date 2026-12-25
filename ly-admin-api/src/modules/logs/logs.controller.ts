@@ -107,13 +107,13 @@ export class LogsController {
     return { __raw: true, data: null, message: removedMessage(count, false) };
   }
 
-  /** 清空所有 HTTP 访问日志（高危操作，独立权限码 log:http:clear）。 */
+  /** 清空当前企业或平台空间的 HTTP 访问日志（独立权限码 log:http:clear）。 */
   @Delete('http')
   @RequirePermissions('log:http:clear')
   @OperationLog('日志管理', '清空 HTTP 日志')
   async clearHttpLogs(): Promise<{ __raw: true; data: null; message: string }> {
     await this.logsService.clearHttpLogs();
-    return { __raw: true, data: null, message: '已清空所有 HTTP 日志' };
+    return { __raw: true, data: null, message: '已清空当前空间的 HTTP 访问日志' };
   }
 
   /** 导出登录日志 CSV（流式：分批查、逐批写，内存不随行数增长）。 */

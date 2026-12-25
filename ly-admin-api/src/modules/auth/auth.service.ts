@@ -331,7 +331,7 @@ export class AuthService {
 
     const location = await this.ipRegion.locate(ip);
     await this.writeLoginLog(user.username, ip, userAgent, LogResult.SUCCESS, '登录成功（二次验证）', location);
-    return this.issueTokens(user, ip, userAgent, location);
+    return this.issueTokens(user, ip, userAgent, location, true);
   }
 
   /** 登录末段：登记会话并签发双 Token（MFA 分支与非 MFA 分支共用）。 */
@@ -355,8 +355,9 @@ export class AuthService {
     ip: string,
     userAgent: string,
     location: string,
+    mfaVerified = false,
   ): Promise<LoginResult> {
-    const payload = { userId: Number(user.id), username: user.username };
+    const payload = { userId: Number(user.id), username: user.username, mfaVerified };
     // 登记在线会话：成功后令牌带上 sid（可被在线用户页强制下线）；
     // Redis 不可用时 create 返回 null，此时签发不带 sid 的令牌——宁可失去会话管理能力，
     // 也不能出现「令牌带着 sid 但会话没登记 → 拿回 Redis 后立刻 401」。
@@ -496,7 +497,7 @@ export class AuthService {
       await this.sessionService.touch(payload.sid);
     }
 
-    const nextPayload = { userId: Number(user.id), username: user.username };
+    const nextPayload = { userId: Number(user.id), username: user.username, mfaVerified: payload.mfaVerified === true };
     // 刷新沿用同一个会话 id：会话身份是"一次登录"，不因刷新而分裂
     return {
       accessToken: await this.jwtService.signAccessToken(nextPayload, payload.sid),

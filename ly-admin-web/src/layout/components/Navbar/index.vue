@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
+import { useUserStore } from '@/store/modules/user';
 import { useAppStore } from '@/store/modules/app';
 import Breadcrumb from './Breadcrumb.vue';
 import Avatar from './Avatar.vue';
@@ -8,6 +9,7 @@ import LocaleSwitcher from './LocaleSwitcher.vue';
 
 defineOptions({ name: 'Navbar' });
 
+const userStore = useUserStore();
 const appStore = useAppStore();
 const { t } = useI18n();
 
@@ -60,7 +62,7 @@ function handleToggle(): void {
     <!-- 右侧控件组固定尺寸：不参与 flex 收缩，避免头像等被挤扁 -->
     <div class="flex shrink-0 items-center gap-3">
       <LocaleSwitcher />
-      <NoticeBell />
+      <NoticeBell v-if="!userStore.needsMfa" />
       <Avatar />
     </div>
   </div>

@@ -3102,7 +3102,7 @@ export const API_DOCS: ApiDocGroup[] = [
       {
         "method": "DELETE",
         "path": "/api/logs/http",
-        "summary": "清空所有 HTTP 访问日志（高危操作，独立权限码 log:http:clear）",
+        "summary": "清空当前企业或平台空间的 HTTP 访问日志（独立权限码 log:http:clear）",
         "permission": [
           "log:http:clear"
         ],
@@ -7895,6 +7895,30 @@ export const API_DOCS: ApiDocGroup[] = [
       },
       {
         "method": "PUT",
+        "path": "/api/tenants/admin-mfa",
+        "summary": "要求平台超级管理员和企业管理员完成二次验证",
+        "permission": [],
+        "isPublic": false,
+        "action": "租户管理 · 设置管理员二次验证",
+        "params": [
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "boolean",
+            "required": true,
+            "description": "是否开启对应策略",
+            "example": true
+          }
+        ],
+        "examples": {
+          "curl": "curl -X PUT \"http://localhost:3100/api/tenants/admin-mfa\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"enabled\": true\n    }'",
+          "requestBody": {
+            "enabled": true
+          }
+        }
+      },
+      {
+        "method": "PUT",
         "path": "/api/tenants/mode",
         "summary": "启用或关闭多租户",
         "permission": [],
@@ -7906,7 +7930,7 @@ export const API_DOCS: ApiDocGroup[] = [
             "in": "body",
             "type": "boolean",
             "required": true,
-            "description": "是否允许企业登录",
+            "description": "是否开启对应策略",
             "example": true
           }
         ],

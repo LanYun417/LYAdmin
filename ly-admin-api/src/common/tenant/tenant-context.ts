@@ -9,6 +9,7 @@ export interface TenantScope {
   name: string;
   epoch: string;
   features: string[];
+  requireAdminMfa?: boolean;
 }
 
 // 独立请求持有独立的容器。只有登录查库或验签完成后才可绑定企业，客户端不能指定数据范围。

@@ -5,6 +5,8 @@ model TenantSetting {
   id Int @id
   /// 默认关闭
   enabled Boolean @default(false)
+  /// 管理员必须完成二次验证，独立于企业登录开关
+  requireAdminMfa Boolean @default(false) @map("require_admin_mfa")
   /// 开关变更后令旧企业会话失效
   version Int @default(1)
   /// 更新时间

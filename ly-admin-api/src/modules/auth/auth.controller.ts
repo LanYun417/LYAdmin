@@ -117,14 +117,22 @@ export class AuthController {
     // 复用鉴权中间件已加载的上下文，避免重复 loadAuthUser
     const profile = await this.authService.getProfile(user.userId, req.authContext ?? null);
     const tenant = currentTenant();
-    setFileSession(req, extractToken(req));
-    return { ...profile, tenant: tenant ? { code: tenant.code, name: tenant.name } : null };
+    const needsMfa = !!user.adminMfaRequired && !user.mfaVerified;
+    setFileSession(req, needsMfa ? null : extractToken(req));
+    return {
+      ...profile,
+      permissions: needsMfa ? [] : profile.permissions,
+      adminMfaRequired: !!user.adminMfaRequired,
+      needsMfa,
+      tenant: tenant ? { code: tenant.code, name: tenant.name } : null,
+    };
   }
 
   /** 当前用户菜单树（仅目录/菜单节点，按角色 + 用户级额外权限覆盖过滤）。 */
   @Get('menus')
   async menus(@CurrentUser() user: AuthUserContext): Promise<unknown> {
     const menus = await this.menuService.getMenusForUser(user.userId, user.roles);
+    if (user.adminMfaRequired && !user.mfaVerified) return menus.filter((menu) => menu.path === '/profile');
     return user.username === 'admin' && user.roles.includes('super_admin') && !currentTenant()
       ? menus
       : menus.filter((menu) => menu.path !== '/tenants');

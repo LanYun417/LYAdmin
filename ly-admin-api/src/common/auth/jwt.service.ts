@@ -56,6 +56,7 @@ export class JwtService {
     const claims: Record<string, unknown> = {
       userId: payload.userId,
       username: payload.username,
+      ...(payload.mfaVerified === true ? { mfaVerified: true } : {}),
       ...this.tenantClaims(),
     };
     if (sid) {
@@ -120,6 +121,7 @@ export class JwtService {
       iat: Number(payload.iat ?? 0),
       exp: Number(payload.exp ?? 0),
       sid: typeof payload.sid === 'string' ? payload.sid : undefined,
+      mfaVerified: payload.mfaVerified === true,
       purpose: typeof payload.purpose === 'string' ? payload.purpose : undefined,
     };
   }
@@ -137,6 +139,7 @@ export class JwtService {
       iat: Number(payload.iat ?? 0),
       exp: Number(payload.exp ?? 0),
       sid: typeof payload.sid === 'string' ? payload.sid : undefined,
+      mfaVerified: payload.mfaVerified === true,
     };
   }
 

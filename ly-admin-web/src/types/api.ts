@@ -870,6 +870,8 @@ export interface RefreshResult {
 
 /** 当前用户信息返回 */
 export interface ProfileResult {
+  adminMfaRequired?: boolean;
+  needsMfa?: boolean;
   tenant?: { code: string; name: string } | null;
   user: UserDetail;
   roles: string[];
@@ -1050,6 +1052,7 @@ export interface ProfileDetail extends UserBrief {
 
 /** MFA 绑定状态（个人中心展示）。 */
 export interface MfaStatus {
+  required?: boolean;
   /** 是否已启用 */
   enabled: boolean;
   /** 是否已有未确认的种子（setup 后、enable 前） */

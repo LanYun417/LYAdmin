@@ -4792,7 +4792,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "tags": [
           "日志管理"
         ],
-        "summary": "清空所有 HTTP 访问日志（高危操作，独立权限码 log:http:clear）",
+        "summary": "清空当前企业或平台空间的 HTTP 访问日志（独立权限码 log:http:clear）",
         "operationId": "delete__api_logs_http",
         "responses": {
           "200": {
@@ -12509,6 +12509,61 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
+    "/api/tenants/admin-mfa": {
+      "put": {
+        "tags": [
+          "租户管理"
+        ],
+        "summary": "要求平台超级管理员和企业管理员完成二次验证",
+        "operationId": "put__api_tenants_admin_mfa",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantModeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TenantModeDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/tenants/mode": {
       "put": {
         "tags": [
@@ -14621,7 +14676,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "properties": {
           "enabled": {
             "type": "boolean",
-            "description": "是否允许企业登录",
+            "description": "是否开启对应策略",
             "example": true
           }
         },

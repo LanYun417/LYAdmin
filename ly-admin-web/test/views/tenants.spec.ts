@@ -3,7 +3,8 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Tenants from '@/views/tenants/index.vue';
 
-const { confirm, list, mode, create } = vi.hoisted(() => ({
+const { confirm, list, mode, create, adminMfa } = vi.hoisted(() => ({
+  adminMfa: vi.fn(),
   confirm: vi.fn(),
   list: vi.fn(),
   mode: vi.fn(),
@@ -12,6 +13,7 @@ const { confirm, list, mode, create } = vi.hoisted(() => ({
 vi.mock('@/api/tenants', () => ({
   listTenantsApi: list,
   setTenantModeApi: mode,
+  setAdminMfaApi: adminMfa,
   createTenantApi: create,
   featureNames: {},
 }));
@@ -67,6 +69,37 @@ describe('租户管理', () => {
     await flushPromises();
     expect(mode).not.toHaveBeenCalled();
     expect(page.getComponent({ name: 'ElSwitch' }).props('modelValue')).toBe(false);
+  });
+  it('未完成二次验证时提供绑定入口，不能启用全员管理员策略', async () => {
+    list.mockResolvedValueOnce({
+      items: [],
+      enabled: true,
+      mfaAvailable: true,
+      mfaVerified: false,
+      requireAdminMfa: false,
+    });
+    const page = await renderPage();
+    expect(page.text()).toContain('前往个人中心');
+    expect(page.findAllComponents({ name: 'ElSwitch' })[1].props('disabled')).toBe(true);
+    await page.findAll('.toggle')[1].trigger('click');
+    expect(adminMfa).not.toHaveBeenCalled();
+  });
+  it('管理员二次验证与多租户开关相互独立', async () => {
+    list.mockResolvedValueOnce({
+      items: [],
+      enabled: false,
+      mfaAvailable: true,
+      mfaVerified: true,
+      requireAdminMfa: false,
+    });
+    const page = await renderPage();
+    confirm.mockResolvedValueOnce('confirm');
+    adminMfa.mockResolvedValueOnce({ enabled: true });
+    await page.findAll('.toggle')[1].trigger('click');
+    await flushPromises();
+    expect(adminMfa).toHaveBeenCalledWith(true);
+    expect(mode).not.toHaveBeenCalled();
+    expect(page.findAllComponents({ name: 'ElSwitch' })[1].props('modelValue')).toBe(true);
   });
   it('确认开启后可开通公司，默认包含员工管理并支持功能设置', async () => {
     const page = await renderPage();

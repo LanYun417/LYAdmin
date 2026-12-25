@@ -7,6 +7,7 @@
  */
 import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { CurrentUser } from '../../common/auth/auth.guard.js';
+import type { AuthUserContext } from '../../common/types.js';
 import { OperationLog } from '../../common/log/operation-log.decorator.js';
 import { MfaService } from './mfa.service.js';
 import { MfaDisableDto, MfaEnableDto, MfaSetupDto } from './dto/mfa.dto.js';
@@ -17,8 +18,8 @@ export class MfaController {
 
   /** 当前 MFA 状态。 */
   @Get('status')
-  status(@CurrentUser() user: { userId: number }): Promise<unknown> {
-    return this.mfaService.getStatus(user.userId);
+  async status(@CurrentUser() user: AuthUserContext): Promise<unknown> {
+    return { ...(await this.mfaService.getStatus(user.userId)), required: !!user.adminMfaRequired };
   }
 
   /** 开始绑定：返回种子与 otpauth URL（需登录口令）。 */

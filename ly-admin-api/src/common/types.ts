@@ -5,6 +5,8 @@
 
 /** JWT 载荷中的用户基础信息。 */
 export interface JwtUserPayload {
+  /** 仅在成功校验第二因子后写入会话。 */
+  mfaVerified?: boolean;
   userId: number;
   username: string;
 }
@@ -31,6 +33,7 @@ export interface JwtPayload extends JwtUserPayload {
 
 /** 鉴权后挂载到请求上下文的用户信息。 */
 export interface AuthUserContext extends JwtUserPayload {
+  adminMfaRequired?: boolean;
   roles: string[];
   permissions: string[];
   status: number;

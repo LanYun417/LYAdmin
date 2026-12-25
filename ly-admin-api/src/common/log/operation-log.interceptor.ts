@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { auditPath, metadataOnly } from './log-privacy.js';
 /**
  * 操作日志拦截器。
  * 模块职责：拦截声明了 `@OperationLog` 的写操作端点，在响应结束时异步落库。
@@ -98,14 +99,15 @@ export class OperationLogInterceptor implements NestInterceptor {
     const { beforeData, afterData } = buildSnapshotFields(snapshot);
     // 字段级 Diff：仅列变化字段。两份快照都缺（服务层未采集）或完全一致时为 null
     const diff = computeOperationDiff(snapshot.before, snapshot.after);
+    const url = auditPath(req.originalUrl ?? req.url ?? '');
     await this.operationLogService.createOperationLog({
       userId: req.user?.userId ?? null,
       username: req.user?.username ?? null,
       module: meta.module,
       action: meta.action && meta.action.length > 0 ? meta.action : inferAction(req.method),
       method: req.method.toUpperCase(),
-      url: req.originalUrl ?? req.url ?? '',
-      params: OperationLogService.serializeParams(req.body),
+      url,
+      params: metadataOnly(url) ? null : OperationLogService.serializeParams(req.body),
       beforeData,
       afterData,
       diff: diff ? JSON.stringify(diff).slice(0, SNAPSHOT_MAX_CHARS) : null,

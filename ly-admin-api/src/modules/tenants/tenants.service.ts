@@ -1,4 +1,6 @@
 import { DataScope } from '../../common/config/constants.js';
+import { config } from '../../common/config/config.js';
+import type { AuthUserContext } from '../../common/types.js';
 import { Injectable } from '@nestjs/common';
 import type { Tenant } from '../../generated/prisma/client.js';
 import { assertPasswordNotContainsAccount } from '../../common/auth/password-policy.js';
@@ -39,7 +41,7 @@ function present(row: Tenant, userCount: number) {
 export class TenantsService {
   constructor(private readonly db: PrismaService) {}
 
-  async overview() {
+  async overview(mfaVerified = false) {
     const [mode, rows, counts] = await Promise.all([
       this.db.tenantSetting.findUnique({ where: { id: 1 } }),
       this.db.tenant.findMany({ orderBy: { id: 'desc' } }),
@@ -49,7 +51,29 @@ export class TenantsService {
       >`SELECT tenant_id, COUNT(*) AS total FROM sys_user WHERE tenant_id > 0 GROUP BY tenant_id`,
     ]);
     const usage = new Map(counts.map((r) => [r.tenant_id, Number(r.total)]));
-    return { enabled: mode?.enabled ?? false, items: rows.map((row) => present(row, usage.get(row.id) ?? 0)) };
+    return {
+      enabled: mode?.enabled ?? false,
+      requireAdminMfa: mode?.requireAdminMfa ?? false,
+      mfaAvailable: config.mfa.enabled,
+      mfaVerified,
+      items: rows.map((row) => present(row, usage.get(row.id) ?? 0)),
+    };
+  }
+
+  async setAdminMfa(enabled: boolean, user: AuthUserContext) {
+    if (!config.mfa.enabled) throw AppException.conflict('请先配置二次验证所需的密钥');
+    if (!user.mfaVerified) throw AppException.forbidden('请先绑定二次验证并使用动态码重新登录');
+    const enrolled = await this.db.userMfa.findUnique({
+      where: { id: BigInt(user.userId) },
+      select: { enabled: true },
+    });
+    if (enrolled?.enabled !== 1) throw AppException.forbidden('请先绑定二次验证');
+    const mode = await this.db.tenantSetting.upsert({
+      where: { id: 1 },
+      create: { id: 1, requireAdminMfa: enabled },
+      update: { requireAdminMfa: enabled },
+    });
+    return { enabled: mode.requireAdminMfa };
   }
 
   async setMode(enabled: boolean) {

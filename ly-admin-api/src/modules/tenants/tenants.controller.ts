@@ -10,7 +10,8 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import type { AuthenticatedRequest } from '../../common/auth/auth.guard.js';
+import { CurrentUser, type AuthenticatedRequest } from '../../common/auth/auth.guard.js';
+import type { AuthUserContext } from '../../common/types.js';
 import { SUPER_ADMIN_ROLE } from '../../common/config/constants.js';
 import { IdParamDto } from '../../common/dto/id-param.dto.js';
 import { OperationLog } from '../../common/log/operation-log.decorator.js';
@@ -45,8 +46,17 @@ export class TenantsController {
 
   /** 平台租户列表与总开关 */
   @Get()
-  overview() {
-    return this.service.overview();
+  overview(@CurrentUser() user: AuthUserContext) {
+    return this.service.overview(user.mfaVerified);
+  }
+
+  /** 要求平台超级管理员和企业管理员完成二次验证 */
+  @Put('admin-mfa')
+  @OperationLog('租户管理', '设置管理员二次验证')
+  async adminMfa(@Body() dto: TenantModeDto, @CurrentUser() user: AuthUserContext) {
+    const result = await this.service.setAdminMfa(dto.enabled, user);
+    this.streams.closeCompanyStreams();
+    return result;
   }
 
   /** 启用或关闭多租户 */
