@@ -3,7 +3,9 @@
  * 动态业务路由由 permission store 依据菜单树生成后注入 Layout 下。
  */
 import type { RouteRecordRaw } from 'vue-router';
-import Layout from '@/layout/index.vue';
+
+// 登录、单点登录回调和错误页不需要工作台布局。
+const Layout = () => import('@/layout/index.vue');
 
 /** 固定标签页（标签不可关闭）的路由路径白名单 */
 export const AFFIX_TAB_PATHS: string[] = ['/home'];

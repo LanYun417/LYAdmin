@@ -1,4 +1,5 @@
-import { tenantId } from '../../common/tenant/tenant-context.js';
+import { AsyncCache } from '../../common/utils/async-cache.js';
+import { tenantId, tenantKey } from '../../common/tenant/tenant-context.js';
 /**
  * 仪表盘服务。
  * 模块职责：聚合统计卡片、登录趋势、操作分布、角色用户数等数据。
@@ -75,12 +76,30 @@ function fillDailyCounts(
   return { dates, counts };
 }
 
+// 只缓存同一企业可共享的聚合结果。跨日期、切换企业或更改企业配置均使用新键。
+function dashboardKey(days = 1): string {
+  return tenantKey(dayjs().format('YYYY-MM-DD') + ':' + days);
+}
+function dashboardCache<T>() {
+  return new AsyncCache<T>(10_000, 512);
+}
+
 @Injectable()
 export class DashboardService {
+  private readonly stats = dashboardCache<DashboardStats>();
+  private readonly requests = dashboardCache<RequestTrend>();
+  private readonly logins = dashboardCache<{ logins: LoginTrend; active: ActiveUserTrend }>();
+  private readonly operations = dashboardCache<NameValue[]>();
+  private readonly roles = dashboardCache<RoleUserCount>();
+
   constructor(private readonly prisma: PrismaService) {}
 
   /** 统计卡片数据。 */
-  async getStats(): Promise<DashboardStats> {
+  getStats(): Promise<DashboardStats> {
+    return this.stats.get(dashboardKey(), () => this.loadStats());
+  }
+
+  private async loadStats(): Promise<DashboardStats> {
     const startOfToday = dayjs().startOf('day').toDate();
     const endOfToday = dayjs().endOf('day').toDate();
 
@@ -116,7 +135,18 @@ export class DashboardService {
 
   /** 近 N 日登录趋势（默认 7，最大 30）。 */
   async getLoginTrend(days = 7): Promise<LoginTrend> {
-    const count = safeDays(days);
+    return (await this.loginSummary(safeDays(days))).logins;
+  }
+
+  async getActiveUserTrend(days = 7): Promise<ActiveUserTrend> {
+    return (await this.loginSummary(safeDays(days))).active;
+  }
+
+  private loginSummary(count: number) {
+    return this.logins.get(dashboardKey(count), () => this.loadLoginSummary(count));
+  }
+
+  private async loadLoginSummary(count: number) {
     const start = dayjs()
       .subtract(count - 1, 'day')
       .startOf('day');
@@ -125,9 +155,9 @@ export class DashboardService {
 
     // 一条 SQL 完成按日聚合：Prisma 的 groupBy 无法按「日期截断」分组，
     // 逐日 count 会退化为 N 次扫描（默认 7 次、最大 30 次）。
-    const rows = await this.prisma.$queryRaw<Array<{ day: string; total: bigint }>>`
+    const rows = await this.prisma.$queryRaw<Array<{ day: string; total: bigint; active: bigint }>>`
       SELECT DATE_FORMAT(TIMESTAMPADD(MINUTE, ${offsetMinutes}, login_at), '%Y-%m-%d') AS day,
-             COUNT(*) AS total
+             COUNT(*) AS total, COUNT(DISTINCT username) AS active
       FROM sys_login_log
       WHERE tenant_id = ${tenantId()} AND status = ${LogResult.SUCCESS}
         AND login_at >= ${start.toDate()}
@@ -135,12 +165,23 @@ export class DashboardService {
       GROUP BY day
     `;
 
-    return fillDailyCounts(rows, start, count);
+    return {
+      logins: fillDailyCounts(rows, start, count),
+      active: fillDailyCounts(
+        rows.map(({ day, active }) => ({ day, total: active })),
+        start,
+        count,
+      ),
+    };
   }
 
   /** 近 N 日请求量 / 错误数趋势（默认 7，最大 30）。 */
-  async getRequestTrend(days = 7): Promise<RequestTrend> {
+  getRequestTrend(days = 7): Promise<RequestTrend> {
     const count = safeDays(days);
+    return this.requests.get(dashboardKey(count), () => this.loadRequestTrend(count));
+  }
+
+  private async loadRequestTrend(count: number): Promise<RequestTrend> {
     const start = dayjs()
       .subtract(count - 1, 'day')
       .startOf('day');
@@ -167,30 +208,12 @@ export class DashboardService {
     return { dates: filled.dates, requests: filled.counts, errors };
   }
 
-  /** 近 N 日活跃用户趋势（每日成功登录的去重账号数）。 */
-  async getActiveUserTrend(days = 7): Promise<ActiveUserTrend> {
-    const count = safeDays(days);
-    const start = dayjs()
-      .subtract(count - 1, 'day')
-      .startOf('day');
-    const end = dayjs().endOf('day');
-    const offsetMinutes = timezoneOffsetMinutes();
-
-    const rows = await this.prisma.$queryRaw<Array<{ day: string; total: bigint }>>`
-      SELECT DATE_FORMAT(TIMESTAMPADD(MINUTE, ${offsetMinutes}, login_at), '%Y-%m-%d') AS day,
-             COUNT(DISTINCT username) AS total
-      FROM sys_login_log
-      WHERE tenant_id = ${tenantId()} AND status = ${LogResult.SUCCESS}
-        AND login_at >= ${start.toDate()}
-        AND login_at <= ${end.toDate()}
-      GROUP BY day
-    `;
-
-    return fillDailyCounts(rows, start, count);
+  /** 操作类型分布（按动作聚合）。 */
+  getOperationDistribution(): Promise<NameValue[]> {
+    return this.operations.get(dashboardKey(), () => this.loadOperationDistribution());
   }
 
-  /** 操作类型分布（按动作聚合）。 */
-  async getOperationDistribution(): Promise<NameValue[]> {
+  private async loadOperationDistribution(): Promise<NameValue[]> {
     const rows = (await this.prisma.operationLog.groupBy({
       by: ['action'],
       _count: { id: true },
@@ -200,7 +223,11 @@ export class DashboardService {
   }
 
   /** 各角色用户数。 */
-  async getRoleUserCount(): Promise<RoleUserCount> {
+  getRoleUserCount(): Promise<RoleUserCount> {
+    return this.roles.get(dashboardKey(), () => this.loadRoleUserCount());
+  }
+
+  private async loadRoleUserCount(): Promise<RoleUserCount> {
     const roles = await this.prisma.role.findMany({
       select: { id: true, roleName: true },
       orderBy: [{ sort: 'asc' }, { id: 'asc' }],

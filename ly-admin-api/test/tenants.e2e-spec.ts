@@ -1,3 +1,4 @@
+import { withinTenant } from '../src/common/tenant/tenant-context.js';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createTestApp } from './setup-app.js';
@@ -164,6 +165,55 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
         verifyCompanyLogs(A, a.row.code, b.row.code),
         verifyCompanyLogs(B, b.row.code, a.row.code),
       ]);
+      // 相同时间戳、相同筛选前缀，验证深分页取主键和回表两步均保持企业边界与原排序。
+      const deepPage = async (token: string, company: typeof a) => {
+        const { code, id } = company.row;
+        const scope = { id: BigInt(id), name: code, code, features: ['logs'], epoch: 'fixture' };
+        const at = new Date();
+        const rows = Array.from({ length: 1003 }, (_, i) => ({ username: 'pagefixture-' + code + '-' + i }));
+        await withinTenant(scope, async () => {
+          await db.loginLog.createMany({ data: rows.map((row) => ({ ...row, loginAt: at, status: 1 })) });
+          await db.operationLog.createMany({
+            data: rows.map((row) => ({
+              ...row,
+              module: 'fixture',
+              action: 'read',
+              method: 'GET',
+              url: '/fixture',
+              result: 1,
+              createdAt: at,
+            })),
+          });
+          await db.httpLog.createMany({
+            data: rows.map((row) => ({
+              ...row,
+              method: 'GET',
+              url: '/fixture',
+              statusCode: 200,
+              time: at,
+            })),
+          });
+        });
+        try {
+          for (const type of ['login', 'operation', 'http']) {
+            const path = 'logs/' + type + '?username=pagefixture&pageSize=20&page=';
+            const last = await ok(get(path + '51', token));
+            expect(last.total).toBe(1003);
+            expect(last.list.map((row: { username: string }) => row.username)).toEqual(
+              [2, 1, 0].map((i) => rows[i].username),
+            );
+            expect((await ok(get(path + '52', token))).list).toEqual([]);
+          }
+        } finally {
+          await withinTenant(scope, async () => {
+            const where = { username: { startsWith: 'pagefixture-' + code + '-' } };
+            await db.httpLog.deleteMany({ where });
+            await db.operationLog.deleteMany({ where });
+            await db.loginLog.deleteMany({ where });
+          });
+        }
+      };
+      await Promise.all([deepPage(A, a), deepPage(B, b)]);
       await ok(api.delete('/api/logs/http').auth(A, { type: 'bearer' }));
       expect((await get('logs/http/detail/' + logA, A)).body.code).toBe(404);
       expect((await ok(get('logs/http/detail/' + logB, B))).userAgent).toBe(b.row.code);
@@ -202,7 +252,7 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
           post('users', restricted).send({ username, nickname: username, password: fresh(), deptId: 0, roleIds: [] }),
         ),
       );
-      expect(competing.map((res) => res.body.code).sort()).toEqual([200, 409]);
+      expect(competing.map((res) => Number(res.body.code)).sort((a, b) => a - b)).toEqual([200, 409]);
       expect((await ok(get('users', restricted))).total).toBe(3);
       await ok(get('auth/profile', A));
       await mode(false);

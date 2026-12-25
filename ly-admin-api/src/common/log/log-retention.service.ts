@@ -8,6 +8,8 @@ import { LOG_ROW_LIMITS, LOG_TABLES, parseLogRowLimit, type LogTable } from './l
 
 const BATCH = 1000;
 const CHECK_INTERVAL_MS = 10_000;
+// 维护最多并行两项，小连接池仍串行，给业务查询留出连接。
+const CLEANUP_CONCURRENCY = config.db.connectionLimit >= 6 ? 2 : 1;
 
 const idPage = { select: { id: true }, take: BATCH } as const;
 
@@ -84,14 +86,18 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private async trimTables(tables: Array<{ table: LogTable; scope?: TenantScope }>): Promise<void> {
-    for (const { table, scope } of tables) {
-      try {
-        await withinTenant(scope, () => this.trim(table));
-      } catch (error) {
-        this.logger.warn(`${table} 条数清理失败，将重试: ${error instanceof Error ? error.message : String(error)}`);
-        this.mark(table, scope);
+    const queue = tables.values();
+    const drain = async () => {
+      for (const { table, scope } of queue) {
+        try {
+          await withinTenant(scope, () => this.trim(table));
+        } catch (error) {
+          this.logger.warn(`${table} 条数清理失败，将重试: ${error instanceof Error ? error.message : String(error)}`);
+          this.mark(table, scope);
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: CLEANUP_CONCURRENCY }, drain));
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -130,7 +136,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
         if (!cutoff) return;
         const where = { OR: [{ time: { lt: cutoff.time } }, { time: cutoff.time, id: { lte: cutoff.id } }] };
         return removeBatches(
-          () => this.prisma.httpLog.findMany({ ...idPage, where }),
+          () => this.prisma.httpLog.findMany({ ...idPage, orderBy: [{ time: 'asc' }, { id: 'asc' }], where }),
           (ids) => this.prisma.httpLog.deleteMany({ where: { id: { in: ids } } }),
           sameLimit,
         );
@@ -146,7 +152,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
           OR: [{ createdAt: { lt: cutoff.createdAt } }, { createdAt: cutoff.createdAt, id: { lte: cutoff.id } }],
         };
         return removeBatches(
-          () => this.prisma.operationLog.findMany({ ...idPage, where }),
+          () => this.prisma.operationLog.findMany({ ...idPage, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], where }),
           (ids) => this.prisma.operationLog.deleteMany({ where: { id: { in: ids } } }),
           sameLimit,
         );
@@ -162,7 +168,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
           OR: [{ loginAt: { lt: cutoff.loginAt } }, { loginAt: cutoff.loginAt, id: { lte: cutoff.id } }],
         };
         return removeBatches(
-          () => this.prisma.loginLog.findMany({ ...idPage, where }),
+          () => this.prisma.loginLog.findMany({ ...idPage, orderBy: [{ loginAt: 'asc' }, { id: 'asc' }], where }),
           (ids) => this.prisma.loginLog.deleteMany({ where: { id: { in: ids } } }),
           sameLimit,
         );
@@ -182,7 +188,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
           OR: [{ startedAt: { lt: cutoff.startedAt } }, { startedAt: cutoff.startedAt, id: { lte: cutoff.id } }],
         };
         return removeBatches(
-          () => this.prisma.taskLog.findMany({ ...idPage, where }),
+          () => this.prisma.taskLog.findMany({ ...idPage, orderBy: [{ startedAt: 'asc' }, { id: 'asc' }], where }),
           (ids) => this.prisma.taskLog.deleteMany({ where: { id: { in: ids }, status } }),
           sameLimit,
         );
@@ -197,11 +203,25 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     // 与写入触发的检查共用执行位，避免同时扫描、删除同一批记录。
-    this.dirty.clear();
-    this.pending = forEachWorkspace(this.prisma, () => this.cleanAll())
-      .catch((error: unknown) => {
-        for (const table of LOG_TABLES) this.mark(table, currentTenant());
-        throw error;
+    // 个别企业清理失败时继续处理其他企业，结束后仍向调用方报告失败。
+    const failures: unknown[] = [];
+    this.pending = forEachWorkspace(
+      this.prisma,
+      async () => {
+        const scope = currentTenant();
+        // 只接管已开始处理的空间；其他企业的待办以及清理期间的新写入仍由下一轮处理。
+        for (const table of LOG_TABLES) this.dirty.delete((scope?.id ?? 0n) + ':' + table);
+        try {
+          await this.cleanAll();
+        } catch (error) {
+          for (const table of LOG_TABLES) this.mark(table, scope);
+          failures.push(error);
+        }
+      },
+      CLEANUP_CONCURRENCY,
+    )
+      .then(() => {
+        if (failures.length) throw new AggregateError(failures, '部分空间的日志清理失败');
       })
       .finally(() => {
         this.pending = undefined;
@@ -216,15 +236,21 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
     const createdAt = { lt: before(config.log.operationLogRetentionDays) };
     const loginAt = { lt: before(config.log.loginLogRetentionDays) };
     await removeBatches(
-      () => this.prisma.httpLog.findMany({ ...idPage, where: { time } }),
+      () => this.prisma.httpLog.findMany({ ...idPage, orderBy: [{ time: 'asc' }, { id: 'asc' }], where: { time } }),
       (ids) => this.prisma.httpLog.deleteMany({ where: { id: { in: ids } } }),
     );
     await removeBatches(
-      () => this.prisma.operationLog.findMany({ ...idPage, where: { createdAt } }),
+      () =>
+        this.prisma.operationLog.findMany({
+          ...idPage,
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          where: { createdAt },
+        }),
       (ids) => this.prisma.operationLog.deleteMany({ where: { id: { in: ids } } }),
     );
     await removeBatches(
-      () => this.prisma.loginLog.findMany({ ...idPage, where: { loginAt } }),
+      () =>
+        this.prisma.loginLog.findMany({ ...idPage, orderBy: [{ loginAt: 'asc' }, { id: 'asc' }], where: { loginAt } }),
       (ids) => this.prisma.loginLog.deleteMany({ where: { id: { in: ids } } }),
     );
     for (const table of LOG_TABLES) await this.trim(table);

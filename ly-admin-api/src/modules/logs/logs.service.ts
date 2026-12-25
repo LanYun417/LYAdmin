@@ -1,3 +1,5 @@
+import type { Prisma } from '../../generated/prisma/client.js';
+import { AsyncCache } from '../../common/utils/async-cache.js';
 import { tenantId } from '../../common/tenant/tenant-context.js';
 /**
  * 日志服务。
@@ -12,12 +14,6 @@ import { parseUserAgent } from '../../common/utils/user-agent.js';
 
 /** HTTP 日志 count 缓存 TTL（毫秒）。 */
 const COUNT_CACHE_TTL_MS = 30_000;
-
-/** count 缓存条目。 */
-interface CountCacheEntry {
-  total: number;
-  expiresAt: number;
-}
 
 /** HTTP 日志摘要（列表 / CSV 用，不含请求体与响应体）。 */
 interface HttpLogItem {
@@ -61,9 +57,6 @@ const HTTP_LOG_SUMMARY_SELECT = {
   deptId: true,
   deptName: true,
 } as const;
-
-/** HTTP 日志 count 缓存：键含全部筛选条件，避免不同筛选串数（不近似计数，不改契约）。 */
-const countCache = new Map<string, CountCacheEntry>();
 
 function readFilterNumber(value: unknown): number | undefined {
   if (value === undefined || value === null || value === '') {
@@ -286,20 +279,48 @@ function assertExportable(total: number, label: string): void {
 
 @Injectable()
 export class LogsService {
+  private readonly counts = new AsyncCache<number>(COUNT_CACHE_TTL_MS, 1024);
+
   constructor(private readonly prisma: PrismaService) {}
+
+  /** 浅分页只查一次。深分页先扫描窄索引，再按本页主键取内容，两个查询共享同一快照和租户范围。 */
+  private pageRows<T>(
+    offset: number,
+    ids: (tx: Prisma.TransactionClient) => Promise<{ id: bigint }[]>,
+    rows: (tx: Prisma.TransactionClient, pageIds?: bigint[]) => Promise<T[]>,
+  ): Promise<T[]> {
+    if (offset < 1000) return rows(this.prisma);
+    return this.prisma.$transaction(
+      async (tx) => {
+        const page = await ids(tx);
+        return page.length
+          ? rows(
+              tx,
+              page.map((item) => item.id),
+            )
+          : [];
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
 
   /** 分页查询登录日志。 */
   async listLoginLogs(query: Record<string, unknown>): Promise<unknown> {
     const { page, pageSize, offset, limit } = parsePagination(query);
     const where = buildLoginWhere(query);
-
+    const orderBy = [{ loginAt: 'desc' as const }, { id: 'desc' as const }];
     const [rows, total] = await Promise.all([
-      this.prisma.loginLog.findMany({
-        where,
-        orderBy: [{ loginAt: 'desc' }, { id: 'desc' }],
-        skip: offset,
-        take: limit,
-      }),
+      this.pageRows(
+        offset,
+        (tx) => tx.loginLog.findMany({ where, orderBy, skip: offset, take: limit, select: { id: true } }),
+        (tx, ids) =>
+          tx.loginLog.findMany({
+            where: ids ? { ...where, id: { in: ids } } : where,
+            orderBy,
+            skip: ids ? 0 : offset,
+            take: limit,
+          }),
+      ),
       this.prisma.loginLog.count({ where }),
     ]);
     return buildPageResult(
@@ -314,14 +335,19 @@ export class LogsService {
   async listOperationLogs(query: Record<string, unknown>): Promise<unknown> {
     const { page, pageSize, offset, limit } = parsePagination(query);
     const where = buildOperationWhere(query);
-
+    const orderBy = { id: 'desc' } as const;
     const [rows, total] = await Promise.all([
-      this.prisma.operationLog.findMany({
-        where,
-        orderBy: { id: 'desc' },
-        skip: offset,
-        take: limit,
-      }),
+      this.pageRows(
+        offset,
+        (tx) => tx.operationLog.findMany({ where, orderBy, skip: offset, take: limit, select: { id: true } }),
+        (tx, ids) =>
+          tx.operationLog.findMany({
+            where: ids ? { ...where, id: { in: ids } } : where,
+            orderBy,
+            skip: ids ? 0 : offset,
+            take: limit,
+          }),
+      ),
       this.prisma.operationLog.count({ where }),
     ]);
     return buildPageResult(
@@ -362,16 +388,10 @@ export class LogsService {
     return where;
   }
 
-  /** 构造 count 缓存键（含全部筛选条件，page/pageSize 无关）。 */
-  private buildCountCacheKey(query: Record<string, unknown>): string {
-    return JSON.stringify({
-      method: (readString(query.method) ?? '').toUpperCase(),
-      statusCode: query.statusCode ?? null,
-      startTime: query.startTime ?? '',
-      endTime: query.endTime ?? '',
-      username: typeof query.username === 'string' ? query.username.trim() : '',
-      deptId: query.deptId ?? null,
-    });
+  /** 复用规范化后的筛选条件，忽略页码和每页条数。 */
+  private countKey(where: Record<string, unknown>): string {
+    const filters = JSON.stringify(where, (_, value: unknown) => (typeof value === 'bigint' ? String(value) : value));
+    return tenantId() + ':' + filters;
   }
 
   /** 摘要映射（含 UA 解析的 browser/os）。 */
@@ -414,22 +434,22 @@ export class LogsService {
   async listHttpLogs(query: Record<string, unknown>): Promise<unknown> {
     const { page, pageSize, offset, limit } = parsePagination(query);
     const where = this.buildHttpWhere(query);
-
-    const rows = await this.prisma.httpLog.findMany({
-      where,
-      select: HTTP_LOG_SUMMARY_SELECT,
-      orderBy: [{ time: 'desc' }, { id: 'desc' }],
-      skip: offset,
-      take: limit,
-    });
-
-    const cacheKey = tenantId() + ':' + this.buildCountCacheKey(query);
-    let total = this.readCachedCount(cacheKey);
-    if (total === null) {
-      total = await this.prisma.httpLog.count({ where });
-      this.writeCachedCount(cacheKey, total);
-    }
-
+    const orderBy = [{ time: 'desc' as const }, { id: 'desc' as const }];
+    const [rows, total] = await Promise.all([
+      this.pageRows(
+        offset,
+        (tx) => tx.httpLog.findMany({ where, orderBy, skip: offset, take: limit, select: { id: true } }),
+        (tx, ids) =>
+          tx.httpLog.findMany({
+            where: ids ? { ...where, id: { in: ids } } : where,
+            orderBy,
+            skip: ids ? 0 : offset,
+            take: limit,
+            select: HTTP_LOG_SUMMARY_SELECT,
+          }),
+      ),
+      this.counts.get(this.countKey(where), () => this.prisma.httpLog.count({ where })),
+    ]);
     const list = rows.map((row) => this.mapHttpLogSummary(row));
     return buildPageResult(list, total, page, pageSize);
   }
@@ -448,10 +468,10 @@ export class LogsService {
     };
   }
 
-  /** 清空所有 HTTP 访问日志。 */
+  /** 清空当前空间的 HTTP 访问日志。 */
   async clearHttpLogs(): Promise<void> {
     await this.prisma.httpLog.deleteMany({});
-    countCache.clear();
+    this.counts.invalidatePrefix(tenantId() + ':');
   }
 
   /** 删除登录日志（按 id 批量，返回实际删除条数；单条删除传单元素数组）。 */
@@ -476,25 +496,9 @@ export class LogsService {
       where: { id: { in: ids.map((id) => BigInt(id)) } },
     });
     if (count > 0) {
-      countCache.clear();
+      this.counts.invalidatePrefix(tenantId() + ':');
     }
     return count;
-  }
-
-  private readCachedCount(key: string): number | null {
-    const entry = countCache.get(key);
-    if (!entry) {
-      return null;
-    }
-    if (entry.expiresAt <= Date.now()) {
-      countCache.delete(key);
-      return null;
-    }
-    return entry.total;
-  }
-
-  private writeCachedCount(key: string, total: number): void {
-    countCache.set(key, { total, expiresAt: Date.now() + COUNT_CACHE_TTL_MS });
   }
 
   /**

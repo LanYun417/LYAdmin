@@ -87,7 +87,7 @@ export default defineConfig(({ mode }) => {
            * 提升浏览器长缓存命中率（业务代码发布时不必让整包 vendor 失效）。
            * - echarts（+zrender）：图表，体量最大，独立成块
            * - vditor：富文本编辑器，独立成块
-           * - element-plus：UI 组件库，独立成块
+           * - Element Plus 由构建器按路由共享关系拆分，登录页无需加载表格和日期选择器等组件
            * - vue-vendor：vue / vue-router / pinia / @vueuse 等核心运行时，独立成块
            * - vendor：其余 node_modules（floating-ui、dayjs、lodash 等稳定小依赖）兜底
            */
@@ -95,7 +95,15 @@ export default defineConfig(({ mode }) => {
             if (!id.includes('node_modules')) return undefined;
             if (/[\\/]node_modules[\\/](echarts|zrender)[\\/]/.test(id)) return 'echarts';
             if (/[\\/]node_modules[\\/]vditor[\\/]/.test(id)) return 'vditor';
-            if (/[\\/]node_modules[\\/]element-plus[\\/]/.test(id)) return 'element-plus';
+            // 工作台也使用 dayjs。将入口单独打包，避免通知时间格式化提前加载日期选择器。
+            if (/[\\/]node_modules[\\/]dayjs[\\/]dayjs\.min\.js/.test(id)) return 'dayjs';
+            if (/[\\/]node_modules[\\/]element-plus[\\/]/.test(id)) {
+              const component =
+                id.replaceAll('\\', '/').match(/\/(?:components\/|theme-chalk\/el-)([\w-]+)/)?.[1] ?? '';
+              if (/^(date-|time-|calendar|table|pagination|tree|cascader|upload|transfer|descriptions)/.test(component))
+                return 'element-plus-data';
+              return 'element-plus';
+            }
             if (/[\\/]node_modules[\\/](vue|vue-router|pinia|@vueuse|@vue|vue-demi)[\\/]/.test(id)) {
               return 'vue-vendor';
             }

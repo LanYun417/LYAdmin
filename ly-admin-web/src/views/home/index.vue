@@ -25,7 +25,9 @@ defineOptions({ name: 'HomePage' });
 
 const userStore = useUserStore();
 
-const loading = ref(false);
+const loadingOverview = ref(true);
+const loadingTrends = ref(true);
+const loading = computed(() => loadingOverview.value || loadingTrends.value);
 /** 趋势时间范围（天），三类趋势共用 */
 const range = ref<7 | 30>(7);
 const stats = ref<DashboardStats>({
@@ -42,47 +44,41 @@ const activeUserTrend = ref<LoginTrend>({ dates: [], counts: [] });
 const distribution = ref<NameValue[]>([]);
 const roleUserCount = ref<RoleUserCount>({ names: [], counts: [] });
 
-/** 加载全部仪表盘数据；卡片与分布不随范围变化，趋势三项按当前 range 拉取 */
-async function loadData(): Promise<void> {
-  loading.value = true;
-  const days = range.value;
-  const tasks = await Promise.allSettled([
+/** 统计卡片和分布与趋势范围无关，进入页面时加载一次。 */
+async function loadOverview(): Promise<void> {
+  const [summary, actions, roles] = await Promise.allSettled([
     getDashboardStatsApi(),
-    getLoginTrendApi(days),
-    getRequestTrendApi(days),
-    getActiveUserTrendApi(days),
     getOperationDistributionApi(),
     getRoleUserCountApi(),
   ]);
-  if (tasks[0].status === 'fulfilled') {
-    stats.value = tasks[0].value;
-  }
-  if (tasks[1].status === 'fulfilled') {
-    loginTrend.value = tasks[1].value;
-  }
-  if (tasks[2].status === 'fulfilled') {
-    requestTrend.value = tasks[2].value;
-  }
-  if (tasks[3].status === 'fulfilled') {
-    activeUserTrend.value = tasks[3].value;
-  }
-  if (tasks[4].status === 'fulfilled') {
-    distribution.value = tasks[4].value;
-  }
-  if (tasks[5].status === 'fulfilled') {
-    roleUserCount.value = tasks[5].value;
-  }
-  loading.value = false;
+  if (summary.status === 'fulfilled') stats.value = summary.value;
+  if (actions.status === 'fulfilled') distribution.value = actions.value;
+  if (roles.status === 'fulfilled') roleUserCount.value = roles.value;
+  loadingOverview.value = false;
+}
+
+let requestId = 0;
+async function loadTrends(): Promise<void> {
+  const current = ++requestId;
+  const days = range.value;
+  loadingTrends.value = true;
+  const [logins, requests, users] = await Promise.allSettled([
+    getLoginTrendApi(days),
+    getRequestTrendApi(days),
+    getActiveUserTrendApi(days),
+  ]);
+  // 快速切换范围时，迟到的旧响应不能覆盖新图表。
+  if (current !== requestId) return;
+  loginTrend.value = logins.status === 'fulfilled' ? logins.value : { dates: [], counts: [] };
+  requestTrend.value = requests.status === 'fulfilled' ? requests.value : { dates: [], requests: [], errors: [] };
+  activeUserTrend.value = users.status === 'fulfilled' ? users.value : { dates: [], counts: [] };
+  loadingTrends.value = false;
 }
 
 onMounted(() => {
-  void loadData();
+  void loadOverview();
+  void loadTrends();
 });
-
-/** 趋势时间范围变化后重新拉取趋势数据 */
-function handleRangeChange(): void {
-  void loadData();
-}
 
 /** 按时段问候 */
 const greeting = computed(() => {
@@ -123,7 +119,7 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
       </div>
       <div class="flex items-center gap-2">
         <span class="text-[13px] text-muted">趋势范围</span>
-        <el-radio-group v-model="range" size="small" @change="handleRangeChange">
+        <el-radio-group v-model="range" size="small" @change="loadTrends">
           <el-radio-button :value="7">近 7 日</el-radio-button>
           <el-radio-button :value="30">近 30 日</el-radio-button>
         </el-radio-group>

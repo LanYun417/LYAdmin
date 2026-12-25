@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tenantId, withinTenant } from '../src/common/tenant/tenant-context.js';
 import { config } from '../src/common/config/config.js';
 import { LogRetentionService } from '../src/common/log/log-retention.service.js';
 import { ConfigService } from '../src/modules/config/config.service.js';
@@ -82,7 +83,7 @@ describe('数据库滚动保留', () => {
   it('启动清理各表历史积压，按时间与 id 留最新记录，保护运行中的任务', async () => {
     Object.assign(config.log.maxRows, { loginLog: 3, operationLog: 1 });
     const { db, service } = setup();
-    service.onApplicationBootstrap();
+    await service.onApplicationBootstrap();
     await service.flush();
     expect(db.httpLog.rows.map((r) => r.id)).toEqual([20n, 5n]);
     expect(db.loginLog.rows.map((r) => r.id)).toEqual([1n, 20n, 5n]);
@@ -145,10 +146,43 @@ describe('数据库滚动保留', () => {
     expect(db.loginLog.findFirst).toHaveBeenCalledTimes(2);
   });
 
+  it('企业手动清理只接管当前空间的任务，其他企业的写入仍会处理', async () => {
+    const { db, service } = setup();
+    const scope = (id: bigint) => ({ id, name: 'test', code: String(id), features: [], epoch: '1.1' });
+    const seen: bigint[] = [];
+    db.httpLog.findFirst.mockImplementation(async () => {
+      seen.push(tenantId());
+      return null;
+    });
+    await withinTenant(scope(1n), () => service.written('httpLog'));
+    await withinTenant(scope(2n), () => service.written('httpLog'));
+    await withinTenant(scope(1n), () => service.cleanExpiredLogs());
+    expect(seen).toEqual([1n]);
+    await service.flush();
+    expect(seen).toEqual([1n, 2n]);
+    await service.onModuleDestroy();
+  });
+
+  it('定时维护跳过出错的企业，其他企业继续清理并在结束后报告错误', async () => {
+    const { db, service } = setup();
+    const rows = [1n, 2n, 3n].map((id) => ({ id, name: 'test', code: String(id), version: 1, features: 'logs' }));
+    Object.assign(db, { tenant: { findMany: async () => rows } });
+    const visited: bigint[] = [];
+    db.httpLog.findMany.mockImplementation(async () => {
+      visited.push(tenantId());
+      if (tenantId() === 1n) throw new Error('temporary');
+      return [];
+    });
+    db.httpLog.findFirst.mockResolvedValue(null);
+    await expect(service.cleanExpiredLogs()).rejects.toBeInstanceOf(AggregateError);
+    expect(visited).toEqual([0n, 1n, 2n, 3n]);
+    await service.onModuleDestroy();
+  });
+
   it('某张表清理失败不影响其他表，下一轮重试', async () => {
     const { db, service } = setup();
     db.httpLog.findFirst.mockRejectedValueOnce(new Error('temporary'));
-    service.onApplicationBootstrap();
+    await service.onApplicationBootstrap();
     await service.flush();
     expect(db.operationLog.rows).toHaveLength(2);
     expect(db.httpLog.rows).toHaveLength(4);
@@ -160,7 +194,7 @@ describe('数据库滚动保留', () => {
   it('关闭数据库保留清理后不自动删除，手动清理也不会删除', async () => {
     Object.assign(config.log, { retentionEnabled: false });
     const { db, service } = setup();
-    service.onApplicationBootstrap();
+    await service.onApplicationBootstrap();
     service.written('httpLog');
     await service.cleanExpiredLogs();
     await service.onModuleDestroy();
