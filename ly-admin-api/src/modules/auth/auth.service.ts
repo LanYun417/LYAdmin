@@ -10,6 +10,7 @@ import { ERROR_MESSAGE, LogResult, Status } from '../../common/config/constants.
 import { config } from '../../common/config/config.js';
 import { lookupDeptName } from '../../common/utils/dept-lookup.js';
 import { IpRegionService } from '../../common/ip/ip-region.service.js';
+import { LogRetentionService } from '../../common/log/log-retention.service.js';
 import { JwtService } from '../../common/auth/jwt.service.js';
 import { SessionService } from '../../common/auth/session.service.js';
 import { TokenBlacklistService } from '../../common/auth/token-blacklist.service.js';
@@ -113,6 +114,7 @@ export class AuthService {
     private readonly noticeService: NoticeService,
     private readonly mfaService: MfaService,
     private readonly ldapService: LdapService,
+    private readonly retention: LogRetentionService,
   ) {}
 
   /** 将用户记录转换为对外简要信息。 */
@@ -178,6 +180,7 @@ export class AuthService {
           loginAt: new Date(),
         },
       });
+      this.retention.written('loginLog');
     } catch (error) {
       this.logger.error(`[AuthService] 写入登录日志失败: ${error instanceof Error ? error.message : String(error)}`);
     }

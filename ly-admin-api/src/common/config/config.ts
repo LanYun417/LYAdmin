@@ -17,8 +17,23 @@ import { secretsEncryptionAvailable } from '../crypto/secret-box.js';
 export { ROOT_DIR } from './env-parse.js';
 
 /** 日志根目录（绝对路径）。 */
-/** 日志根目录（绝对路径）。 */
 const LOG_DIR = path.resolve(ROOT_DIR, process.env.LOG_DIR ?? 'logs');
+
+/** 容量配置会触发删除，禁止把空串、0、负数或小数解释成清空。 */
+function logLimit(name: string, fallback: number): number {
+  const max = 2_147_483_647;
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (Number.isSafeInteger(value) && value > 0 && value <= max) return value;
+  throw new Error(`[LogRetention] ${name} 必须是 1 到 ${max} 之间的整数`);
+}
+
+const LOG_FILE_BYTES = logLimit('LOG_FILE_MAX_SIZE_MB', 100) * 1024 ** 2;
+const LOG_TOTAL_BYTES = logLimit('LOG_TOTAL_MAX_SIZE_MB', 2048) * 1024 ** 2;
+if (LOG_TOTAL_BYTES < LOG_FILE_BYTES) {
+  throw new Error('[LogRetention] LOG_TOTAL_MAX_SIZE_MB 不能小于 LOG_FILE_MAX_SIZE_MB');
+}
 
 /**
  * 口令长度边界：先夹下限（6~32），再让上限不小于下限——
@@ -220,6 +235,15 @@ export const config = {
   /** 日志系统配置（按天分文件 + 定时归档） */
   log: {
     dir: LOG_DIR,
+    fileMaxBytes: LOG_FILE_BYTES,
+    totalMaxBytes: LOG_TOTAL_BYTES,
+    httpQueueMaxSize: logLimit('LOG_HTTP_QUEUE_MAX_SIZE', 5000),
+    maxRows: {
+      httpLog: logLimit('LOG_HTTP_MAX_ROWS', 50_000),
+      operationLog: logLimit('LOG_OPERATION_MAX_ROWS', 50_000),
+      loginLog: logLimit('LOG_LOGIN_MAX_ROWS', 50_000),
+      taskLog: logLimit('LOG_TASK_MAX_ROWS', 50_000),
+    },
     /** 归档根目录（绝对路径），默认 <logDir>/archive */
     archiveDir: path.resolve(
       ROOT_DIR,

@@ -78,7 +78,7 @@ export function cronOf(schedule: TaskSchedule): string {
 export interface TaskDeps {
   /** 日志归档（FileLoggerService.archiveYesterday） */
   archiveLogs: () => Promise<void>;
-  /** 清理过期数据库日志（FileLoggerService.cleanExpiredLogs） */
+  /** 清理过期或超量的数据库日志 */
   cleanLogs: () => Promise<void>;
   /** 缩略图缓存清理（ImageScaleService.sweep） */
   sweepImageCache: () => Promise<void>;
@@ -111,7 +111,7 @@ export function buildTaskRegistry(): TaskRegistryItem[] {
     {
       name: 'log-archive',
       title: '日志归档',
-      description: '将前一日的应用/错误/访问/慢 SQL 日志打包为 tar.gz 存入归档目录，并按配置删除源文件。',
+      description: '将前一日的应用、错误、访问和慢 SQL 日志及分片打包归档，按总容量清理旧文件。',
       schedule: { kind: 'daily', hour: config.log.archiveHour, minute: config.log.archiveMinute },
       enabled: true,
       create: (deps) => async () => {
@@ -121,7 +121,7 @@ export function buildTaskRegistry(): TaskRegistryItem[] {
     {
       name: 'log-retention',
       title: '日志保留清理',
-      description: '按保留天数分批删除过期的 HTTP 访问日志、操作日志与登录日志。',
+      description: '按保留天数和各表条数上限分批删除旧日志，任务执行记录只限制已结束的条数。',
       schedule: { kind: 'daily', hour: config.log.retentionHour, minute: config.log.retentionMinute },
       enabled: config.log.retentionEnabled,
       create: (deps) => async () => {

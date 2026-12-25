@@ -1,30 +1,17 @@
-/**
- * 文件日志服务。
- * 模块职责：按天分文件写入 JSON Lines 日志，并提供日志归档与保留期清理能力。
- *
- * 目录结构：
- * - <logDir>/app-YYYY-MM-DD.log      应用日志
- * - <logDir>/error-YYYY-MM-DD.log    错误日志
- * - <logDir>/access-YYYY-MM-DD.log   HTTP 访问日志
- * - <logDir>/db-YYYY-MM-DD.log       慢 SQL 日志
- * - <logDir>/archive/YYYY-MM-DD/     归档后的历史日志
- *
- * ⚠️ 归档与保留清理的**调度**已收编到 TaskModule（见 src/modules/task/），
- * 本服务只负责「怎么做」，不再自带 setInterval 定时器——否则同一件事会有两套调度，
- * 出现重复执行且无法在管理端统一观察。此处保留 archiveYesterday / cleanExpiredLogs 为 public，
- * 供 TaskService 调用。
- */
+/** 按日期与大小滚动写入 JSON Lines，归档由 TaskModule 调度。 */
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { createWriteStream, existsSync, mkdirSync, type WriteStream } from 'node:fs';
-import { createReadStream, promises as fsp } from 'node:fs';
+import { promises as fsp } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import dayjs from 'dayjs';
 import { config } from '../config/config.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { LogFileStore, type LogKind, type LogLine } from './log-file-store.js';
 
-/** 日志类型。 */
-export type LogKind = 'app' | 'error' | 'access' | 'db';
+export type { LogKind } from './log-file-store.js';
+
+const MAX_PENDING_BYTES = 4 * 1024 ** 2;
+const FLUSH_MS = 25;
 
 /**
  * 拼 tar 归档参数。
@@ -47,19 +34,26 @@ export function buildArchiveArgs(params: {
   names: string[];
   platform?: string;
 }): string[] {
-  const localFlag = (params.platform ?? process.platform) === 'win32' ? ['--force-local'] : [];
+  const localFlag =
+    (params.platform ?? process.platform) === 'win32' && path.win32.isAbsolute(params.tarPath) ? ['--force-local'] : [];
   return [...localFlag, '-czf', params.tarPath, '-C', params.workDir, ...params.names];
 }
 
 @Injectable()
 export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(FileLoggerService.name);
-  private readonly streams = new Map<string, WriteStream>();
+  private readonly store = new LogFileStore(config.log);
+  private lines: LogLine[] = [];
+  private buffered = 0;
+  private dropped = 0;
+  private timer?: NodeJS.Timeout;
+  private pending: Promise<void> = Promise.resolve();
+  private stopped = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
-  onModuleInit(): void {
-    this.ensureDirs();
+  async onModuleInit(): Promise<void> {
+    await this.store.init();
     this.subscribeSlowSql();
   }
 
@@ -78,49 +72,66 @@ export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  onModuleDestroy(): void {
-    this.streams.forEach((stream) => stream.end());
-    this.streams.clear();
+  async onModuleDestroy(): Promise<void> {
+    this.stopped = true;
+    await this.flush();
   }
 
-  /** 确保日志目录存在。 */
-  private ensureDirs(): void {
-    for (const dir of [config.log.dir, config.log.archiveDir]) {
-      if (!existsSync(dir)) {
-        mkdirSync(dir, { recursive: true });
-      }
-    }
+  /** 串行处理文件状态变更。一次失败不会阻塞后续批次。 */
+  private serialize<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.pending.then(action);
+    this.pending = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
   }
 
-  /** 取某类日志当天的文件路径。 */
-  private filePath(kind: LogKind, date?: Date): string {
-    const day = dayjs(date).format('YYYY-MM-DD');
-    return path.join(config.log.dir, `${kind}-${day}.log`);
-  }
-
-  /** 懒加载写入流（按 类型+日期 缓存）。 */
-  private getStream(kind: LogKind): WriteStream {
-    const filePath = this.filePath(kind);
-    let stream = this.streams.get(filePath);
-    if (!stream) {
-      stream = createWriteStream(filePath, { flags: 'a' });
-      stream.on('error', (err: unknown) => {
-        this.logger.error(`[FileLogger] 写入 ${filePath} 失败: ${err instanceof Error ? err.message : String(err)}`);
-      });
-      this.streams.set(filePath, stream);
-    }
-    return stream;
-  }
-
-  /** 写入一条 JSON Lines 日志。 */
+  /** 小批写入，限制排队中与写入中的字节数，防止磁盘变慢时内存持续增长。 */
   write(kind: LogKind, payload: Record<string, unknown>): void {
+    if (this.stopped) return;
     try {
-      this.ensureDirs();
-      const line = `${JSON.stringify({ time: new Date().toISOString(), ...payload })}\n`;
-      this.getStream(kind).write(line);
+      const now = new Date();
+      let text = JSON.stringify({ time: now.toISOString(), ...payload }) + '\n';
+      let bytes = Buffer.byteLength(text);
+      if (bytes > Math.min(config.log.fileMaxBytes, MAX_PENDING_BYTES)) {
+        text = JSON.stringify({ time: now.toISOString(), truncated: true, originalBytes: bytes }) + '\n';
+        bytes = Buffer.byteLength(text);
+      }
+      if (this.buffered + bytes > MAX_PENDING_BYTES) {
+        this.dropped++;
+        return;
+      }
+      this.lines.push({ kind, day: dayjs(now).format('YYYY-MM-DD'), text, bytes });
+      this.buffered += bytes;
+      if (!this.timer) {
+        this.timer = setTimeout(() => void this.flush(), FLUSH_MS);
+        this.timer.unref();
+      }
     } catch (error) {
-      this.logger.error(`[FileLogger] 写日志失败: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(`[FileLogger] 序列化失败: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  flush(): Promise<void> {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = undefined;
+    if (this.lines.length === 0) return this.pending;
+    const batch = this.lines;
+    this.lines = [];
+    return this.serialize(async () => {
+      try {
+        await this.store.append(batch);
+      } catch (error) {
+        this.logger.error(`[FileLogger] 写入失败: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        for (const line of batch) this.buffered -= line.bytes;
+        if (this.dropped) {
+          this.logger.warn(`[FileLogger] 写入积压，已跳过 ${this.dropped} 条文件日志`);
+          this.dropped = 0;
+        }
+      }
+    });
   }
 
   /** 写应用日志。 */
@@ -143,44 +154,41 @@ export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
     this.write('db', { sql: sql.slice(0, 4000), duration: durationMs, threshold: config.log.slowSqlMs });
   }
 
-  /* --------------------------- 归档 --------------------------- */
-
-  /**
-   * 归档昨日日志：把昨日各类型 .log 用 tar 打包到 archive/日期/ 下，
-   * 默认归档后删除源文件（LOG_ARCHIVE_KEEP_SOURCE=true 时保留）。
-   *
-   * 由 TaskModule 的「日志归档」任务按 cron 调用，不自带定时器。
-   */
+  /** 归档前先排空昨日写入，打包期间允许继续写今天的日志。 */
   async archiveYesterday(): Promise<void> {
     const yesterday = dayjs().subtract(1, 'day').format('YYYY-MM-DD');
-
-    const kinds: LogKind[] = ['app', 'error', 'access', 'db'];
-    const targets: string[] = [];
-    for (const kind of kinds) {
-      const filePath = path.join(config.log.dir, `${kind}-${yesterday}.log`);
-      if (existsSync(filePath)) {
-        targets.push(filePath);
-      }
-    }
-    // 空跑直接返回：连日期目录都不建（任务每天执行，建一堆空目录只会污染 logs/archive）
-    if (targets.length === 0) {
-      return;
-    }
-
+    await this.flush();
+    const targets = await this.serialize(() => this.store.beginArchive(yesterday));
+    if (!targets.length) return;
     const archiveDir = path.join(config.log.archiveDir, yesterday);
-    if (!existsSync(archiveDir)) {
-      mkdirSync(archiveDir, { recursive: true });
-    }
-
     const tarPath = path.join(archiveDir, `${yesterday}.tar.gz`);
+    const tempPath = `${tarPath}.${process.pid}.tmp`;
+    let complete = false;
+    try {
+      await fsp.mkdir(archiveDir, { recursive: true });
+      // 归档名相对 cwd，无 Windows 盘符，兼容 GNU tar 和系统自带的 bsdtar。
+      await this.pack(archiveDir, path.basename(tempPath), targets);
+      await fsp.rename(tempPath, tarPath);
+      complete = true;
+    } finally {
+      if (!complete) await fsp.unlink(tempPath).catch(() => undefined);
+      await this.serialize(() =>
+        this.store.finishArchive(yesterday, targets, complete ? tarPath : undefined, config.log.keepSourceAfterArchive),
+      );
+    }
+    this.info('日志归档完成', { date: yesterday, archive: tarPath });
+  }
+
+  private async pack(archiveDir: string, name: string, targets: string[]): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const child = spawn(
         config.log.tarBin,
         buildArchiveArgs({
-          tarPath,
+          tarPath: name,
           workDir: config.log.dir,
           names: targets.map((t) => path.basename(t)),
         }),
+        { cwd: archiveDir },
       );
       let stderr = '';
       child.stderr.on('data', (chunk: Buffer) => {
@@ -203,101 +211,17 @@ export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
         reject(error);
       });
     });
-
-    if (!config.log.keepSourceAfterArchive) {
-      for (const target of targets) {
-        await fsp.unlink(target).catch(() => undefined);
-      }
-      this.info('日志归档完成', { date: yesterday, archive: tarPath });
-    }
   }
 
-  /* --------------------------- 保留清理 --------------------------- */
-
-  /**
-   * 按保留天数分批 DELETE 清理过期数据库日志。
-   *
-   * 分批是为避免单条大 DELETE 长时间锁表（InnoDB 会锁住扫描到的行）。
-   *
-   * 由 TaskModule 的「日志保留清理」任务按 cron 调用，不自带定时器。
-   */
-  async cleanExpiredLogs(): Promise<void> {
-    if (!config.log.retentionEnabled) {
-      return;
-    }
-    const BATCH = 1000;
-    const dayMs = 24 * 60 * 60 * 1000;
-
-    // HTTP 访问日志
-    const httpCutoff = new Date(Date.now() - config.log.httpLogRetentionDays * dayMs);
-    for (;;) {
-      const rows = await this.prisma.httpLog.findMany({
-        where: { time: { lt: httpCutoff } },
-        select: { id: true },
-        take: BATCH,
-      });
-      if (rows.length === 0) {
-        break;
-      }
-      await this.prisma.httpLog.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
-      if (rows.length < BATCH) {
-        break;
-      }
-    }
-
-    // 操作日志
-    const opCutoff = new Date(Date.now() - config.log.operationLogRetentionDays * dayMs);
-    for (;;) {
-      const rows = await this.prisma.operationLog.findMany({
-        where: { createdAt: { lt: opCutoff } },
-        select: { id: true },
-        take: BATCH,
-      });
-      if (rows.length === 0) {
-        break;
-      }
-      await this.prisma.operationLog.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
-      if (rows.length < BATCH) {
-        break;
-      }
-    }
-
-    // 登录日志
-    const loginCutoff = new Date(Date.now() - config.log.loginLogRetentionDays * dayMs);
-    for (;;) {
-      const rows = await this.prisma.loginLog.findMany({
-        where: { loginAt: { lt: loginCutoff } },
-        select: { id: true },
-        take: BATCH,
-      });
-      if (rows.length === 0) {
-        break;
-      }
-      await this.prisma.loginLog.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
-      if (rows.length < BATCH) {
-        break;
-      }
-    }
-
-    this.info('日志保留清理完成', {
-      httpDays: config.log.httpLogRetentionDays,
-      operationDays: config.log.operationLogRetentionDays,
-      loginDays: config.log.loginLogRetentionDays,
-    });
-  }
-
-  /** 读取指定日志文件内容（供调试/导出使用）。 */
+  /** 读取当日尚未归档或淘汰的全部分片，按写入顺序拼接。 */
   async readLogFile(kind: LogKind, date: Date): Promise<string> {
-    const filePath = this.filePath(kind, date);
-    if (!existsSync(filePath)) {
-      return '';
-    }
-    return new Promise<string>((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      const stream = createReadStream(filePath);
-      stream.on('data', (chunk: string | Buffer) => chunks.push(Buffer.from(chunk)));
-      stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
-      stream.on('error', reject);
+    await this.flush();
+    return this.serialize(async () => {
+      await this.store.init();
+      const parts = this.store.parts(dayjs(date).format('YYYY-MM-DD'), kind);
+      const chunks: string[] = [];
+      for (const part of parts) chunks.push(await fsp.readFile(part.file, 'utf8'));
+      return chunks.join('');
     });
   }
 }

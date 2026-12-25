@@ -418,15 +418,22 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 | `UPLOAD_ALLOWED_REFERERS`           | `http://localhost:5173` | 防盗链 Referer 白名单（逗号分隔；同源部署无需配置）                                                                                  |
 | `CORS_ORIGIN`                       | `http://localhost:5173` | 允许的跨域来源                                                                                                                       |
 | `LOG_DIR`                           | `logs`                  | 日志目录                                                                                                                             |
+| `LOG_FILE_MAX_SIZE_MB`              | `100`                   | 单个原始日志文件的大小上限（MiB），达到上限后按序号分片                                                                              |
+| `LOG_TOTAL_MAX_SIZE_MB`             | `2048`                  | 应用管理的原始日志和压缩归档总容量（MiB），超限先删最旧文件                                                                          |
 | `LOG_ARCHIVE_DIR`                   | `logs/archive`          | 归档根目录（默认 `<LOG_DIR>/archive`）                                                                                               |
 | `LOG_ARCHIVE_HOUR/MINUTE`           | `0` / `5`               | 日志归档时刻（本地时间）                                                                                                             |
 | `LOG_ARCHIVE_KEEP_SOURCE`           | `false`                 | 归档后是否保留源 `.log`                                                                                                              |
 | `LOG_SLOW_SQL_MS`                   | `200`                   | 慢 SQL 阈值（ms）                                                                                                                    |
+| `LOG_HTTP_QUEUE_MAX_SIZE`           | `5000`                  | HTTP 日志内存队列上限，满时淘汰最早的待写记录                                                                                        |
+| `LOG_HTTP_MAX_ROWS`                 | `50000`                 | HTTP 访问日志最大保留条数                                                                                                            |
+| `LOG_OPERATION_MAX_ROWS`            | `50000`                 | 操作日志最大保留条数                                                                                                                 |
+| `LOG_LOGIN_MAX_ROWS`                | `50000`                 | 登录日志最大保留条数                                                                                                                 |
+| `LOG_TASK_MAX_ROWS`                 | `50000`                 | 已结束任务的执行日志最大保留条数，运行中的记录另计                                                                                   |
 | `LOG_HTTP_RETENTION_DAYS`           | `7`                     | HTTP 访问日志保留天数                                                                                                                |
 | `LOG_OPERATION_RETENTION_DAYS`      | `180`                   | 操作日志保留天数                                                                                                                     |
 | `LOG_LOGIN_RETENTION_DAYS`          | `180`                   | 登录日志保留天数                                                                                                                     |
 | `LOG_RETENTION_HOUR/MINUTE`         | `0` / `10`              | 保留清理触发时刻                                                                                                                     |
-| `LOG_RETENTION_ENABLED`             | `true`                  | 是否启用日志保留清理                                                                                                                 |
+| `LOG_RETENTION_ENABLED`             | `true`                  | 数据库按天数及条数清理总开关，文件容量控制独立生效                                                                                   |
 | `TAR_BIN`                           | `tar`                   | 自定义 tar 可执行文件（默认取 PATH）                                                                                                 |
 | `IP2REGION_DB_PATH`                 | `data/ip2region_v4.xdb` | IP 归属地离线库路径（文件缺失时静默降级为空串）                                                                                      |
 | `REDIS_HOST` / `REDIS_PORT`         | `127.0.0.1` / `6379`    | Redis 地址（留空 `REDIS_HOST` 即视为不启用）                                                                                         |
@@ -436,6 +443,11 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 | `CSP_POLICY`                        | 空                      | Content-Security-Policy 内容；留空不下发（SPA 需按实际配置）                                                                         |
 | `APP_VERSION` / `GIT_COMMIT`        | `dev` / 空              | 版本与提交号，出现在 `/api` 与 `/api/health/live` 响应里                                                                             |
 | `NET_DEV_PATH`                      | 空                      | 网卡计数文件路径覆盖（默认 Linux 读 `/proc/net/dev`）。用于非 Linux 集成测试，或容器使用 host 网络命名空间时指向挂载进来的宿主机文件 |
+
+**升级提示**　文件和数据库的容量限制默认启用。调低上限或首次升级前，请先导出需要长期保留的审计记录。
+启动时会检查历史数据。入库成功后按表合并 10 秒内的检查，按时间和主键保留最新记录，每批最多删 1000 条。
+写入高峰或清理积压时允许短暂超额。每日任务仍按天数清理 HTTP、操作、登录日志，任一条件满足就会淘汰。
+容量和条数配置须为正整数，总容量不得小于单文件上限。详见[日志与可观测](./knowledge/后端开发规范/09-日志与可观测.md)。
 
 ### 前端 `ly-admin-web/.env.development` / `.env.production`
 

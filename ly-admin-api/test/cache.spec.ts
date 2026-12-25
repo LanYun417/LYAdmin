@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthCacheService } from '../src/common/auth/auth-cache.service.js';
 import { DataScopeService } from '../src/common/auth/data-scope.service.js';
 import { HttpLogQueueService } from '../src/common/log/http-log-queue.service.js';
+import { config } from '../src/common/config/config.js';
 
 /** 构造一条满足 createMany 形状的访问日志（仅测试用，字段值不参与断言）。 */
 function httpLogRecord() {
@@ -20,13 +21,33 @@ function httpLogRecord() {
     query: {},
     reqBody: null,
     resBody: null,
-  } as never;
+  };
 }
 
 describe('HttpLogQueueService', () => {
+  it('数据库慢时每批最多写 50 条，队列满后保留最新记录并在退出时排空', async () => {
+    const original = config.log.httpQueueMaxSize;
+    Object.assign(config.log, { httpQueueMaxSize: 51 });
+    try {
+      const batches: number[][] = [];
+      const createMany = async ({ data }: { data: { duration: number }[] }) => {
+        batches.push(data.map((r) => r.duration));
+        return { count: data.length };
+      };
+      const service = new HttpLogQueueService({ httpLog: { createMany } } as never, { written: vi.fn() } as never);
+      for (let i = 0; i < 120; i++) service.enqueue({ ...httpLogRecord(), duration: i });
+      await service.onModuleDestroy();
+      expect(batches.map((b) => b.length)).toEqual([50, 50, 1]);
+      expect(batches[1][0]).toBe(69);
+      expect(batches[2]).toEqual([119]);
+    } finally {
+      Object.assign(config.log, { httpQueueMaxSize: original });
+    }
+  });
   it('合并多次 enqueue，flush 时一次 createMany 写入', async () => {
     const createMany = vi.fn().mockResolvedValue({ count: 2 });
-    const service = new HttpLogQueueService({ httpLog: { createMany } } as never);
+    const written = vi.fn();
+    const service = new HttpLogQueueService({ httpLog: { createMany } } as never, { written } as never);
 
     service.enqueue(httpLogRecord());
     service.enqueue(httpLogRecord());
@@ -35,13 +56,14 @@ describe('HttpLogQueueService', () => {
     await service.flush();
     expect(createMany).toHaveBeenCalledTimes(1);
     expect(createMany.mock.calls[0][0].data).toHaveLength(2);
+    expect(written).toHaveBeenCalledWith('httpLog');
 
     await service.onModuleDestroy();
   });
 
   it('达到阈值立即刷盘', async () => {
     const createMany = vi.fn().mockResolvedValue({ count: 50 });
-    const service = new HttpLogQueueService({ httpLog: { createMany } } as never);
+    const service = new HttpLogQueueService({ httpLog: { createMany } } as never, { written: vi.fn() } as never);
 
     for (let i = 0; i < 50; i += 1) {
       service.enqueue(httpLogRecord());

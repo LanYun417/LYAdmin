@@ -18,6 +18,7 @@ import { TaskRunStatus, TaskTrigger } from '../../common/config/constants.js';
 import { AppException } from '../../common/exception/app.exception.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { FileLoggerService } from '../../common/log/file-logger.service.js';
+import { LogRetentionService } from '../../common/log/log-retention.service.js';
 import { ImageScaleService } from '../../common/file/file-guards.js';
 import { ChunkUploadService } from '../files/chunk-upload.service.js';
 import { ExportTaskService } from '../export/export-task.service.js';
@@ -120,12 +121,16 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
     private readonly imageScale: ImageScaleService,
     private readonly chunkUploadService: ChunkUploadService,
     private readonly exportTaskService: ExportTaskService,
+    private readonly retention: LogRetentionService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     this.deps = {
       archiveLogs: () => this.fileLogger.archiveYesterday(),
-      cleanLogs: () => this.fileLogger.cleanExpiredLogs(),
+      cleanLogs: async () => {
+        await this.retention.cleanExpiredLogs();
+        this.fileLogger.info('日志保留清理完成');
+      },
       sweepImageCache: async () => {
         await this.imageScale.sweep();
       },
@@ -353,6 +358,7 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
         where: { id },
         data: { status, finishedAt, duration: durationMs, errorMessage },
       });
+      this.retention.written('taskLog');
     } catch (error) {
       this.logger.error(`[Task] 写入执行记录终态失败: ${error instanceof Error ? error.message : String(error)}`);
     }
