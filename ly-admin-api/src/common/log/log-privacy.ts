@@ -5,11 +5,11 @@ export function auditPath(url: string): string {
 
 /** 这些接口会传递登录凭据或一次性展示的资料，只记录操作人、动作、结果等元数据。 */
 export function metadataOnly(path: string): boolean {
-  return /^\/api\/(?:auth|mfa|sso|ldap|api-keys?|sse|profile\/password|users\/import)(?:\/|$)/i.test(path);
+  return /^\/api\/(?:auth|mfa|sso|ldap|api-keys?|open\/keys|sse|profile\/password|users\/import)(?:\/|$)/i.test(path);
 }
 
 export function isSensitiveField(name: string): boolean {
-  return /password|pwd|pass|token|secret|authorization|credential|cookie|userRoster|apiKey|otp|recovery|captchaCode|verificationCode/i.test(
+  return /password|pwd|pass|token|secret|authorization|credential|cookie|userRoster|apiKey|otp|recovery|captchaCode|verificationCode|^key$/i.test(
     name.replace(/[-_]/g, ''),
   );
 }

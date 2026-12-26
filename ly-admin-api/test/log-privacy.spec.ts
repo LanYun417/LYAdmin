@@ -15,6 +15,8 @@ describe('日志采集范围', () => {
     '/api/profile/password',
     '/api/users/import/list',
     '/api/sse/stream',
+    '/api/open/keys',
+    '/api/open/keys/12',
   ])('%s 仅采集审计元数据', (path) => {
     expect(metadataOnly(path)).toBe(true);
   });
@@ -32,6 +34,8 @@ describe('日志采集范围', () => {
     ]) {
       expect(isSensitiveField(field)).toBe(true);
     }
-    for (const field of ['roleCode', 'action', 'statusCode', 'duration']) expect(isSensitiveField(field)).toBe(false);
+    expect(isSensitiveField('key')).toBe(true);
+    for (const field of ['roleCode', 'action', 'statusCode', 'duration', 'configKey', 'keyword'])
+      expect(isSensitiveField(field)).toBe(false);
   });
 });
