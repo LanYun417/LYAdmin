@@ -8,9 +8,14 @@ import type { SysConfigItem } from '@/types/api';
 import TablePage from '@/components/TablePage/index.vue';
 import ConfigForm from './components/ConfigForm.vue';
 
-import { hasPermission } from '@/utils/permission';
+import { hasPermission, hasRole } from '@/utils/permission';
+import { useUserStore } from '@/store/modules/user';
+import { fileLimitKind, logLimitUnit } from './logLimits';
 
 defineOptions({ name: 'SystemConfig' });
+
+const user = useUserStore();
+const platformAdmin = computed(() => !user.tenant && user.userInfo?.username === 'admin' && hasRole('super_admin'));
 
 const { loading, list, total, query, search, reset, getList, changePage, changePageSize } = useTable(
   (p) =>
@@ -88,7 +93,9 @@ function handleFormSuccess(): void {
 
       <el-table-column prop="configName" label="参数名称" min-width="160" show-overflow-tooltip />
       <el-table-column prop="configKey" label="参数键名" min-width="220" show-overflow-tooltip />
-      <el-table-column prop="configValue" label="参数值" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="configValue" label="参数值" min-width="140" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.configValue }} {{ logLimitUnit(row.configKey) }}</template>
+      </el-table-column>
       <el-table-column label="内置" width="80" align="center">
         <template #default="{ row }">
           <el-tag :type="row.systemFlag === 1 ? 'warning' : 'info'" size="small">
@@ -105,7 +112,9 @@ function handleFormSuccess(): void {
       >
         <template #default="{ row }">
           <div class="table-action">
+            <span v-if="fileLimitKind(row.configKey) && !platformAdmin" class="text-muted">仅平台管理员</span>
             <el-button
+              v-else
               v-permission="'system:config:edit'"
               type="primary"
               link

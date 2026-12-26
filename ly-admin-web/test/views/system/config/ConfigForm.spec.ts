@@ -10,8 +10,8 @@ const { detail, update, confirm } = vi.hoisted(() => ({
 vi.mock('@/api/config', () => ({ getConfigDetailApi: detail, updateConfigApi: update, createConfigApi: vi.fn() }));
 vi.mock('@/utils/element', () => ({ ElMessage: { success: vi.fn() }, ElMessageBox: { confirm } }));
 
-async function edit(configKey: string) {
-  detail.mockResolvedValue({ configKey, configValue: '50000', configName: '测试参数' });
+async function edit(configKey: string, configValue = '50000') {
+  detail.mockResolvedValue({ configKey, configValue, configName: '测试参数' });
   const wrapper = mount(ConfigForm, {
     props: { modelValue: false, configId: 8 },
     global: {
@@ -22,6 +22,7 @@ async function edit(configKey: string) {
           template: '<div><slot /></div>',
         },
         ElFormItem: { template: '<div><slot /></div>' },
+        ElAlert: true,
         ElInput: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
@@ -40,6 +41,24 @@ async function edit(configKey: string) {
 beforeEach(() => vi.resetAllMocks());
 
 describe('参数管理', () => {
+  it.each([
+    ['sys.log.file.maxSizeMiB', '100', '50', '已有文件不会重新切分'],
+    ['sys.log.file.totalMaxSizeMiB', '2048', '1024', '删除最旧的日志文件和压缩归档'],
+  ])('%s 按 MiB 校验并展示对应的缩容影响', async (key, previousValue, configValue, impact) => {
+    const { wrapper, validate, submit } = await edit(key, previousValue);
+    expect(wrapper.text()).toContain('MiB');
+    const callback = vi.fn();
+    validate({}, '1.5', callback);
+    expect(callback).toHaveBeenCalledWith(expect.any(Error));
+    await wrapper.findAll('input')[2].setValue(configValue);
+    confirm.mockRejectedValueOnce('cancel');
+    await expect(submit()).rejects.toBe('cancel');
+    expect(confirm.mock.calls[0][0]).toContain(impact);
+    expect(update).not.toHaveBeenCalled();
+    await submit();
+    expect(update).toHaveBeenCalledWith(8, expect.objectContaining({ previousValue, configValue }));
+  });
+
   it.each(['http', 'operation', 'login', 'task'])('%s 日志上限按条数校验', async (key) => {
     const { wrapper, validate } = await edit(`sys.log.${key}.maxRows`);
     expect(wrapper.text()).toContain('条');

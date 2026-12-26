@@ -2767,6 +2767,14 @@ export const API_DOCS: ApiDocGroup[] = [
             "example": "1"
           },
           {
+            "name": "previousValue",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "编辑日志文件容量时回传打开表单时的值，防止覆盖其他窗口刚保存的设置。",
+            "example": "示例值"
+          },
+          {
             "name": "configName",
             "in": "body",
             "type": "string",
@@ -2792,11 +2800,12 @@ export const API_DOCS: ApiDocGroup[] = [
           }
         ],
         "examples": {
-          "curl": "curl -X PUT \"http://localhost:3100/api/configs/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"configName\": \"示例参数\",\n      \"configValue\": \"示例值\",\n      \"remark\": \"示例备注\"\n    }'",
+          "curl": "curl -X PUT \"http://localhost:3100/api/configs/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"previousValue\": \"示例值\",\n      \"configName\": \"示例参数\",\n      \"configValue\": \"示例值\",\n      \"remark\": \"示例备注\"\n    }'",
           "pathParams": {
             "id": "1"
           },
           "requestBody": {
+            "previousValue": "示例值",
             "configName": "示例参数",
             "configValue": "示例值",
             "remark": "示例备注"

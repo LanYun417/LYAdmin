@@ -4,7 +4,7 @@ import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy }
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { config } from '../config/config.js';
 import { TaskRunStatus } from '../config/constants.js';
-import { LOG_ROW_LIMITS, LOG_TABLES, parseLogRowLimit, type LogTable } from './log-row-limits.js';
+import { LOG_ROW_LIMITS, LOG_TABLES, parseLogLimit, type LogTable } from './log-limits.js';
 
 const BATCH = 1000;
 const CHECK_INTERVAL_MS = 10_000;
@@ -112,7 +112,7 @@ export class LogRetentionService implements OnApplicationBootstrap, OnModuleDest
     const { configKey } = LOG_ROW_LIMITS[table];
     const row = await this.prisma.sysConfig.findFirst({ where: { configKey }, select: { configValue: true } });
     if (!row) return config.log.maxRows[table];
-    const limit = parseLogRowLimit(row.configValue);
+    const limit = parseLogLimit(row.configValue);
     if (limit === null) throw new Error(`系统参数 ${configKey} 无效，请在参数管理中设置正整数`);
     return limit;
   }

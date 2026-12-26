@@ -10,12 +10,10 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import { CurrentUser, type AuthenticatedRequest } from '../../common/auth/auth.guard.js';
+import { CurrentUser, isPlatformAdmin, type AuthenticatedRequest } from '../../common/auth/auth.guard.js';
 import type { AuthUserContext } from '../../common/types.js';
-import { SUPER_ADMIN_ROLE } from '../../common/config/constants.js';
 import { IdParamDto } from '../../common/dto/id-param.dto.js';
 import { OperationLog } from '../../common/log/operation-log.decorator.js';
-import { tenantId } from '../../common/tenant/tenant-context.js';
 import { SseService } from '../sse/sse.service.js';
 import { TenantsService } from './tenants.service.js';
 import { CreateTenantDto, TenantModeDto, TenantSettingsDto } from './tenants.dto.js';
@@ -24,15 +22,7 @@ import { CreateTenantDto, TenantModeDto, TenantSettingsDto } from './tenants.dto
 export class PlatformAdminGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    return (
-      tenantId() === 0n &&
-      !!req.authContext &&
-      !req.authContext.mustChangePassword &&
-      req.user?.username === 'admin' &&
-      req.user.roles.includes(SUPER_ADMIN_ROLE) &&
-      !!req.headers.authorization?.startsWith('Bearer ') &&
-      !req.headers.authorization.startsWith('Bearer lyak_')
-    );
+    return isPlatformAdmin(req);
   }
 }
 

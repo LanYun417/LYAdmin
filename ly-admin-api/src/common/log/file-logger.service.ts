@@ -6,12 +6,19 @@ import path from 'node:path';
 import dayjs from 'dayjs';
 import { config } from '../config/config.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { withinTenant } from '../tenant/tenant-context.js';
+import { FILE_LIMIT_KEY, TOTAL_LIMIT_KEY, FILE_LIMIT_SEEDS, parseFileLimits } from './log-limits.js';
 import { LogFileStore, type LogKind, type LogLine } from './log-file-store.js';
 
 export type { LogKind } from './log-file-store.js';
 
 const MAX_PENDING_BYTES = 4 * 1024 ** 2;
 const FLUSH_MS = 25;
+const SYNC_LIMITS_MS = 30_000;
+
+function truncationNotice(originalBytes: number): string {
+  return JSON.stringify({ time: new Date().toISOString(), truncated: true, originalBytes }) + '\n';
+}
 
 /**
  * 拼 tar 归档参数。
@@ -47,14 +54,51 @@ export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
   private buffered = 0;
   private dropped = 0;
   private timer?: NodeJS.Timeout;
+  private limitTimer?: NodeJS.Timeout;
+  private syncing: Promise<void> = Promise.resolve();
   private pending: Promise<void> = Promise.resolve();
   private stopped = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit(): Promise<void> {
-    await this.store.init();
+    // 首次升级时种子尚未执行，缺失的项采用即将写入的环境初始值。
+    await this.loadLimits(true);
     this.subscribeSlowSql();
+    this.scheduleLimitSync();
+  }
+
+  private async loadLimits(initial = false): Promise<void> {
+    const rows = await withinTenant(undefined, () =>
+      this.prisma.sysConfig.findMany({
+        where: { systemFlag: 1, configKey: { in: [FILE_LIMIT_KEY, TOTAL_LIMIT_KEY] } },
+        select: { configKey: true, configValue: true },
+      }),
+    );
+    const limits = parseFileLimits(initial ? [...FILE_LIMIT_SEEDS, ...rows] : rows);
+    await this.serialize(() => this.store.applyLimits(limits));
+  }
+
+  /** 保存后立即同步。读库和写文件分开排队，避免慢查询阻塞日志写入或旧结果覆盖新设置。 */
+  refreshLimits(): Promise<void> {
+    if (this.stopped) return this.syncing;
+    this.syncing = this.syncing
+      .then(() => this.loadLimits())
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `[FileLogger] 容量同步或清理失败，将自动重试: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    return this.syncing;
+  }
+
+  /** 其他实例也要同步平台设置。空闲时仍需收紧旧文件的总容量。 */
+  private scheduleLimitSync(): void {
+    if (this.stopped) return;
+    this.limitTimer = setTimeout(() => {
+      void this.refreshLimits().then(() => this.scheduleLimitSync());
+    }, SYNC_LIMITS_MS);
+    this.limitTimer.unref();
   }
 
   /**
@@ -74,6 +118,8 @@ export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+    if (this.limitTimer) clearTimeout(this.limitTimer);
+    await this.syncing;
     await this.flush();
   }
 
@@ -94,8 +140,8 @@ export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
       const now = new Date();
       let text = JSON.stringify({ time: now.toISOString(), ...payload }) + '\n';
       let bytes = Buffer.byteLength(text);
-      if (bytes > Math.min(config.log.fileMaxBytes, MAX_PENDING_BYTES)) {
-        text = JSON.stringify({ time: now.toISOString(), truncated: true, originalBytes: bytes }) + '\n';
+      if (bytes > Math.min(this.store.fileMaxBytes, MAX_PENDING_BYTES)) {
+        text = truncationNotice(bytes);
         bytes = Buffer.byteLength(text);
       }
       if (this.buffered + bytes > MAX_PENDING_BYTES) {
@@ -118,14 +164,21 @@ export class FileLoggerService implements OnModuleInit, OnModuleDestroy {
     this.timer = undefined;
     if (this.lines.length === 0) return this.pending;
     const batch = this.lines;
+    const reserved = batch.reduce((sum, line) => sum + line.bytes, 0);
     this.lines = [];
     return this.serialize(async () => {
       try {
+        // 排队期间单文件上限可能已下调，按实际落盘时的上限处理超长行。
+        for (const line of batch) {
+          if (line.bytes <= this.store.fileMaxBytes) continue;
+          line.text = truncationNotice(line.bytes);
+          line.bytes = Buffer.byteLength(line.text);
+        }
         await this.store.append(batch);
       } catch (error) {
         this.logger.error(`[FileLogger] 写入失败: ${error instanceof Error ? error.message : String(error)}`);
       } finally {
-        for (const line of batch) this.buffered -= line.bytes;
+        this.buffered -= reserved;
         if (this.dropped) {
           this.logger.warn(`[FileLogger] 写入积压，已跳过 ${this.dropped} 条文件日志`);
           this.dropped = 0;

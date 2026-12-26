@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tenantId, withinTenant } from '../src/common/tenant/tenant-context.js';
 import { config } from '../src/common/config/config.js';
 import { LogRetentionService } from '../src/common/log/log-retention.service.js';
+import type { FileLoggerService } from '../src/common/log/file-logger.service.js';
+import { FILE_LIMIT_KEY, TOTAL_LIMIT_KEY } from '../src/common/log/log-limits.js';
 import { ConfigService } from '../src/modules/config/config.service.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { seedConfig } from '../src/prisma/seed.service.js';
@@ -64,7 +66,13 @@ function setup() {
   };
   const prisma = db as unknown as PrismaService;
   const service = new LogRetentionService(prisma);
-  return { db, service, configs: new ConfigService(prisma, service) };
+  const fileLogger = { refreshLimits: vi.fn() };
+  return {
+    db,
+    service,
+    fileLogger,
+    configs: new ConfigService(prisma, service, fileLogger as unknown as FileLoggerService),
+  };
 }
 
 beforeEach(() => {
@@ -207,6 +215,42 @@ describe('数据库滚动保留', () => {
 });
 
 describe('参数管理中的日志保留上限', () => {
+  it('文件容量仅平台初始化，企业只保留各自的数据库日志参数', async () => {
+    const upsert = vi.fn();
+    const prisma = { sysConfig: { upsert } } as unknown as PrismaService;
+    await seedConfig(prisma);
+    for (const [configKey, bytes] of [
+      [FILE_LIMIT_KEY, config.log.fileMaxBytes],
+      [TOTAL_LIMIT_KEY, config.log.totalMaxBytes],
+    ] as const) {
+      expect(upsert).toHaveBeenCalledWith({
+        where: { tenantId_configKey: { tenantId: 0n, configKey } },
+        create: expect.objectContaining({ configKey, configValue: String(bytes / 1024 ** 2), systemFlag: 1 }),
+        update: {},
+      });
+    }
+    upsert.mockClear();
+    await withinTenant({ id: 12n, code: 'org', name: 'org', epoch: '1', features: ['config'] }, () =>
+      seedConfig(prisma),
+    );
+    const keys = upsert.mock.calls.map(([item]) => item.create.configKey);
+    expect(keys).not.toContain(FILE_LIMIT_KEY);
+    expect(keys).not.toContain(TOTAL_LIMIT_KEY);
+    expect(keys).toContain('sys.log.http.maxRows');
+  });
+
+  it('普通参数编辑权限不足以调整平台日志文件，非法容量不能入库', async () => {
+    const { configs, db, fileLogger } = setup();
+    db.sysConfig.findUnique.mockResolvedValue({ configKey: FILE_LIMIT_KEY, configValue: '100', systemFlag: 1 });
+    const input = { configName: '文件容量上限', configValue: '1' };
+    await expect(configs.updateConfig(1, input)).rejects.toMatchObject({ code: 403 });
+    for (const configValue of ['0', '1.2', '100MiB', '1e3', '-1', '2147483648']) {
+      await expect(configs.updateConfig(1, { ...input, configValue }, true)).rejects.toMatchObject({ code: 400 });
+    }
+    expect(db.sysConfig.update).not.toHaveBeenCalled();
+    expect(fileLogger.refreshLimits).not.toHaveBeenCalled();
+  });
+
   it('启动时为四类日志写入内置参数，仅在缺失时使用环境初始值', async () => {
     const upsert = vi.fn();
     await seedConfig({ sysConfig: { upsert } } as unknown as PrismaService);

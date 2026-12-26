@@ -10,7 +10,15 @@ import { tenantId } from '../../common/tenant/tenant-context.js';
 import { Injectable } from '@nestjs/common';
 import { AppException } from '../../common/exception/app.exception.js';
 import { LogRetentionService } from '../../common/log/log-retention.service.js';
-import { logTableForKey, parseLogRowLimit } from '../../common/log/log-row-limits.js';
+import { FileLoggerService } from '../../common/log/file-logger.service.js';
+import {
+  FILE_LIMIT_KEY,
+  TOTAL_LIMIT_KEY,
+  isFileLimitKey,
+  logTableForKey,
+  parseFileLimits,
+  parseLogLimit,
+} from '../../common/log/log-limits.js';
 import { buildPageResult, parsePagination, readString } from '../../common/utils/utils.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PageResult } from '../../common/types.js';
@@ -52,6 +60,7 @@ export class ConfigService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly logRetention: LogRetentionService,
+    private readonly fileLogger: FileLoggerService,
   ) {}
 
   /** Prisma 参数记录 → SysConfigBrief DTO。 */
@@ -165,7 +174,7 @@ export class ConfigService {
 
   /** 新增参数。 */
   async createConfig(input: CreateConfigDto): Promise<SysConfigBrief> {
-    if (logTableForKey(input.configKey)) {
+    if (logTableForKey(input.configKey) || isFileLimitKey(input.configKey)) {
       throw AppException.conflict('日志保留上限是内置参数，请编辑已有参数');
     }
     const exists = await this.prisma.sysConfig.findFirst({ where: { configKey: input.configKey } });
@@ -186,16 +195,23 @@ export class ConfigService {
   }
 
   /** 编辑参数（键名不可改，内置参数仅可改值与名称/备注）。 */
-  async updateConfig(id: number, input: UpdateConfigDto): Promise<SysConfigBrief> {
+  async updateConfig(id: number, input: UpdateConfigDto, platformAdmin = false): Promise<SysConfigBrief> {
     const existing = await this.prisma.sysConfig.findUnique({ where: { id: BigInt(id) } });
     if (!existing) {
       throw AppException.notFound('参数不存在');
     }
     const logTable = logTableForKey(existing.configKey);
+    const fileLimit = isFileLimitKey(existing.configKey);
+    if (fileLimit && (!platformAdmin || tenantId() !== 0n || existing.systemFlag !== 1)) {
+      throw AppException.forbidden('仅平台内置管理员可调整日志文件容量');
+    }
     let configValue = input.configValue ?? '';
-    if (logTable) {
-      const limit = parseLogRowLimit(configValue);
-      if (limit === null) throw AppException.badRequest('日志保留条数必须是 1 到 2147483647 之间的整数');
+    if (logTable || fileLimit) {
+      const limit = parseLogLimit(configValue);
+      if (limit === null)
+        throw AppException.badRequest(
+          (fileLimit ? '日志文件容量' : '日志保留条数') + '必须是 1 到 2147483647 之间的整数',
+        );
       configValue = String(limit);
     }
     // 变更留痕：系统参数直接影响运行行为，改动前值必须留档
@@ -205,14 +221,30 @@ export class ConfigService {
       configValue: existing.configValue,
       remark: existing.remark,
     });
-    const row = await this.prisma.sysConfig.update({
+    const change = {
       where: { id: BigInt(id) },
       data: {
         configName: input.configName,
         configValue,
         remark: input.remark || null,
       },
-    });
+    };
+    const row = fileLimit
+      ? await this.prisma.$transaction(async (tx) => {
+          // 同时锁定两个平台参数，避免并发修改各自校验通过后，单文件上限却超过总容量。
+          const limits = await tx.$queryRaw<{ configKey: string; configValue: string }[]>`
+            SELECT config_key AS configKey, config_value AS configValue FROM sys_config
+            WHERE tenant_id = 0 AND system_flag = 1 AND config_key IN (${FILE_LIMIT_KEY}, ${TOTAL_LIMIT_KEY})
+            ORDER BY id FOR UPDATE`;
+          const target = limits.find((item) => item.configKey === existing.configKey);
+          if (!target || target.configValue !== (input.previousValue ?? existing.configValue)) {
+            throw AppException.conflict('日志文件容量已变更，请重新打开参数确认');
+          }
+          target.configValue = configValue;
+          parseFileLimits(limits);
+          return tx.sysConfig.update(change);
+        })
+      : await this.prisma.sysConfig.update(change);
     recordAfter({
       configKey: row.configKey,
       configName: row.configName,
@@ -222,6 +254,7 @@ export class ConfigService {
     this.invalidate(row.configKey);
     // 即使没有新日志，修改上限后也要安排一次检查。
     if (logTable && existing.configValue !== row.configValue) this.logRetention.written(logTable);
+    if (fileLimit && existing.configValue !== row.configValue) await this.fileLogger.refreshLimits();
     return this.toSysConfigBrief(row);
   }
 

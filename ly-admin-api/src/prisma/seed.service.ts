@@ -15,7 +15,7 @@ import { tenantId } from '../common/tenant/tenant-context.js';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { config } from '../common/config/config.js';
 import { DataScope, MenuType, Status, SUPER_ADMIN_ROLE } from '../common/config/constants.js';
-import { LOG_ROW_LIMITS, LOG_TABLES } from '../common/log/log-row-limits.js';
+import { FILE_LIMIT_SEEDS, LOG_ROW_LIMITS, LOG_TABLES } from '../common/log/log-limits.js';
 import { hashPassword } from '../common/utils/utils.js';
 import { decideAdminSeed, DEFAULT_SEED_ADMIN_PASSWORD } from './admin-seed-policy.js';
 import { PrismaService } from './prisma.service.js';
@@ -1529,7 +1529,8 @@ const CONFIG_SEEDS: ConfigSeed[] = [
 
 /** 写入内置系统参数（幂等：按 configKey 去重，已存在的键不覆盖现值，便于运维自行调参）。 */
 export async function seedConfig(prisma: Pick<PrismaService, 'sysConfig'>): Promise<void> {
-  for (const seed of CONFIG_SEEDS) {
+  const seeds = tenantId() === 0n ? [...CONFIG_SEEDS, ...FILE_LIMIT_SEEDS] : CONFIG_SEEDS;
+  for (const seed of seeds) {
     await prisma.sysConfig.upsert({
       where: { tenantId_configKey: { tenantId: tenantId(), configKey: seed.configKey } },
       update: {},
@@ -1542,7 +1543,7 @@ export async function seedConfig(prisma: Pick<PrismaService, 'sysConfig'>): Prom
       },
     });
   }
-  logger.log(`系统参数数据完成，共 ${CONFIG_SEEDS.length} 项`);
+  logger.log(`系统参数数据完成，共 ${seeds.length} 项`);
 }
 
 /* ------------------------------ 既有库数据归一 ------------------------------ */

@@ -25,7 +25,10 @@ export function createConfigApi(data: ConfigUpsert): Promise<SysConfigItem> {
 }
 
 /** 编辑参数（键名不可改） */
-export function updateConfigApi(id: number, data: Partial<ConfigUpsert>): Promise<SysConfigItem> {
+export function updateConfigApi(
+  id: number,
+  data: Partial<ConfigUpsert> & { previousValue?: string },
+): Promise<SysConfigItem> {
   return put<SysConfigItem>(`/configs/${id}`, data);
 }
 

@@ -2,7 +2,8 @@
  * 系统参数控制器。
  * 模块职责：解析参数模块请求参数、调用服务、组装统一响应。
  */
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { isPlatformAdmin, type AuthenticatedRequest } from '../../common/auth/auth.guard.js';
 import { OperationLog } from '../../common/log/operation-log.decorator.js';
 import { RequirePermissions } from '../../common/auth/permission.guard.js';
 import { AppException } from '../../common/exception/app.exception.js';
@@ -58,8 +59,12 @@ export class ConfigController {
   @Put(':id')
   @RequirePermissions('system:config:edit')
   @OperationLog('参数管理', '编辑')
-  async update(@Param() params: IdParamDto, @Body() dto: UpdateConfigDto): Promise<ResponseEnvelope<unknown>> {
-    const data = await this.configService.updateConfig(params.id, dto);
+  async update(
+    @Param() params: IdParamDto,
+    @Body() dto: UpdateConfigDto,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<ResponseEnvelope<unknown>> {
+    const data = await this.configService.updateConfig(params.id, dto, isPlatformAdmin(req));
     return { __raw: true, data, message: '编辑成功' };
   }
 

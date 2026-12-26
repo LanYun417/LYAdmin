@@ -11,9 +11,11 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import dayjs from 'dayjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/common/config/config.js';
 import { FileLoggerService } from '../src/common/log/file-logger.service.js';
+import { FILE_LIMIT_KEY, TOTAL_LIMIT_KEY } from '../src/common/log/log-limits.js';
+import { tenantId, withinTenant } from '../src/common/tenant/tenant-context.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 type LogConfig = {
@@ -66,6 +68,7 @@ afterEach(async () => {
   await service?.onModuleDestroy();
   rmSync(rootDir, { recursive: true, force: true });
   Object.assign(config.log, original);
+  vi.useRealTimers();
 });
 
 describe('FileLoggerService 日志归档', () => {
@@ -146,6 +149,71 @@ describe('文件容量限制', () => {
   const day = dayjs().format('YYYY-MM-DD');
   const message = '日志'.repeat(20);
   const rowBytes = Buffer.byteLength(JSON.stringify({ time: new Date().toISOString(), message, n: 1 }) + '\n');
+  const mib = 1024 ** 2;
+
+  function setupLimits(file: number, total: number) {
+    const rows = [
+      { configKey: FILE_LIMIT_KEY, configValue: String(file) },
+      { configKey: TOTAL_LIMIT_KEY, configValue: String(total) },
+    ];
+    const findMany = vi.fn(async () => {
+      expect(tenantId()).toBe(0n);
+      return rows;
+    });
+    service = new FileLoggerService({ sysConfig: { findMany }, onQuery: vi.fn() } as unknown as PrismaService);
+    return { rows, findMany };
+  }
+
+  it('启动前先读平台上限，运行中缩容即使没有新日志也会淘汰最旧的文件', async () => {
+    const old = writeYesterdayLog('access');
+    writeFileSync(old, Buffer.alloc(mib));
+    const recent = join(logDir, `app-${day}.log`);
+    writeFileSync(recent, Buffer.alloc(mib));
+    Object.assign(config.log, { fileMaxBytes: mib, totalMaxBytes: mib });
+    const { rows } = setupLimits(1, 2);
+    await service.onModuleInit();
+    expect(existsSync(old)).toBe(true);
+    rows[1].configValue = '1';
+    await withinTenant({ id: 5n, name: 'test', code: 'test', epoch: '1', features: [] }, () => service.refreshLimits());
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(recent)).toBe(true);
+  });
+
+  it('下调单文件上限后按新值轮转，队列中的超长行不影响其他写入', async () => {
+    const { rows } = setupLimits(2, 5);
+    await service.onModuleInit();
+    service.access({ message: 'a'.repeat(mib) });
+    await service.flush();
+    const originalSize = statSync(join(logDir, `access-${day}.log`)).size;
+    expect(originalSize).toBeGreaterThan(mib);
+    service.access({ message: 'b'.repeat(mib) });
+    service.access({ message: '下一条' });
+    rows[0].configValue = '1';
+    await service.refreshLimits();
+    const records = (await service.readLogFile('access', new Date())).trim().split('\n');
+    expect(JSON.parse(records[1])).toMatchObject({ truncated: true });
+    expect(JSON.parse(records[2])).toMatchObject({ message: '下一条' });
+    expect(statSync(join(logDir, `access-${day}.log`)).size).toBe(originalSize);
+    expect(statSync(join(logDir, `access-${day}.1.log`)).size).toBeLessThanOrEqual(mib);
+  });
+
+  it('跨实例定期同步，读取到无效值仍保留原限制，关闭后停止轮询', async () => {
+    vi.useFakeTimers();
+    const { rows, findMany } = setupLimits(1, 3);
+    await service.onModuleInit();
+    rows[0].configValue = '0';
+    await vi.advanceTimersByTimeAsync(30_000);
+    service.info('a'.repeat(mib));
+    const line = await service.readLogFile('app', new Date());
+    expect(JSON.parse(line)).toMatchObject({ truncated: true });
+    rows[0].configValue = '2';
+    await vi.advanceTimersByTimeAsync(30_000);
+    service.info('b'.repeat(mib));
+    expect((await service.readLogFile('app', new Date())).length).toBeGreaterThan(mib);
+    await service.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(findMany).toHaveBeenCalledTimes(3);
+  });
 
   it('按 UTF-8 字节数切分，不拆行，重启后接着最后一片写', async () => {
     Object.assign(config.log, { fileMaxBytes: rowBytes * 2 });

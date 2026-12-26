@@ -6,6 +6,7 @@ import type { FormRules } from 'element-plus';
 import { createConfigApi, getConfigDetailApi, updateConfigApi } from '@/api/config';
 import FormDialog from '@/components/FormDialog/index.vue';
 import type { ConfigUpsert } from '@/types/api';
+import { fileLimitKind, logLimitUnit } from '../logLimits';
 
 defineOptions({ name: 'ConfigForm' });
 
@@ -31,7 +32,8 @@ const defaultForm = (): ConfigUpsert => ({
 });
 
 const form = reactive<ConfigUpsert>(defaultForm());
-const isLogLimit = computed(() => /^sys\.log\.(http|operation|login|task)\.maxRows$/i.test(form.configKey ?? ''));
+const fileLimit = computed(() => fileLimitKind(form.configKey));
+const unit = computed(() => logLimitUnit(form.configKey));
 const previousValue = ref('');
 
 const rules: FormRules = {
@@ -47,7 +49,7 @@ const rules: FormRules = {
   configValue: [
     {
       validator: (_rule, value: string, callback) => {
-        if (isLogLimit.value && (!/^\d+$/.test(value.trim()) || Number(value) < 1 || Number(value) > 2_147_483_647)) {
+        if (unit.value && (!/^\d+$/.test(value.trim()) || Number(value) < 1 || Number(value) > 2_147_483_647)) {
           return callback(new Error('请输入 1 到 2147483647 之间的整数'));
         }
         callback();
@@ -97,14 +99,20 @@ watch(
 async function handleSubmit(): Promise<void> {
   if (isEdit.value && props.configId) {
     const { configKey: _configKey, ...rest } = form;
-    if (isLogLimit.value && Number(rest.configValue) < Number(previousValue.value)) {
+    if (unit.value && Number(rest.configValue) < Number(previousValue.value)) {
+      const impact =
+        fileLimit.value === 'total'
+          ? '所有企业共用此容量。超限时将自动删除最旧的日志文件和压缩归档，删除后无法恢复。'
+          : fileLimit.value === 'file'
+            ? '所有企业的后续写入将使用新上限，已有文件不会重新切分。'
+            : '超出上限的旧日志会自动删除，删除后无法恢复。';
       await ElMessageBox.confirm(
-        `保留上限将从 ${previousValue.value} 条下调至 ${Number(rest.configValue)} 条。超出上限的旧日志会自动删除，删除后无法恢复。`,
+        `${form.configName}将从 ${previousValue.value} ${unit.value} 下调至 ${Number(rest.configValue)} ${unit.value}。${impact}`,
         '确认下调日志保留上限？',
         { type: 'warning', confirmButtonText: '确认下调', cancelButtonText: '取消' },
       );
     }
-    await updateConfigApi(props.configId, rest);
+    await updateConfigApi(props.configId, fileLimit.value ? { ...rest, previousValue: previousValue.value } : rest);
     ElMessage.success('更新成功');
   } else {
     await createConfigApi({ ...form });
@@ -135,12 +143,19 @@ async function handleSubmit(): Promise<void> {
     <el-form-item label="参数键名" prop="configKey">
       <el-input v-model="form.configKey" :disabled="isEdit" placeholder="如 sys.page.watermark" />
     </el-form-item>
-    <el-form-item :label="isLogLimit ? '保留上限' : '参数值'" prop="configValue">
-      <el-input v-if="isLogLimit" v-model="form.configValue" inputmode="numeric" placeholder="请输入正整数">
-        <template #append>条</template>
+    <el-form-item :label="unit ? '保留上限' : '参数值'" prop="configValue">
+      <el-input v-if="unit" v-model="form.configValue" inputmode="numeric" placeholder="请输入正整数">
+        <template #append>{{ unit }}</template>
       </el-input>
       <el-input v-else v-model="form.configValue" type="textarea" :rows="2" placeholder="请输入参数值" />
     </el-form-item>
+    <el-alert
+      v-if="fileLimit"
+      type="info"
+      :closable="false"
+      class="mb-4"
+      title="平台统一设置，所有企业共用。总容量不能小于单个文件上限，1024 MiB 等于 1 GiB。"
+    />
     <el-form-item label="备注">
       <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="请输入备注" />
     </el-form-item>

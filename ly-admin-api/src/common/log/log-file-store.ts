@@ -23,7 +23,18 @@ export class LogFileStore {
   private total = 0;
   private initialized = false;
 
-  constructor(private readonly limits: Limits) {}
+  constructor(private limits: Limits) {}
+
+  get fileMaxBytes(): number {
+    return this.limits.fileMaxBytes;
+  }
+
+  /** 与 append、归档在同一队列执行。首次扫描前先装入平台配置，避免用环境初始值误删文件。 */
+  async applyLimits(limits: Pick<Limits, 'fileMaxBytes' | 'totalMaxBytes'>): Promise<void> {
+    this.limits = { ...this.limits, ...limits };
+    if (!this.initialized) return this.init();
+    await this.prune();
+  }
 
   private async register(file: string, day: string, part: number, kind?: LogKind): Promise<void> {
     const stat = await fs.lstat(file);

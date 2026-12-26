@@ -13725,6 +13725,11 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       "UpdateConfigDto": {
         "type": "object",
         "properties": {
+          "previousValue": {
+            "type": "string",
+            "description": "编辑日志文件容量时回传打开表单时的值，防止覆盖其他窗口刚保存的设置。",
+            "example": "示例值"
+          },
           "configName": {
             "type": "string",
             "description": "参数名称",

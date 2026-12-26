@@ -10,7 +10,7 @@ import { PATH_METADATA } from '@nestjs/common/constants.js';
 import { allowTenantRoute, currentTenant } from '../tenant/tenant-context.js';
 import type { Request } from 'express';
 import { AppException } from '../exception/app.exception.js';
-import { ERROR_MESSAGE, Status } from '../config/constants.js';
+import { ERROR_MESSAGE, Status, SUPER_ADMIN_ROLE } from '../config/constants.js';
 import { JwtService } from './jwt.service.js';
 import { SessionService } from './session.service.js';
 import { TokenBlacklistService } from './token-blacklist.service.js';
@@ -45,6 +45,19 @@ export interface AuthenticatedRequest extends Request {
   tokenIat?: number;
   /** 当前令牌所属会话 id（供「登出」摘除会话记录；旧令牌无此字段） */
   tokenSid?: string;
+}
+
+/** 涉及所有企业的设置仅允许平台内置管理员本人登录后操作。 */
+export function isPlatformAdmin(req: AuthenticatedRequest): boolean {
+  return (
+    !currentTenant() &&
+    !!req.authContext &&
+    !req.authContext.mustChangePassword &&
+    req.user?.username === 'admin' &&
+    req.user.roles.includes(SUPER_ADMIN_ROLE) &&
+    !!req.headers.authorization?.startsWith('Bearer ') &&
+    !req.headers.authorization.startsWith('Bearer lyak_')
+  );
 }
 
 /** 公开接口标记：跳过鉴权。 */

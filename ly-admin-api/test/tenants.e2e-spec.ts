@@ -87,6 +87,61 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
       await ok(get('dashboard/stats', A));
       await ok(get('dashboard/role-user-count', A));
       await ok(get('configs', A));
+      // 文件日志为平台资源。企业仍可调整自己的入库条数，不能创建或修改平台文件配额。
+      const fileQuery = 'configs?configKey=sys.log.file.';
+      const platformLimits = await ok(get(fileQuery, platform));
+      expect(platformLimits.total).toBe(2);
+      type FileLimit = { id: number; configName: string; configKey: string; configValue: string; remark: string };
+      const limitsList: FileLimit[] = platformLimits.list;
+      const single = limitsList.find((item) => item.configKey === 'sys.log.file.maxSizeMiB')!;
+      const total = limitsList.find((item) => item.configKey === 'sys.log.file.totalMaxSizeMiB')!;
+      const saveLimit = (token: string, item: FileLimit, value: number) =>
+        put('configs/' + item.id, token).send({
+          configName: item.configName,
+          configValue: String(value),
+          previousValue: item.configValue,
+          remark: item.remark,
+        });
+      expect((await ok(get(fileQuery, A))).total).toBe(0);
+      expect((await saveLimit(A, total, 4096)).body.code).toBe(404);
+      expect(
+        (
+          await post('configs', B).send({
+            configKey: single.configKey.toUpperCase(),
+            configName: '重复键',
+            configValue: '1',
+          })
+        ).body.code,
+      ).toBe(409);
+      const base = Number(total.configValue);
+      expect((await saveLimit(platform, single, base + 1)).body.code).toBe(400);
+      // 两个窗口同时调高单文件上限、调低总容量。单独看均合法，但不能一起提交。
+      const expanded = await ok(saveLimit(platform, total, base + 3));
+      try {
+        const [up, down] = await Promise.all([
+          saveLimit(platform, single, base + 2),
+          saveLimit(platform, expanded, base + 1),
+        ]);
+        expect([up.body.code, down.body.code].sort((x, y) => x - y)).toEqual([200, 400]);
+        const stale = up.body.code === 200 ? single : expanded;
+        expect((await saveLimit(platform, stale, base)).body.code).toBe(409);
+      } finally {
+        const current: FileLimit[] = (await ok(get(fileQuery, platform))).list;
+        await ok(
+          saveLimit(
+            platform,
+            current.find((item) => item.id === single.id)!,
+            Number(single.configValue),
+          ),
+        );
+        await ok(
+          saveLimit(
+            platform,
+            current.find((item) => item.id === total.id)!,
+            base,
+          ),
+        );
+      }
       await ok(get('dict/types', A));
       const refreshed = await ok(api.post('/api/auth/refresh').send({ refreshToken: left.refreshToken }));
       expect((await ok(get('auth/profile', refreshed.accessToken))).tenant.code).toBe(a.row.code);

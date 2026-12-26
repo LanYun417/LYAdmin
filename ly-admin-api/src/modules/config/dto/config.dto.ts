@@ -48,6 +48,12 @@ export class CreateConfigDto {
 
 /** 编辑参数（不含 configKey，键名创建后不可修改）。 */
 export class UpdateConfigDto {
+  /** 编辑日志文件容量时回传打开表单时的值，防止覆盖其他窗口刚保存的设置。 */
+  @IsOptional()
+  @IsString({ message: MSG.isString })
+  @MaxLength(500, { message: '原参数值过长' })
+  previousValue?: string;
+
   /** 参数名称 */
   @IsString({ message: '参数名称不能为空' })
   @Transform(trim)

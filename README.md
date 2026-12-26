@@ -444,8 +444,8 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 | `UPLOAD_ALLOWED_REFERERS`           | `http://localhost:5173` | 防盗链 Referer 白名单（逗号分隔；同源部署无需配置）                                                                                                |
 | `CORS_ORIGIN`                       | `http://localhost:5173` | 允许的跨域来源                                                                                                                                     |
 | `LOG_DIR`                           | `logs`                  | 日志目录                                                                                                                                           |
-| `LOG_FILE_MAX_SIZE_MB`              | `100`                   | 单个原始日志文件的大小上限（MiB），达到上限后按序号分片                                                                                            |
-| `LOG_TOTAL_MAX_SIZE_MB`             | `2048`                  | 应用管理的原始日志和压缩归档总容量（MiB），超限先删最旧文件                                                                                        |
+| `LOG_FILE_MAX_SIZE_MB`              | `100`                   | 单文件上限初始值（MiB），对应 `sys.log.file.maxSizeMiB`                                                                                            |
+| `LOG_TOTAL_MAX_SIZE_MB`             | `2048`                  | 日志和归档总容量初始值（MiB），对应 `sys.log.file.totalMaxSizeMiB`                                                                                 |
 | `LOG_ARCHIVE_DIR`                   | `logs/archive`          | 归档根目录（默认 `<LOG_DIR>/archive`）                                                                                                             |
 | `LOG_ARCHIVE_HOUR/MINUTE`           | `0` / `5`               | 日志归档时刻（本地时间）                                                                                                                           |
 | `LOG_ARCHIVE_KEEP_SOURCE`           | `false`                 | 归档后是否保留源 `.log`                                                                                                                            |
@@ -469,6 +469,10 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 | `CSP_POLICY`                        | 空                      | Content-Security-Policy 内容；留空不下发（SPA 需按实际配置）                                                                                       |
 | `APP_VERSION` / `GIT_COMMIT`        | `dev` / 空              | 版本与提交号，出现在 `/api` 与 `/api/health/live` 响应里                                                                                           |
 | `NET_DEV_PATH`                      | 空                      | 网卡计数文件路径覆盖（默认 Linux 读 `/proc/net/dev`）。用于非 Linux 集成测试，或容器使用 host 网络命名空间时指向挂载进来的宿主机文件               |
+
+**调整日志文件容量**　用平台内置管理员 `admin` 登录，在「系统管理 → 参数管理」按键名搜索 `sys.log.file.`。单文件上限默认 100 MiB，日志与压缩归档的总容量默认 2048 MiB。所有企业共用文件容量，每个服务实例按自己的日志目录计算用量。
+
+首次启动时从环境变量初始化，之后以参数管理为准。保存后本实例立即应用，其他实例每 30 秒同步一次，无需重启。下调单文件上限只影响后续写入，已有文件不重新切分。下调总容量会清理最旧的文件和归档，请提前备份。
 
 **调整日志保留条数**　在「系统管理 → 参数管理」按键名搜索 `sys.log.`，可以分别设置四类日志的上限，默认每表 5 万条。
 首次创建内置参数时使用 `LOG_*_MAX_ROWS`，已有设置不会被重启或重新初始化覆盖。保存后无需重启，即使没有新日志也会检查对应表。
