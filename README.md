@@ -140,7 +140,7 @@ LYAdmin 面向企业内部运营 / 管理场景，提供一套可直接二次开
 | 后端框架       | NestJS 12 + TypeScript（纯 ESM，Express 5 适配层）                                                                                                                     |
 | 后端数据层     | Prisma 7 + `@prisma/adapter-mariadb`（driver adapter 提供运行期连接；CLI 连接串见 `prisma.config.ts`）                                                                 |
 | 后端能力       | jose（JWT）+ @node-rs/bcrypt（口令）+ class-validator / class-transformer（校验）+ multer（上传）+ sharp（图片处理）+ redis（官方 node-redis：验证码 / 黑名单 / 限流） |
-| 数据库 / 缓存  | MySQL 8.x（库 `ly_admin`，utf8mb4）；Redis（可选，留空 `REDIS_HOST` 即降级：验证码跨实例共享、黑名单、限流失效）                                                       |
+| 数据库 / 缓存  | MySQL 8.x（库 `ly_admin`，utf8mb4）；生产默认要求 Redis，开发环境可单机运行                                                                                            |
 | 工程规范       | ESLint 10 + oxlint 1.88（后端）+ Prettier 3.9 + Stylelint 17 + husky 9 + lint-staged 17 + commitlint 21 + cz-git                                                       |
 
 > 代码规范由 ESLint / oxlint / Prettier / Stylelint 统一约束，提交信息由 commitlint 校验，均由 husky 钩子在提交前自动拦截。
@@ -232,12 +232,12 @@ ly-admin-api/
 
 ### 环境要求
 
-| 项      | 要求                                                     |
-| ------- | -------------------------------------------------------- |
-| Node.js | >= 24.0.0（验证于 v24.x）                                |
-| pnpm    | >= 12（`packageManager: pnpm@12.23.0`）                  |
-| MySQL   | 8.x 运行中，需提前创建数据库 `ly_admin`（utf8mb4）       |
-| Redis   | 可选。用于验证码共享、登出黑名单与登录限流；未配置时降级 |
+| 项      | 要求                                                 |
+| ------- | ---------------------------------------------------- |
+| Node.js | >= 24.0.0（验证于 v24.x）                            |
+| pnpm    | >= 12（`packageManager: pnpm@12.23.0`）              |
+| MySQL   | 8.x 运行中，需提前创建数据库 `ly_admin`（utf8mb4）   |
+| Redis   | 生产默认必需。用于登录会话、验证码共享、黑名单与限流 |
 
 ### 1. 准备数据库
 
@@ -323,7 +323,7 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 
 - 前端页面：<http://localhost:5173>
 - 健康检查（探针）：`GET http://localhost:3100/api/health/live`（只证明进程可响应）、
-  `GET http://localhost:3100/api/health/ready`（探测 MySQL / Redis，MySQL 不可用返回 503）
+  `GET http://localhost:3100/api/health/ready`（探测 MySQL / Redis，MySQL 或必需的 Redis 不可用时返回 503）
 - 根探活：`GET http://localhost:3100/api`（返回服务名、状态、版本、uptime）
 
 > 前端 dev server 通过 Vite 代理把 `/api`、`/static` 转发到 `http://localhost:3100`，开发期同源、无跨域。
@@ -411,64 +411,66 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 
 ### 后端 `ly-admin-api/.env`
 
-| 变量                                | 示例值                  | 说明                                                                                                                                               |
-| ----------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                          | `development`           | 运行环境                                                                                                                                           |
-| `PORT`                              | `3100`                  | 后端服务端口（与前端 proxy、`dev.mjs` 保持一致）                                                                                                   |
-| `DB_HOST` / `DB_PORT`               | `localhost` / `3306`    | MySQL 主机 / 端口                                                                                                                                  |
-| `DB_NAME` / `DB_USER`               | `ly_admin` / `root`     | 数据库名 / 账号                                                                                                                                    |
-| `DB_PASSWORD`                       | `your_password`         | 数据库密码（改成实际值）                                                                                                                           |
-| `DATABASE_URL`                      | `mysql://…`             | 可选。Prisma CLI 用的完整连接串（优先于 `DB_*` 拼装）                                                                                              |
-| `DB_LOGGING`                        | `true`                  | 是否订阅 Prisma 查询事件（慢 SQL 日志 `db-*.log`）                                                                                                 |
-| `DB_CONNECTION_LIMIT`               | `10`                    | 数据库连接池上限（1~100）                                                                                                                          |
-| `JWT_ACCESS_SECRET`                 | `<32 字节随机 hex>`     | accessToken 密钥（**必填**，无默认值）                                                                                                             |
-| `JWT_REFRESH_SECRET`                | `<32 字节随机 hex>`     | refreshToken 密钥（**必填**，须与上方不同）                                                                                                        |
-| `JWT_ACCESS_EXPIRES_IN`             | `2h`                    | accessToken 有效期                                                                                                                                 |
-| `JWT_REFRESH_EXPIRES_IN`            | `7d`                    | refreshToken 有效期                                                                                                                                |
-| `SECRETS_ENCRYPTION_KEY`            | `<32 字节随机 hex>`     | 密钥信封（AES-256-GCM）密钥，加密 TOTP 种子 / SSO clientSecret / LDAP 与告警渠道机密（**必填**，缺失时相关功能整体禁用；所有实例须一致且妥善备份） |
-| `SEED_ADMIN_PASSWORD`               | 空                      | 超管初始口令；留空用开发默认弱口令（production 打 warn 提示）                                                                                      |
-| `CAPTCHA_ENABLED`                   | `true`                  | 是否启用登录图形验证码                                                                                                                             |
-| `CAPTCHA_TTL_MS` / `CAPTCHA_LENGTH` | `300000` / `4`          | 验证码有效期（ms）/ 字符数                                                                                                                         |
-| `TRUST_PROXY`                       | `1`                     | 反向代理信任跳数（仅部署在代理后设置）                                                                                                             |
-| `UPLOAD_DIR`                        | `uploads`               | 上传根目录（相对 `ly-admin-api/`）                                                                                                                 |
-| `UPLOAD_MAX_SIZE`                   | `10485760`              | 单文件上限（字节，10MB）                                                                                                                           |
-| `UPLOAD_MAX_COUNT`                  | `10`                    | 单次最多文件数                                                                                                                                     |
-| `UPLOAD_USER_QUOTA_MB`              | `512`                   | 单用户累计上传配额（MB），`0` = 不限                                                                                                               |
-| `UPLOAD_CHUNK_SIZE`                 | `5242880`               | 分片上传单片大小（字节，5MB；前端切片与后端单片上限共用）                                                                                          |
-| `UPLOAD_CHUNK_DIR`                  | `cache/chunks`          | 分片暂存目录（须位于 `UPLOAD_DIR` 之外，半成品不可公开访问）                                                                                       |
-| `UPLOAD_CHUNK_TTL_HOURS`            | `24`                    | 分片暂存保留小时数，超过视为废弃由定时任务清理                                                                                                     |
-| `UPLOAD_CHUNK_MAX_TOTAL_SIZE`       | `5368709120`            | 分片上传的单文件总大小上限（字节，5GB）                                                                                                            |
-| `UPLOAD_CHUNK_SWEEP_ENABLED`        | `true`                  | 分片清理任务开关                                                                                                                                   |
-| `UPLOAD_CHUNK_SWEEP_INTERVAL_HOURS` | `6`                     | 分片清理间隔（小时）                                                                                                                               |
-| `UPLOAD_CACHE_DIR`                  | `cache/images`          | 图片缩放缓存目录（须位于 `UPLOAD_DIR` 之外）                                                                                                       |
-| `UPLOAD_ALLOWED_REFERERS`           | `http://localhost:5173` | 防盗链 Referer 白名单（逗号分隔；同源部署无需配置）                                                                                                |
-| `CORS_ORIGIN`                       | `http://localhost:5173` | 允许的跨域来源                                                                                                                                     |
-| `LOG_DIR`                           | `logs`                  | 日志目录                                                                                                                                           |
-| `LOG_FILE_MAX_SIZE_MB`              | `100`                   | 单文件上限初始值（MiB），对应 `sys.log.file.maxSizeMiB`                                                                                            |
-| `LOG_TOTAL_MAX_SIZE_MB`             | `2048`                  | 日志和归档总容量初始值（MiB），对应 `sys.log.file.totalMaxSizeMiB`                                                                                 |
-| `LOG_ARCHIVE_DIR`                   | `logs/archive`          | 归档根目录（默认 `<LOG_DIR>/archive`）                                                                                                             |
-| `LOG_ARCHIVE_HOUR/MINUTE`           | `0` / `5`               | 日志归档时刻（本地时间）                                                                                                                           |
-| `LOG_ARCHIVE_KEEP_SOURCE`           | `false`                 | 归档后是否保留源 `.log`                                                                                                                            |
-| `LOG_SLOW_SQL_MS`                   | `200`                   | 慢 SQL 阈值（ms）                                                                                                                                  |
-| `LOG_HTTP_QUEUE_MAX_SIZE`           | `5000`                  | HTTP 日志内存队列上限，满时淘汰最早的待写记录                                                                                                      |
-| `LOG_HTTP_MAX_ROWS`                 | `50000`                 | HTTP 访问日志条数初始上限，对应 `sys.log.http.maxRows`                                                                                             |
-| `LOG_OPERATION_MAX_ROWS`            | `50000`                 | 操作日志条数初始上限，对应 `sys.log.operation.maxRows`                                                                                             |
-| `LOG_LOGIN_MAX_ROWS`                | `50000`                 | 登录日志条数初始上限，对应 `sys.log.login.maxRows`                                                                                                 |
-| `LOG_TASK_MAX_ROWS`                 | `50000`                 | 已结束任务的执行日志条数初始上限，对应 `sys.log.task.maxRows`，运行中的记录另计                                                                    |
-| `LOG_HTTP_RETENTION_DAYS`           | `7`                     | HTTP 访问日志保留天数                                                                                                                              |
-| `LOG_OPERATION_RETENTION_DAYS`      | `180`                   | 操作日志保留天数                                                                                                                                   |
-| `LOG_LOGIN_RETENTION_DAYS`          | `180`                   | 登录日志保留天数                                                                                                                                   |
-| `LOG_RETENTION_HOUR/MINUTE`         | `0` / `10`              | 保留清理触发时刻                                                                                                                                   |
-| `LOG_RETENTION_ENABLED`             | `true`                  | 数据库按天数及条数清理总开关，文件容量控制独立生效                                                                                                 |
-| `TAR_BIN`                           | `tar`                   | 自定义 tar 可执行文件（默认取 PATH）                                                                                                               |
-| `IP2REGION_DB_PATH`                 | `data/ip2region_v4.xdb` | IP 归属地离线库路径（文件缺失时静默降级为空串）                                                                                                    |
-| `REDIS_HOST` / `REDIS_PORT`         | `127.0.0.1` / `6379`    | Redis 地址（留空 `REDIS_HOST` 即视为不启用）                                                                                                       |
-| `REDIS_PASSWORD` / `REDIS_DB`       | 空 / `0`                | Redis 密码 / 库号                                                                                                                                  |
-| `WEB_DIST_DIR`                      | `web`                   | 前端产物托管目录（相对 `ly-admin-api/`；不存在则跳过托管）                                                                                         |
-| `SECURITY_HSTS`                     | 跟随 production         | 是否下发 HSTS 头（默认 `NODE_ENV=production` 时开启）                                                                                              |
-| `CSP_POLICY`                        | 空                      | Content-Security-Policy 内容；留空不下发（SPA 需按实际配置）                                                                                       |
-| `APP_VERSION` / `GIT_COMMIT`        | `dev` / 空              | 版本与提交号，出现在 `/api` 与 `/api/health/live` 响应里                                                                                           |
-| `NET_DEV_PATH`                      | 空                      | 网卡计数文件路径覆盖（默认 Linux 读 `/proc/net/dev`）。用于非 Linux 集成测试，或容器使用 host 网络命名空间时指向挂载进来的宿主机文件               |
+| 变量                                | 示例值                        | 说明                                                                                                                                               |
+| ----------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                          | `development`                 | 运行环境                                                                                                                                           |
+| `PORT`                              | `3100`                        | 后端服务端口（与前端 proxy、`dev.mjs` 保持一致）                                                                                                   |
+| `DB_HOST` / `DB_PORT`               | `localhost` / `3306`          | MySQL 主机 / 端口                                                                                                                                  |
+| `DB_NAME` / `DB_USER`               | `ly_admin` / `root`           | 数据库名 / 账号                                                                                                                                    |
+| `DB_PASSWORD`                       | `your_password`               | 数据库密码（改成实际值）                                                                                                                           |
+| `DATABASE_URL`                      | `mysql://…`                   | 可选。Prisma CLI 用的完整连接串（优先于 `DB_*` 拼装）                                                                                              |
+| `DB_LOGGING`                        | `true`                        | 是否订阅 Prisma 查询事件（慢 SQL 日志 `db-*.log`）                                                                                                 |
+| `DB_CONNECTION_LIMIT`               | `10`                          | 数据库连接池上限（1~100）                                                                                                                          |
+| `JWT_ACCESS_SECRET`                 | `<32 字节随机 hex>`           | accessToken 密钥（**必填**，无默认值）                                                                                                             |
+| `JWT_REFRESH_SECRET`                | `<32 字节随机 hex>`           | refreshToken 密钥（**必填**，须与上方不同）                                                                                                        |
+| `JWT_ACCESS_EXPIRES_IN`             | `2h`                          | accessToken 有效期                                                                                                                                 |
+| `JWT_REFRESH_EXPIRES_IN`            | `7d`                          | refreshToken 有效期                                                                                                                                |
+| `SECRETS_ENCRYPTION_KEY`            | `<32 字节随机 hex>`           | 密钥信封（AES-256-GCM）密钥，加密 TOTP 种子 / SSO clientSecret / LDAP 与告警渠道机密（**必填**，缺失时相关功能整体禁用；所有实例须一致且妥善备份） |
+| `SEED_ADMIN_PASSWORD`               | 空                            | 超管初始口令；留空用开发默认弱口令（production 打 warn 提示）                                                                                      |
+| `CAPTCHA_ENABLED`                   | `true`                        | 是否启用登录图形验证码                                                                                                                             |
+| `CAPTCHA_TTL_MS` / `CAPTCHA_LENGTH` | `300000` / `4`                | 验证码有效期（ms）/ 字符数                                                                                                                         |
+| `TRUST_PROXY`                       | `1`                           | 反向代理信任跳数（仅部署在代理后设置）                                                                                                             |
+| `UPLOAD_DIR`                        | `uploads`                     | 上传根目录（相对 `ly-admin-api/`）                                                                                                                 |
+| `UPLOAD_MAX_SIZE`                   | `10485760`                    | 单文件上限（字节，10MB）                                                                                                                           |
+| `UPLOAD_MAX_COUNT`                  | `10`                          | 单次最多文件数                                                                                                                                     |
+| `UPLOAD_USER_QUOTA_MB`              | `512`                         | 单用户累计上传配额（MB），`0` = 不限                                                                                                               |
+| `UPLOAD_CHUNK_SIZE`                 | `5242880`                     | 分片上传单片大小（字节，5MB；前端切片与后端单片上限共用）                                                                                          |
+| `UPLOAD_CHUNK_DIR`                  | `cache/chunks`                | 分片暂存目录（须位于 `UPLOAD_DIR` 之外，半成品不可公开访问）                                                                                       |
+| `UPLOAD_CHUNK_TTL_HOURS`            | `24`                          | 分片暂存保留小时数，超过视为废弃由定时任务清理                                                                                                     |
+| `UPLOAD_CHUNK_MAX_TOTAL_SIZE`       | `5368709120`                  | 分片上传的单文件总大小上限（字节，5GB）                                                                                                            |
+| `UPLOAD_CHUNK_SWEEP_ENABLED`        | `true`                        | 分片清理任务开关                                                                                                                                   |
+| `UPLOAD_CHUNK_SWEEP_INTERVAL_HOURS` | `6`                           | 分片清理间隔（小时）                                                                                                                               |
+| `UPLOAD_CACHE_DIR`                  | `cache/images`                | 图片缩放缓存目录（须位于 `UPLOAD_DIR` 之外）                                                                                                       |
+| `UPLOAD_ALLOWED_REFERERS`           | `http://localhost:5173`       | 防盗链 Referer 白名单（逗号分隔；同源部署无需配置）                                                                                                |
+| `CORS_ORIGIN`                       | 开发 localhost:5173，生产留空 | 按来源白名单允许跨域，通配符不允许携带凭据                                                                                                         |
+| `LOG_DIR`                           | `logs`                        | 日志目录                                                                                                                                           |
+| `LOG_FILE_MAX_SIZE_MB`              | `100`                         | 单文件上限初始值（MiB），对应 `sys.log.file.maxSizeMiB`                                                                                            |
+| `LOG_TOTAL_MAX_SIZE_MB`             | `2048`                        | 日志和归档总容量初始值（MiB），对应 `sys.log.file.totalMaxSizeMiB`                                                                                 |
+| `LOG_ARCHIVE_DIR`                   | `logs/archive`                | 归档根目录（默认 `<LOG_DIR>/archive`）                                                                                                             |
+| `LOG_ARCHIVE_HOUR/MINUTE`           | `0` / `5`                     | 日志归档时刻（本地时间）                                                                                                                           |
+| `LOG_ARCHIVE_KEEP_SOURCE`           | `false`                       | 归档后是否保留源 `.log`                                                                                                                            |
+| `LOG_SLOW_SQL_MS`                   | `200`                         | 慢 SQL 阈值（ms）                                                                                                                                  |
+| `LOG_HTTP_QUEUE_MAX_SIZE`           | `5000`                        | HTTP 日志内存队列上限，满时淘汰最早的待写记录                                                                                                      |
+| `LOG_HTTP_MAX_ROWS`                 | `50000`                       | HTTP 访问日志条数初始上限，对应 `sys.log.http.maxRows`                                                                                             |
+| `LOG_OPERATION_MAX_ROWS`            | `50000`                       | 操作日志条数初始上限，对应 `sys.log.operation.maxRows`                                                                                             |
+| `LOG_LOGIN_MAX_ROWS`                | `50000`                       | 登录日志条数初始上限，对应 `sys.log.login.maxRows`                                                                                                 |
+| `LOG_TASK_MAX_ROWS`                 | `50000`                       | 已结束任务的执行日志条数初始上限，对应 `sys.log.task.maxRows`，运行中的记录另计                                                                    |
+| `LOG_HTTP_RETENTION_DAYS`           | `7`                           | HTTP 访问日志保留天数                                                                                                                              |
+| `LOG_OPERATION_RETENTION_DAYS`      | `180`                         | 操作日志保留天数                                                                                                                                   |
+| `LOG_LOGIN_RETENTION_DAYS`          | `180`                         | 登录日志保留天数                                                                                                                                   |
+| `LOG_RETENTION_HOUR/MINUTE`         | `0` / `10`                    | 保留清理触发时刻                                                                                                                                   |
+| `LOG_RETENTION_ENABLED`             | `true`                        | 数据库按天数及条数清理总开关，文件容量控制独立生效                                                                                                 |
+| `TAR_BIN`                           | `tar`                         | 自定义 tar 可执行文件（默认取 PATH）                                                                                                               |
+| `IP2REGION_DB_PATH`                 | `data/ip2region_v4.xdb`       | IP 归属地离线库路径（文件缺失时静默降级为空串）                                                                                                    |
+| `REDIS_HOST` / `REDIS_PORT`         | `127.0.0.1` / `6379`          | Redis 地址（留空 `REDIS_HOST` 即视为不启用）                                                                                                       |
+| `REDIS_PASSWORD` / `REDIS_DB`       | 空 / `0`                      | Redis 密码 / 库号                                                                                                                                  |
+| `WEB_DIST_DIR`                      | `web`                         | 前端产物托管目录（相对 `ly-admin-api/`；不存在则跳过托管）                                                                                         |
+| `SECURITY_COOKIE_SECURE`            | 跟随 production               | 生产默认强制 HTTPS Cookie，HTTPS 请求始终设置 Secure                                                                                               |
+| `SECURITY_REQUIRE_SESSION_STORE`    | 跟随 production               | 生产默认要求成功登记并校验 Redis 会话                                                                                                              |
+| `SECURITY_HSTS`                     | 跟随 production               | 是否下发 HSTS 头（默认 `NODE_ENV=production` 时开启）                                                                                              |
+| `CSP_POLICY`                        | 空                            | 留空使用同源脚本基线，指定时覆盖整条策略                                                                                                           |
+| `APP_VERSION` / `GIT_COMMIT`        | `dev` / 空                    | 版本与提交号，出现在 `/api` 与 `/api/health/live` 响应里                                                                                           |
+| `NET_DEV_PATH`                      | 空                            | 网卡计数文件路径覆盖（默认 Linux 读 `/proc/net/dev`）。用于非 Linux 集成测试，或容器使用 host 网络命名空间时指向挂载进来的宿主机文件               |
 
 **调整日志文件容量**　用平台内置管理员 `admin` 登录，在「系统管理 → 参数管理」按键名搜索 `sys.log.file.`。单文件上限默认 100 MiB，日志与压缩归档的总容量默认 2048 MiB。所有企业共用文件容量，每个服务实例按自己的日志目录计算用量。
 
@@ -539,7 +541,8 @@ pnpm run backup:db -- --list      # 查看已有备份
 - **统一响应体**：成功 `{ "code": 200, "message": "success", "data": <T> }`；失败 `{ "code": <业务码>, "message": "<描述>", "data": null }`。
 - **分页**：请求 `{ page, pageSize }`；响应 `data = { list, total, page, pageSize }`。
 - **错误码**（节选）：`400` 参数校验失败 · `401` 未认证 / 账密错误 / 账号禁用 · `403` 无权限 · `404` 资源不存在 · `409` 数据冲突 · `500` 服务器错误。
-- **鉴权**：除登录 / 刷新令牌 / 验证码等公开接口外，均需在请求头携带 `Authorization: Bearer <accessToken>`。
+- **网页会话**使用 HttpOnly、SameSite=Strict 的访问和刷新 Cookie。页面只保留无法独立登录的会话标记，请求通过 `X-Ly-Session` 与 Cookie 匹配。升级需同步发布前后端并重新登录。生产默认要求同源 HTTPS 和 Redis，详见[部署说明](deploy/README.md)。
+- **API 客户端**继续使用 `Authorization: Bearer <accessToken>`。登录时不传网页专用头即可使用原有双令牌响应。实时推送也使用请求头或同源浏览器 Cookie，接口不再读取 URL 中的令牌。
 - **静态资源**：`GET /static/:filename`（启用防盗链与图片按需缩放）。
 
 接口清单以代码为准：后端各模块的 `src/modules/*/*.controller.ts`，前端调用见 `ly-admin-web/src/api/*.ts`。
@@ -594,7 +597,7 @@ pnpm run backup:db -- --list      # 查看已有备份
 Prisma 7 不在启动时建表。新库执行 `cd ly-admin-api && pnpm run migrate:deploy`（如需恢复注释，再跑 `pnpm run prisma:comments`）；历史 `db push` 库先按[多租户升级与隔离](./deploy/README.md#多租户升级与隔离)核对迁移基线。
 
 **Q5：登录 / 鉴权正常，但登出黑名单、登录限流没生效？**
-这两项依赖 Redis。未配置 `REDIS_HOST` 时视为不启用，主流程不受影响但增强失效。需要时启动 Redis 并配置 `REDIS_*`。
+这两项依赖 Redis。生产环境默认还要求 Redis 登记与核对会话，请启动 Redis 并配置 `REDIS_*`。开发环境未启用 Redis 时，相关增强功能会降级。
 
 **Q6：Tailwind 样式不生效？**
 本项目 Tailwind 采用 v4 的 CSS 优先配置，**刻意不引入 preflight**（避免破坏 Element Plus），**不做全局重置**属预期行为。若工具类整体失效，检查 `ly-admin-web/src/styles/index.css` 是否含 `@import url('tailwindcss/utilities.css')`、是否在 `main.ts` 末尾引入。改动 `@theme` 令牌后建议重启一次 dev server 确保产物刷新。

@@ -1,6 +1,6 @@
 /**
  * axios 实例与请求 / 响应拦截器（全站 HTTP 唯一出口）。
- * 模块职责：统一 baseURL 与超时、驱动顶部进度条、注入 Token 与时区请求头、
+ * 模块职责：统一 baseURL 与超时、驱动顶部进度条、注入会话标记与时区请求头、
  * 解包统一响应体，并集中处理 401 无感刷新、403 跳转与错误提示；
  * 对业务层只暴露 get / post / put / del。
  *
@@ -18,7 +18,7 @@ import NProgress from 'nprogress';
 import type { Router } from 'vue-router';
 import { ElMessage } from '@/utils/element';
 import type { ApiResponse, RefreshResult } from '@/types/api';
-import { getAccessToken, getRefreshToken, removeToken, setToken } from '@/utils/auth';
+import { getSessionKey, clearSession, SESSION_HEADER } from '@/utils/auth';
 import { storage } from '@/utils/storage';
 
 /** 业务成功码 */
@@ -187,25 +187,22 @@ function currentFullPath(): string {
 const service: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 15000,
+  withCredentials: true,
 });
 
 /* --------------------------- 无感刷新状态机 --------------------------- */
 
-/** 是否正在刷新 Token（单飞标志，避免并发 401 触发多次刷新） */
-let isRefreshing = false;
-/** 刷新期间挂起的请求回调队列 */
-let pendingQueue: Array<(token: string | null) => void> = [];
+const LOGIN_ENDPOINTS = new Set(['/auth/login', '/auth/mfa/verify', '/sso/redeem']);
+let pendingRefresh: { key: string; promise: Promise<boolean> } | undefined;
 
 /**
- * 刷新失败后的统一处理：清空 Token / Store，跳转登录页。
+ * 刷新失败后的统一处理：清空会话标记与本地状态，跳转登录页。
  * 采用「路由内跳转」（router 由 main.ts 注入），避免整页刷新；
  * 通过注入而非直接 import，同样规避 request → router 的循环依赖。
  */
 function handleAuthFailure(): void {
-  isRefreshing = false;
-  pendingQueue = [];
-  removeToken();
-  // 按前缀清理：user（pinia persist）+ token + 列显隐 + 标签页等 ly_admin_ 前缀的本地状态。
+  clearSession();
+  // 按前缀清理：列显隐 + 标签页等 ly_admin_ 前缀的本地状态。
   // 主题（ly_admin_theme）在 storage 的默认保留清单里：用户级偏好跟着账号走，登出不该重置。
   storage.clearByPrefix();
   const fullPath = currentFullPath();
@@ -215,46 +212,43 @@ function handleAuthFailure(): void {
   }
 }
 
-/**
- * 调用刷新接口换取新 Token。
- *
- * @returns 成功返回新的 accessToken，失败返回 null
- */
-async function requestNewToken(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    return null;
-  }
-  try {
-    const { data } = await axios.post<ApiResponse<RefreshResult>>(
-      `${service.defaults.baseURL}/auth/refresh`,
-      { refreshToken },
-      { headers: { 'Content-Type': 'application/json' }, timeout: 15000 },
-    );
-    if (data.code === SUCCESS_CODE && data.data?.accessToken) {
-      setToken(data.data.accessToken, data.data.refreshToken);
-      // 通知 SSE 管理器换 token 重连：EventSource 的 URL 带的是旧 token，
-      // 不重连会反复 401 假死（详见 utils/sse.ts 的 notifyTokenChanged）
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('sse-token-changed'));
-      }
-      return data.data.accessToken;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+// 同一会话的并发 401 共享一次刷新。只有原会话仍有效时才能重试业务请求。
+function refreshSession(key: string): Promise<boolean> {
+  if (pendingRefresh?.key === key) return pendingRefresh.promise;
+  const promise = axios
+    .post<ApiResponse<RefreshResult>>(
+      String(service.defaults.baseURL) + '/auth/refresh',
+      {},
+      {
+        headers: { [SESSION_HEADER]: key },
+        withCredentials: true,
+        timeout: 15000,
+      },
+    )
+    .then(({ data }) => {
+      if (data.code !== SUCCESS_CODE || data.data?.sessionKey !== key || getSessionKey() !== key) return false;
+      window.dispatchEvent(new Event('sse-token-changed'));
+      return true;
+    })
+    .catch((error: AxiosError) => {
+      if (error.response?.status === 401 || error.response?.status === 403) return false;
+      // 临时断网或登录服务不可用时保留现有会话，避免将故障误报为凭据失效。
+      notifyError(undefined, '登录服务暂时不可用，请稍后重试');
+      throw error;
+    })
+    .finally(() => {
+      if (pendingRefresh?.promise === promise) pendingRefresh = undefined;
+    });
+  pendingRefresh = { key, promise };
+  return promise;
 }
 
-/* ------------------------------ 拦截器 ------------------------------ */
-
-// 请求拦截：附加 accessToken、处理 Content-Type、启动进度条
+// 请求拦截：附加会话标记、处理 Content-Type、启动进度条
 service.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = getAccessToken();
-    if (token) {
-      config.headers.set('Authorization', `Bearer ${token}`);
-    }
+    const key = getSessionKey();
+    if (LOGIN_ENDPOINTS.has(config.url ?? '')) config.headers.set(SESSION_HEADER, 'start');
+    else if (key) config.headers.set(SESSION_HEADER, key);
     // 告知后端当前用户时区偏移（CSV 导出等由后端按用户时区格式化时间）
     config.headers.set('X-Timezone-Offset', String(new Date().getTimezoneOffset()));
     if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
@@ -333,55 +327,18 @@ service.interceptors.response.use(
 
     // 401：无感刷新
     if (status === UNAUTHORIZED_CODE || businessCode === UNAUTHORIZED_CODE) {
-      // 登录接口的 401 是业务失败（账号或密码错误 / 账号已禁用），不是 Token 失效。
-      // 必须在这里截住：否则会走进无感刷新，登录页没有 refreshToken → 刷新必然失败 →
-      // handleAuthFailure 发现当前已在 /login 就静默返回，后端的提示文案被整个吞掉，
-      // 用户只看到验证码刷新了一次，没有任何报错。
-      if (originalConfig?.url?.includes('/auth/login')) {
-        notifyError(originalConfig, errorPayload?.message || '账号或密码错误');
+      // 登录、二次验证及 SSO 换票失败应交给登录页面，不重放登录请求。
+      if (!originalConfig || LOGIN_ENDPOINTS.has(originalConfig.url ?? '')) {
+        notifyError(originalConfig, errorPayload?.message || '登录失败');
         return Promise.reject(error);
       }
-      if (!originalConfig || originalConfig.url?.includes('/auth/refresh')) {
-        handleAuthFailure();
-        return Promise.reject(error);
-      }
-      if (originalConfig._retry) {
-        handleAuthFailure();
-        return Promise.reject(error);
-      }
-
-      // 已在刷新中：压入队列，等待新 Token 后重放
-      if (isRefreshing) {
-        return new Promise<unknown>((resolve) => {
-          pendingQueue.push((token: string | null) => {
-            if (token) {
-              originalConfig._retry = true;
-              originalConfig.headers.set('Authorization', `Bearer ${token}`);
-              resolve(service(originalConfig));
-            } else {
-              resolve(Promise.reject(error));
-            }
-          });
-        });
-      }
-
-      // 首个 401：置位单飞标志并发起刷新
-      isRefreshing = true;
-      const newToken = await requestNewToken();
-      isRefreshing = false;
-
-      if (newToken) {
-        pendingQueue.forEach((callback) => callback(newToken));
-        pendingQueue = [];
+      const key = originalConfig.headers.get(SESSION_HEADER);
+      if (typeof key !== 'string' || !key || key !== getSessionKey()) return Promise.reject(error);
+      if (!originalConfig._retry && (await refreshSession(key)) && key === getSessionKey()) {
         originalConfig._retry = true;
-        originalConfig.headers.set('Authorization', `Bearer ${newToken}`);
         return service(originalConfig);
       }
-
-      // 刷新失败：清空队列并登出
-      pendingQueue.forEach((callback) => callback(null));
-      pendingQueue = [];
-      handleAuthFailure();
+      if (key === getSessionKey()) handleAuthFailure();
       return Promise.reject(error);
     }
 

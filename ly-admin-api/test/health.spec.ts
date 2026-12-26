@@ -1,7 +1,6 @@
 /**
  * 健康检查探针语义单测。
- * 覆盖无法靠 e2e 稳定复现的分支：MySQL 不可用必须 503；Redis 不可用只降级不 503
- * （若也 503，Redis 抖动会导致编排系统把全部实例摘除，属故障放大）；Redis 未配置算 disabled。
+ * 覆盖数据库、会话存储故障与可选的开发降级模式。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/common/config/config.js';
@@ -26,15 +25,26 @@ function setRedisHost(host: string): void {
   (config.redis as { host: string }).host = host;
 }
 
+const originalStrict = config.security.requireSessionStore;
 const originalRedisHost = config.redis.host;
 
 describe('HealthController', () => {
   beforeEach(() => {
+    Object.assign(config.security, { requireSessionStore: false });
     setRedisHost('127.0.0.1');
   });
 
   afterEach(() => {
+    Object.assign(config.security, { requireSessionStore: originalStrict });
     setRedisHost(originalRedisHost);
+  });
+
+  it.each(['', '127.0.0.1'])('严格模式下 Redis 未配置或不可用时拒绝接流量 (%s)', async (host) => {
+    Object.assign(config.security, { requireSessionStore: true });
+    setRedisHost(host);
+    const controller = new HealthController(fakePrisma({ dbUp: true }), fakeRedis(false));
+    await expect(controller.ready()).rejects.toMatchObject({ code: 503 });
+    expect(controller.live().status).toBe('ok');
   });
 
   it('live 不探测任何依赖，恒返回 ok', () => {

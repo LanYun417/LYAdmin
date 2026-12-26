@@ -46,7 +46,7 @@ describe('SSE 实时推送 (e2e)', () => {
     eventName: string,
   ): Promise<{ status: number; headers: http.IncomingHttpHeaders; frame: string }> {
     return new Promise((resolve, reject) => {
-      const req = http.get(url, (res) => {
+      const req = http.get(url, { headers: { Authorization: 'Bearer ' + token } }, (res) => {
         let buffer = '';
         const timer = setTimeout(() => {
           res.destroy();
@@ -76,12 +76,12 @@ describe('SSE 实时推送 (e2e)', () => {
   });
 
   it('带 token 连接：标准 SSE 响应头 + connected 首帧（含在线用户数）', async () => {
-    const { status, headers, frame } = await readFirstFrame(`${baseUrl}/api/sse/stream?token=${token}`, 'connected');
+    const { status, headers, frame } = await readFirstFrame(`${baseUrl}/api/sse/stream`, 'connected');
 
     expect(status).toBe(200);
     expect(String(headers['content-type'])).toContain('text/event-stream');
     // 缓存与压缩必须关：否则事件被缓冲/重排，实时性失效
-    expect(String(headers['cache-control'])).toContain('no-cache');
+    expect(String(headers['cache-control'])).toContain('no-store');
     expect(String(headers['x-accel-buffering'])).toBe('no');
 
     const dataLine = frame.split('\n').find((line) => line.startsWith('data: '));
@@ -93,7 +93,11 @@ describe('SSE 实时推送 (e2e)', () => {
 
   it('连接成功后在线计数端点反映该连接', async () => {
     // 建一条保活连接（不读不断），随后轮询计数端点应 ≥1
-    const connection = http.get(`${baseUrl}/api/sse/stream?token=${token}`, () => undefined);
+    const connection = http.get(
+      `${baseUrl}/api/sse/stream`,
+      { headers: { Authorization: 'Bearer ' + token } },
+      () => undefined,
+    );
     connection.on('error', () => undefined);
 
     let count = 0;

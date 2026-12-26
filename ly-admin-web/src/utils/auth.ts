@@ -1,43 +1,36 @@
 /**
- * Token 读写工具（localStorage）。
- * 作为登录态的唯一权威来源，供 axios 拦截器与 Store 共享。
- *
- * 经 storage 封装读写：JSON 透明 / 隐私模式降级 / key 前缀统一
- * （此前裸调 localStorage，隐私模式下 setItem 抛错会把登录流程炸掉）。
+ * 浏览器只持有用于请求匹配的会话标记，独立提供该标记无法登录。
+ * 访问与刷新令牌由服务端写入 HttpOnly Cookie，Pinia 也不保存令牌。
  */
+import { ref } from 'vue';
 import { storage } from '@/utils/storage';
 
-const ACCESS_TOKEN_KEY = 'access_token';
-const REFRESH_TOKEN_KEY = 'refresh_token';
+export const SESSION_HEADER = 'X-Ly-Session';
+const KEY = 'session_key';
+const marker = ref(storage.get<string>(KEY, ''));
 
-/** 读取 accessToken */
-export function getAccessToken(): string {
-  return storage.get<string>(ACCESS_TOKEN_KEY, '');
+// 升级后移除旧版的两份令牌与 Pinia 副本，不将历史凭据迁移到新会话。
+for (const key of ['access_token', 'refresh_token', 'user']) storage.remove(key);
+
+export function getSessionKey(): string {
+  return marker.value;
 }
 
-/** 写入 accessToken */
-export function setAccessToken(token: string): void {
-  storage.set(ACCESS_TOKEN_KEY, token);
+export function setSessionKey(key: string): void {
+  if (!key) throw new Error('无法建立浏览器会话，请确认已同步升级前后端');
+  marker.value = key;
+  storage.set(KEY, key);
 }
 
-/** 读取 refreshToken */
-export function getRefreshToken(): string {
-  return storage.get<string>(REFRESH_TOKEN_KEY, '');
+export function clearSession(): void {
+  if (storage.get<string>(KEY, '') === marker.value) storage.remove(KEY);
+  marker.value = '';
 }
 
-/** 写入 refreshToken */
-export function setRefreshToken(token: string): void {
-  storage.set(REFRESH_TOKEN_KEY, token);
-}
-
-/** 同时写入双 Token */
-export function setToken(accessToken: string, refreshToken: string): void {
-  setAccessToken(accessToken);
-  setRefreshToken(refreshToken);
-}
-
-/** 清空双 Token */
-export function removeToken(): void {
-  storage.remove(ACCESS_TOKEN_KEY);
-  storage.remove(REFRESH_TOKEN_KEY);
+/** 其他标签页退出或换号后重新初始化页面，丢弃旧账号的菜单和页面数据。 */
+export function syncSessionTabs(): void {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== 'ly_admin_' + KEY && event.key !== null) return;
+    if (storage.get<string>(KEY, '') !== marker.value) window.location.replace('/login');
+  });
 }

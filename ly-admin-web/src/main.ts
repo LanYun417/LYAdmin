@@ -1,3 +1,4 @@
+import { syncSessionTabs } from '@/utils/auth';
 import App from './App.vue';
 import router from './router';
 import pinia from './store';
@@ -18,6 +19,8 @@ import '@/styles/element.scss';
 
 /** 淡出时长（ms），与 index.html 中 `#app-loading` 的 transition 保持一致 */
 const APP_LOADING_FADE_MS = 300;
+
+syncSessionTabs();
 
 /**
  * 隐藏并移除首屏加载动画（节点定义见 index.html 的 `#app-loading`）。

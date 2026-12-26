@@ -224,7 +224,7 @@ export const config = {
     db: toNumber(process.env.REDIS_DB, 0),
   },
   /** 跨域允许来源 */
-  corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+  corsOrigin: process.env.CORS_ORIGIN?.trim() ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173'),
   /** ip2region 离线 IP 库配置（IP 归属地解析；数据文件缺失时自动降级关闭，不影响启动） */
   ip2region: {
     /** xdb 数据文件路径（绝对路径），默认 <root>/data/ip2region_v4.xdb */
@@ -275,12 +275,11 @@ export const config = {
   },
   /** 安全响应头（零依赖实现，见 common/http/security-headers.ts） */
   security: {
-    /**
-     * Content-Security-Policy。默认空 = **不下发**：本项目前端是 Vue SPA，
-     * Element Plus / Tailwind / ECharts 会注入内联样式与 canvas，
-     * 过严的 CSP 会直接白屏，必须按实际部署显式配置（如
-     * `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'`）。
-     */
+    /** 生产默认拒绝无法登记或无法核对的会话。 */
+    requireSessionStore: toBoolean(process.env.SECURITY_REQUIRE_SESSION_STORE, process.env.NODE_ENV === 'production'),
+    /** HTTPS 始终启用 Secure。生产默认也要求反向代理后的 Cookie 仅通过 HTTPS 传输。 */
+    cookieSecure: toBoolean(process.env.SECURITY_COOKIE_SECURE, process.env.NODE_ENV === 'production'),
+    /** 留空启用内置基线，非空时覆盖为部署方的完整策略。 */
     csp: process.env.CSP_POLICY ?? '',
     /**
      * CSP 观察模式（Report-Only）：只上报违规、不拦截任何资源，默认空 = 不下发。

@@ -14,7 +14,7 @@
 import { ElMessage } from '@/utils/element';
 import type VditorType from 'vditor';
 import { useAppStore } from '@/store/modules/app';
-import { getAccessToken } from '@/utils/auth';
+import { getSessionKey, SESSION_HEADER } from '@/utils/auth';
 import { withUploadToken } from '@/utils/uploadToken';
 
 defineOptions({ name: 'VditorEditor' });
@@ -57,6 +57,43 @@ const emit = defineEmits<{
  * 如需切换高亮主题，先从 `node_modules/vditor/dist/js/highlight.js/styles/` 拷回对应 CSS，再改该配置。
  */
 const VDITOR_CDN = '/vditor';
+// 使用同源外部脚本，避免编辑器默认以同步 XHR 下载后注入内联脚本。
+function loadIcons(): Promise<void> {
+  const id = 'vditorIconScript';
+  if (document.getElementById(id)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.id = id;
+    script.src = VDITOR_CDN + '/dist/js/icons/ant.js';
+    script.onload = () => resolve();
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('编辑器图标加载失败'));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+/** 编辑器默认的内联事件不符合本站脚本策略，使用 DOM 事件处理复制。 */
+function bindCopy(_code: HTMLElement, menu: HTMLElement): void {
+  const button = menu.querySelector('span');
+  const text = menu.querySelector('textarea');
+  if (!button || !text) return;
+  button.removeAttribute('onmouseover');
+  button.removeAttribute('onclick');
+  button.addEventListener('mouseenter', () => button.setAttribute('aria-label', '复制'));
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (!navigator.clipboard) {
+      ElMessage.warning('请在 HTTPS 下复制，或手动选择代码');
+      return;
+    }
+    void navigator.clipboard
+      .writeText(text.value)
+      .then(() => button.setAttribute('aria-label', '已复制'))
+      .catch(() => ElMessage.warning('请手动选择代码复制'));
+  });
+}
 
 /**
  * 工具栏：不显式指定 `toolbar` → Vditor 使用其内置**完整默认工具栏**（emoji / 标题 / 加粗 …
@@ -70,13 +107,12 @@ const VDITOR_CDN = '/vditor';
 /**
  * 文件上传：接入后端既有 `/api/files/upload`（需要 `file:upload` 权限）。
  * 后端返回 `{ code, message, data: FileItem[] }`，而 Vditor 期望 `{ code:0, data:{ succMap, errFiles } }`，
- * 用 `format` 做适配；鉴权靠 `setHeaders` 每次读取最新 Bearer Token
+ * 用 `format` 做适配；上传时附加与 HttpOnly Cookie 匹配的会话标记
  * （Vditor 自行发起 XHR，不走前端请求封装，故需手动注入）。
  */
 const VDITOR_UPLOAD = {
   url: '/api/files/upload',
-  // 每次上传前刷新请求头，保证 token 失效/刷新后仍可用
-  setHeaders: () => ({ Authorization: `Bearer ${getAccessToken()}` }),
+  setHeaders: () => ({ [SESSION_HEADER]: getSessionKey() }),
   format: (files: File[], responseText: string): string => {
     try {
       const res = JSON.parse(responseText) as {
@@ -86,7 +122,7 @@ const VDITOR_UPLOAD = {
       const succMap: Record<string, string> = {};
       for (const item of items) {
         if (item?.fileUrl) {
-          // /static 需要令牌：编辑器预览用 <img> 直连，带不上 Authorization 头，改走 ?token=
+          // 企业图片由浏览器携带受限的文件 Cookie。
           succMap[item.originName || item.fileName || ''] = withUploadToken(item.fileUrl);
         }
       }
@@ -130,7 +166,7 @@ async function init(): Promise<void> {
   if (!el) {
     return;
   }
-  const [vditorModule] = await Promise.all([import('vditor'), import('vditor/dist/index.css')]);
+  const [vditorModule] = await Promise.all([import('vditor'), import('vditor/dist/index.css'), loadIcons()]);
   if (unmounted) {
     return;
   }
@@ -149,7 +185,7 @@ async function init(): Promise<void> {
     counter: { enable: true },
     preview: {
       theme: { current: currentContentTheme() },
-      hljs: { style: 'github', lineNumber: true },
+      hljs: { style: 'github', lineNumber: true, renderMenu: bindCopy },
       math: { engine: 'KaTeX' },
     },
     input: (value: string) => {
@@ -209,7 +245,7 @@ watch(
 );
 
 onMounted(() => {
-  void init();
+  void init().catch(() => ElMessage.error('编辑器加载失败，请刷新后重试'));
 });
 
 onBeforeUnmount(() => {

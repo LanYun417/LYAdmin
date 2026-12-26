@@ -8,10 +8,7 @@
  *   数据库抖动会导致所有实例被反复重启，反而放大故障。
  * - `ready`：探测 MySQL 与 Redis。
  *   · MySQL 不可用 → **HTTP 503**：此时所有业务接口都不可用，不该再接流量；
- *   · Redis 不可用 → **HTTP 200 且 status=degraded**：项目对 Redis 是降级设计
- *     （登出黑名单 / 登录限流 / 验证码共享存储停用，登录与鉴权仍正常工作），
- *     若也返回 503，Redis 抖动会把整个集群摘空。
- *   Redis 未配置（`REDIS_HOST` 为空）时状态为 `disabled`，不算故障。
+ *   · 强制会话校验时 Redis 未就绪返回 503。允许单机降级时保持 degraded / disabled。
  *
  * 版本信息：构建期由 `scripts/build-info.mjs` 写入 `src/generated/build-info.ts`
  * （prebuild 自动执行）；环境变量 `APP_VERSION` / `GIT_COMMIT` 仍可覆盖（CI 发布用）。
@@ -86,13 +83,16 @@ export class HealthController {
     return { ...this.baseInfo(), status: 'ok' };
   }
 
-  /** 就绪探针：MySQL 不通返回 503；Redis 不通降级为 degraded（仍 200）。 */
+  /** 就绪探针按当前会话策略检查数据库与 Redis。 */
   @Public()
   @Get('health/ready')
   async ready(): Promise<ReadyStatus> {
     const [db, redisCheck] = await Promise.all([this.checkDb(), this.checkRedis()]);
     if (db.status === 'down') {
       throw AppException.serviceUnavailable('依赖未就绪：MySQL 不可用');
+    }
+    if (config.security.requireSessionStore && redisCheck.status !== 'up') {
+      throw AppException.serviceUnavailable('会话存储未就绪');
     }
     return {
       ...this.baseInfo(),

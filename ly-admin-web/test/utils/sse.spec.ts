@@ -1,6 +1,6 @@
 /**
  * SSE 连接管理单测（jsdom 环境；EventSource 为 mock 替身）。
- * 覆盖：连接建立携带 token、事件分发与解析、假死重连、token 变更重连、
+ * 覆盖：连接 URL 不带凭据、事件分发与解析、假死重连、token 变更重连、
  *       未登录不连接、登出关闭、状态订阅。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ import {
   SseEventName,
   sseStatus,
 } from '@/utils/sse';
-import { setAccessToken, removeToken } from '@/utils/auth';
+import { setSessionKey, clearSession } from '@/utils/auth';
 
 /** mock EventSource：记录 URL 与 addEventListener 绑定，可手动触发事件。 */
 class FakeEventSource {
@@ -68,28 +68,27 @@ class FakeEventSource {
 }
 
 beforeEach(() => {
-  setAccessToken('test-token-abc');
+  setSessionKey('test-token-abc');
   FakeEventSource.instances = [];
   vi.stubGlobal('EventSource', FakeEventSource);
 });
 
 afterEach(() => {
   __resetSseForTest();
-  removeToken();
+  clearSession();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
 describe('SSE 连接管理', () => {
-  it('连接 URL 带 token（EventSource 只能用 query 传令牌）', async () => {
+  it('连接地址不含令牌和会话标记', async () => {
     await connectSse();
     expect(FakeEventSource.instances).toHaveLength(1);
-    expect(FakeEventSource.last.url).toContain('token=test-token-abc');
-    expect(FakeEventSource.last.url).toContain('/api/sse/stream');
+    expect(FakeEventSource.last.url).toBe('/api/sse/stream');
   });
 
   it('未登录不建连接', async () => {
-    removeToken();
+    clearSession();
     await connectSse();
     expect(FakeEventSource.instances).toHaveLength(0);
     expect(sseStatus()).toBe('closed');
@@ -146,16 +145,25 @@ describe('SSE 连接管理', () => {
     expect(received).toEqual([]);
   });
 
-  it('token 变更：旧连接关闭并用新 token 重建', async () => {
+  it('刷新会话后关闭旧连接，重连地址仍不携带令牌', async () => {
     await connectSse();
     const first = FakeEventSource.last;
 
-    setAccessToken('new-token-xyz');
+    setSessionKey('new-token-xyz');
     notifyTokenChanged();
 
     expect(first.closed).toBe(true);
     expect(FakeEventSource.instances).toHaveLength(2);
-    expect(FakeEventSource.last.url).toContain('token=new-token-xyz');
+    expect(FakeEventSource.last.url).toBe('/api/sse/stream');
+  });
+
+  it('浏览器在会话到期时关闭连接，续期后恢复推送', async () => {
+    await connectSse();
+    FakeEventSource.last.close();
+    FakeEventSource.last.onerror?.();
+    notifyTokenChanged();
+    expect(FakeEventSource.instances).toHaveLength(2);
+    expect(FakeEventSource.last.url).toBe('/api/sse/stream');
   });
 
   it('token 变更但无连接时是 no-op（不建连接）', () => {

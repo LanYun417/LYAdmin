@@ -8,16 +8,14 @@
  * 下发内容与理由：
  * - `X-Content-Type-Options: nosniff`：禁止浏览器 sniff 类型，避免上传文件被当成脚本执行；
  * - `X-Frame-Options: SAMEORIGIN`：防点击劫持（页面可被同源 iframe 嵌套，够用且不误伤）；
- * - `Referrer-Policy: strict-origin-when-cross-origin`：跨站只发 origin，
- *   同源仍发完整 Referer —— 防盗链（HotlinkGuard）依赖同源 Referer 判定，不能改成 no-referrer；
+ * - Referrer-Policy 只传来源，保留防盗链判定所需信息，不转发路径和查询串。
  * - `X-Permitted-Cross-Domain-Policies: none`：关闭 Flash/PDF 时代的跨域策略文件读取；
  * - `Permissions-Policy`：明确关闭地理位置 / 麦克风 / 摄像头 / 支付等本项目用不到的浏览器能力；
  * - `X-Robots-Tag`：内部管理后台，禁止搜索引擎索引 / 跟踪 / 缓存快照（与 `robots.txt`、
  *   `index.html` 的 noindex meta 构成三层兜底；即便绕过 robots 直取某 URL，头部仍阻止收录）；
  * - `Strict-Transport-Security`：仅在 `SECURITY_HSTS` / production 时下发
  *   （HTTP 部署下浏览器本就忽略，但避免误导运维）；
- * - `Content-Security-Policy`：**默认不下发**，需用 `CSP_POLICY` 显式配置。原因是前端为 SPA，
- *   Element Plus 与 Tailwind 会写内联样式，ECharts 用 canvas，过严策略会白屏；
+ * - Content-Security-Policy 默认只允许同源脚本，保留组件所需的内联样式，可用 CSP_POLICY 覆盖。
  * - `Content-Security-Policy-Report-Only`：**默认不下发**，用 `CSP_REPORT_ONLY` 配置观察策略。
  *   只上报违规、不拦截资源，是正式启用 CSP 前的安全过渡手段。
  *
@@ -41,19 +39,21 @@ const ROBOTS_TAG_VALUE = 'noindex, nofollow, noarchive, nosnippet';
  * @returns Express 中间件
  */
 export function securityHeaders(): (req: Request, res: Response, next: NextFunction) => void {
-  return (_req: Request, res: Response, next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (req.originalUrl?.startsWith('/api/')) res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Referrer-Policy', 'strict-origin');
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
     res.setHeader('X-Robots-Tag', ROBOTS_TAG_VALUE);
     if (config.security.hsts) {
       res.setHeader('Strict-Transport-Security', HSTS_VALUE);
     }
-    if (config.security.csp) {
-      res.setHeader('Content-Security-Policy', config.security.csp);
-    }
+    const policy =
+      config.security.csp ||
+      "base-uri 'none'; object-src 'none'; frame-ancestors 'self'; script-src 'self'; form-action 'self'";
+    res.setHeader('Content-Security-Policy', policy);
     if (config.security.cspReportOnly) {
       // 自动追加 report-uri（除非策略里已自带），指向本服务的免登录上报端点。
       // 观察模式只上报不拦截，即使策略写错也不会影响页面渲染。

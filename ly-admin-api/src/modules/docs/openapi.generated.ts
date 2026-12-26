@@ -10011,7 +10011,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "tags": [
           "Sse"
         ],
-        "summary": "SSE 连接入口：`GET /sse/stream?token=<accessToken>`。 前端 `new EventSource(url)` 即可；断线由浏览器自动重连（onerror 里兜底退避）",
+        "summary": "SSE 连接入口：`GET /sse/stream`。 前端 `new EventSource(url)` 即可；断线由浏览器自动重连（onerror 里兜底退避）",
         "operationId": "get__api_sse_stream",
         "responses": {
           "200": {
@@ -13291,13 +13291,10 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "properties": {
           "refreshToken": {
             "type": "string",
-            "description": "刷新令牌（refreshToken）",
+            "description": "Bearer 客户端提供刷新令牌，Web 客户端使用路径受限的 HttpOnly Cookie。",
             "example": "<登录返回的 refreshToken>"
           }
-        },
-        "required": [
-          "refreshToken"
-        ]
+        }
       },
       "CreateUserDto": {
         "type": "object",

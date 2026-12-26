@@ -8,7 +8,7 @@
  */
 
 import { redeemSsoTicketApi } from '@/api/sso';
-import { setToken } from '@/utils/auth';
+import { setSessionKey } from '@/utils/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useUserStore } from '@/store/modules/user';
 
@@ -36,13 +36,12 @@ onMounted(async () => {
     message.value = '回调参数缺失，请重新登录';
     return;
   }
+  // 换票前即从地址栏移除一次性凭据，失败时也不保留。
+  window.history.replaceState(window.history.state, '', window.location.pathname);
   try {
     const result = await redeemSsoTicketApi(ticket);
-    setToken(result.accessToken, result.refreshToken);
-    // 同步写 store：用户信息 / 菜单由首页守卫的 loadUserInfo 拉全，
-    // 但 accessToken 必须先就位，否则守卫会判未登录又跳回登录页（死循环）
-    userStore.accessToken = result.accessToken;
-    userStore.refreshToken = result.refreshToken;
+    userStore.resetState();
+    setSessionKey(result.sessionKey);
     permissionStore.resetRoutes();
     // 清掉 URL 上的 ticket，再进首页：history 里不留令牌痕迹
     await router.replace('/home');

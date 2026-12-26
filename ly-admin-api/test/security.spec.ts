@@ -3,7 +3,7 @@
  *
  * 覆盖三处易退化行为：
  * 1. 「仅需登录」的参数取值接口必须挡住敏感键（口令/密钥/令牌），否则只读访客可读到误存的参数；
- * 2. CSP Report-Only 策略必须自动追加 report-uri，且观察模式只下发 Report-Only 头、不下发正式头；
+ * 2. CSP Report-Only 策略必须自动追加 report-uri，且观察模式不能覆盖正式的基线策略；
  * 3. CSP 违规上报写日志前必须去掉 URL 的 query/fragment（可能带令牌），并丢弃超大上报体。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -65,7 +65,8 @@ describe('CSP Report-Only 响应头', () => {
     (config.security as { csp: string }).csp = '';
     const headers = collectHeaders();
     expect(headers['Content-Security-Policy-Report-Only']).toContain('report-uri /api/security/csp-report');
-    expect(headers['Content-Security-Policy']).toBeUndefined();
+    expect(headers['Content-Security-Policy']).toContain("script-src 'self'");
+    expect(headers['Content-Security-Policy']).toContain("object-src 'none'");
   });
 
   it('策略里已有 report-uri 时不重复追加', () => {

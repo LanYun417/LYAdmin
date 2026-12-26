@@ -9,7 +9,7 @@ export function metadataOnly(path: string): boolean {
 }
 
 export function isSensitiveField(name: string): boolean {
-  return /password|pwd|pass|token|secret|authorization|credential|cookie|userRoster|apiKey|otp|recovery|captchaCode|verificationCode|^key$/i.test(
+  return /password|pwd|pass|token|secret|authorization|credential|cookie|sessionKey|lySession|ticket|userRoster|apiKey|otp|recovery|captchaCode|verificationCode|^key$/i.test(
     name.replace(/[-_]/g, ''),
   );
 }

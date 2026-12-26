@@ -114,12 +114,12 @@ docker compose -f deploy/docker-compose.yml up -d --build
 | `SEED_ADMIN_PASSWORD`                      | 建议 | 超管初始口令。**不设置时用开发默认弱口令，并在 production 打 warn**            |
 | `DB_NAME`                                  | 否   | 默认 `ly_admin`                                                                |
 | `HOST_PORT`                                | 否   | 宿主机映射端口，默认 `3000`                                                    |
-| `CORS_ORIGIN`                              | 否   | 同源部署保持默认 `*`；分离部署必须写成前端域名白名单                           |
+| `CORS_ORIGIN`                              | 否   | 同源部署留空，其他同站来源需逐个列出完整来源地址                               |
 | `APP_VERSION` / `GIT_COMMIT`               | 否   | 会出现在 `/api/health/live` 里，便于确认线上跑的是哪个提交                     |
 | `UPLOAD_MAX_SIZE`                          | 否   | 默认 10MB；改了要同步 nginx 的 `client_max_body_size`                          |
 | `UPLOAD_USER_QUOTA_MB`                     | 否   | 单用户累计上传配额（MB），默认 512，`0` = 不限；防止单个账号塞满磁盘           |
 | `CAPTCHA_ENABLED`                          | 否   | 默认开启登录图形验证码                                                         |
-| `SECURITY_HSTS` / `CSP_POLICY`             | 否   | HSTS 默认跟随 production 开启；CSP 默认不下发（SPA 需按实际配置）              |
+| `SECURITY_HSTS` / `CSP_POLICY`             | 否   | 生产默认启用 HSTS，CSP 默认仅允许同源脚本                                      |
 
 其余可调项见 `knowledge/后端开发规范/03-环境与配置.md`。
 
@@ -199,6 +199,13 @@ WHERE u.id IS NULL;
    会混入历史失败条目，判断本次启动问题前先 `: > ` 清空再重启。
 
 ## 6. 反向代理与 HTTPS
+
+### 浏览器会话升级
+
+- 同步发布前端和后端，清理代理中旧的 HTML 缓存。旧版网页用户首次打开后需重新登录。访问 Cookie 仅发往 `/api`，刷新 Cookie 仅发往 `/api/auth/refresh`。代理须透传 Cookie、Set-Cookie、X-Ly-Session 和浏览器来源头。
+- 生产使用同源 HTTPS，确保站点、API、文件和实时推送位于同一来源。默认 `SECURITY_COOKIE_SECURE=true`，HTTP 非本机站点无法保留登录状态。仅本地调试时可关闭此开关，HTTPS 请求始终使用 Secure。
+- 默认 `SECURITY_REQUIRE_SESSION_STORE=true`。上线前确认 Redis 就绪，服务不可用时登录和需要校验会话的请求会返回 503。生产环境请保留此设置。关闭开关会允许在 Redis 不可用时进入降级模式，此时无法保证强制下线及时生效。
+- SSE 的 URL 固定为 `/api/sse/stream`。非浏览器调用方使用 Bearer 请求头，不再接受查询串令牌。单独由 Nginx 托管前端时请同步更新 `nginx.conf` 中的脚本策略。
 
 `deploy/nginx.conf` 是可直接套用的示例：nginx 托管前端产物、反代 `/api` 与 `/static`。
 两个必须注意的点：

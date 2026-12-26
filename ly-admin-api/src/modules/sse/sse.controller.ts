@@ -6,8 +6,7 @@
  * 「控制器持有 res 直写」比把响应抛进 Observable 更可控。EventSource 只认标准
  * SSE 响应（`Content-Type: text/event-stream` + 分帧），手写同样满足标准。
  *
- * 鉴权：EventSource **无法携带 Authorization 头**，token 走 query（与静态资源
- * URL 同思路——authenticateRequest 的 extractToken 已支持 query.token）。
+ * 鉴权使用同源 HttpOnly Cookie 或显式的 Bearer 请求头。
  */
 import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -21,8 +20,7 @@ import { AuthUserService } from '../../common/auth/auth-user.service.js';
 import { SessionService } from '../../common/auth/session.service.js';
 import { RedisService } from '../../common/redis/redis.service.js';
 import { authenticateRequest } from '../../common/auth/auth.guard.js';
-import { currentTenant, withinTenant } from '../../common/tenant/tenant-context.js';
-import { SUPER_ADMIN_ROLE } from '../../common/config/constants.js';
+import { withinTenant } from '../../common/tenant/tenant-context.js';
 import { SseService } from './sse.service.js';
 
 /** 主题订阅开关入参。 */
@@ -46,14 +44,14 @@ export class SseController {
   ) {}
 
   /**
-   * SSE 连接入口：`GET /sse/stream?token=<accessToken>`。
+   * SSE 连接入口：`GET /sse/stream`。
    * 前端 `new EventSource(url)` 即可；断线由浏览器自动重连（onerror 里兜底退避）。
    */
   @Public()
   @RawResponse()
   @Get('stream')
   async stream(@Req() req: Request, @Res() res: Response): Promise<void> {
-    // 手动鉴权：EventSource 带不了 Authorization 头，token 在 query 里
+    // 开始推送前执行与业务接口相同的访问令牌校验
     const { user } = await authenticateRequest(
       req,
       this.jwtService,
@@ -65,7 +63,7 @@ export class SseController {
 
     // 标准 SSE 响应头：不做缓冲、不压缩（压缩会缓冲打破实时性）
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Cache-Control', 'private, no-store, no-transform');
     res.setHeader('Connection', 'keep-alive');
     // 关掉 Nginx/Apache 反代的响应缓冲（未配 X-Accel-Buffering 头的场景）
     res.setHeader('X-Accel-Buffering', 'no');
@@ -73,22 +71,20 @@ export class SseController {
 
     this.sseService.subscribe(Number(user.userId), res);
     // 多实例部署时，其他节点的停用、到期或用户登出也能结束现有推送。
-    if (currentTenant() || user.roles.includes(SUPER_ADMIN_ROLE)) {
-      const recheck = setInterval(() => {
-        void withinTenant(undefined, () =>
-          authenticateRequest(
-            req,
-            this.jwtService,
-            this.blacklist,
-            this.authUserService,
-            this.sessionService,
-            this.redis,
-          ),
-        ).catch(() => res.end());
-      }, 30000);
-      recheck.unref();
-      res.once('close', () => clearInterval(recheck));
-    }
+    const recheck = setInterval(() => {
+      void withinTenant(undefined, () =>
+        authenticateRequest(
+          req,
+          this.jwtService,
+          this.blacklist,
+          this.authUserService,
+          this.sessionService,
+          this.redis,
+        ),
+      ).catch(() => res.end());
+    }, 30000);
+    recheck.unref();
+    res.once('close', () => clearInterval(recheck));
     // 不结束响应：连接生命周期由 SseService 的 close 监听管理
   }
 

@@ -1,3 +1,4 @@
+import { requireRegisteredSession, requireSessionStore, verifySession } from '../../common/auth/session-policy.js';
 import { tenantId } from '../../common/tenant/tenant-context.js';
 /**
  * 认证服务。
@@ -199,6 +200,7 @@ export class AuthService {
     ip: string,
     userAgent: string,
   ): Promise<LoginOutcome> {
+    requireSessionStore(this.redis);
     // 图形验证码：先校验（廉价、无 DB 查询），失败直接拒绝，避免爆破消耗数据库
     if (!(await this.captchaService.verifyCaptcha(captchaId, captchaCode))) {
       throw AppException.badRequest('验证码错误或已过期');
@@ -358,9 +360,7 @@ export class AuthService {
     mfaVerified = false,
   ): Promise<LoginResult> {
     const payload = { userId: Number(user.id), username: user.username, mfaVerified };
-    // 登记在线会话：成功后令牌带上 sid（可被在线用户页强制下线）；
-    // Redis 不可用时 create 返回 null，此时签发不带 sid 的令牌——宁可失去会话管理能力，
-    // 也不能出现「令牌带着 sid 但会话没登记 → 拿回 Redis 后立刻 401」。
+    requireSessionStore(this.redis);
     const sid =
       (await this.sessionService.create({
         userId: Number(user.id),
@@ -370,6 +370,7 @@ export class AuthService {
         location,
         userAgent: userAgent.slice(0, 500),
       })) ?? undefined;
+    requireRegisteredSession(sid);
 
     return {
       accessToken: await this.jwtService.signAccessToken(payload, sid),
@@ -474,7 +475,10 @@ export class AuthService {
       throw AppException.unauthorized('刷新令牌无效或已过期');
     }
 
-    const user = await this.prisma.user.findUnique({ where: { id: BigInt(payload.userId) } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: BigInt(payload.userId) },
+      select: { id: true, username: true, status: true, passwordChangedAt: true },
+    });
     if (!user) {
       throw AppException.unauthorized('用户不存在');
     }
@@ -488,10 +492,7 @@ export class AuthService {
       throw AppException.unauthorized(ERROR_MESSAGE.PASSWORD_CHANGED);
     }
 
-    // 会话已被强制下线：连刷新也不放行（否则下线只挡住了 access，客户端刷新即可复活）
-    if (payload.sid && this.redis.isReady() && !(await this.sessionService.isAlive(payload.sid))) {
-      throw AppException.unauthorized(ERROR_MESSAGE.SESSION_REVOKED);
-    }
+    await verifySession(payload.sid, this.redis, this.sessionService);
     if (payload.sid) {
       // 刷新即活跃：顺带延长会话 TTL，让长期在用的会话不会「令牌还能刷、会话却过期」
       await this.sessionService.touch(payload.sid);

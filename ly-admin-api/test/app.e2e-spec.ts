@@ -30,7 +30,7 @@ describe('应用装配冒烟 (e2e)', () => {
     const ok = await request(app.getHttpServer()).get('/api').expect(200);
     expect(ok.headers['x-content-type-options']).toBe('nosniff');
     expect(ok.headers['x-frame-options']).toBe('SAMEORIGIN');
-    expect(ok.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(ok.headers['referrer-policy']).toBe('strict-origin');
     expect(ok.headers['permissions-policy']).toContain('geolocation=()');
     // 内部管理后台：禁止搜索引擎收录
     expect(ok.headers['x-robots-tag']).toBe('noindex, nofollow, noarchive, nosnippet');

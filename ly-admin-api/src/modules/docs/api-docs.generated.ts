@@ -533,8 +533,8 @@ export const API_DOCS: ApiDocGroup[] = [
             "name": "refreshToken",
             "in": "body",
             "type": "string",
-            "required": true,
-            "description": "刷新令牌（refreshToken）",
+            "required": false,
+            "description": "Bearer 客户端提供刷新令牌，Web 客户端使用路径受限的 HttpOnly Cookie。",
             "example": "<登录返回的 refreshToken>"
           }
         ],
@@ -6145,7 +6145,7 @@ export const API_DOCS: ApiDocGroup[] = [
       {
         "method": "GET",
         "path": "/api/sse/stream",
-        "summary": "SSE 连接入口：`GET /sse/stream?token=<accessToken>`。 前端 `new EventSource(url)` 即可；断线由浏览器自动重连（onerror 里兜底退避）",
+        "summary": "SSE 连接入口：`GET /sse/stream`。 前端 `new EventSource(url)` 即可；断线由浏览器自动重连（onerror 里兜底退避）",
         "permission": [],
         "isPublic": true,
         "action": "",

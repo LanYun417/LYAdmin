@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Request, Response, NextFunction } from 'express';
+import { secureCookies } from '../auth/browser-session.js';
 import { authenticateRequest } from '../auth/auth.guard.js';
 import { JwtService } from '../auth/jwt.service.js';
 import { AuthUserService } from '../auth/auth-user.service.js';
@@ -15,7 +16,7 @@ export function setFileSession(req: Request, token?: string | null): void {
   const options = {
     httpOnly: true,
     sameSite: 'strict' as const,
-    secure: req.secure,
+    secure: secureCookies(req),
     path: '/' + config.upload.route + '/companies',
   };
   if (token && currentTenant()) req.res?.cookie('ly_file_session', token, options);

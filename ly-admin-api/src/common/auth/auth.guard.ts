@@ -3,6 +3,8 @@
  * 模块职责：解析 Bearer Token、校验 accessToken、查库校验用户状态（强制下线）、
  * 校验改密后旧 Token 失效与登出黑名单，并把用户上下文挂载到请求对象。
  */
+import { verifySession } from './session-policy.js';
+import { browserAccess } from './browser-session.js';
 import { createHash } from 'node:crypto';
 import { type CanActivate, type ExecutionContext, Injectable, SetMetadata, createParamDecorator } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -10,7 +12,7 @@ import { PATH_METADATA } from '@nestjs/common/constants.js';
 import { allowTenantRoute, currentTenant } from '../tenant/tenant-context.js';
 import type { Request } from 'express';
 import { AppException } from '../exception/app.exception.js';
-import { ERROR_MESSAGE, Status, SUPER_ADMIN_ROLE } from '../config/constants.js';
+import { ERROR_MESSAGE, GUEST_ROLE_CODES, GUEST_USERNAMES, Status, SUPER_ADMIN_ROLE } from '../config/constants.js';
 import { JwtService } from './jwt.service.js';
 import { SessionService } from './session.service.js';
 import { TokenBlacklistService } from './token-blacklist.service.js';
@@ -55,8 +57,17 @@ export function isPlatformAdmin(req: AuthenticatedRequest): boolean {
     !req.authContext.mustChangePassword &&
     req.user?.username === 'admin' &&
     req.user.roles.includes(SUPER_ADMIN_ROLE) &&
-    !!req.headers.authorization?.startsWith('Bearer ') &&
-    !req.headers.authorization.startsWith('Bearer lyak_')
+    !!extractToken(req) &&
+    !req.headers.authorization?.startsWith('Bearer lyak_')
+  );
+}
+
+/** 平台的只读演示用户无法自助改密，企业账号没有此豁免。 */
+export function requiresPasswordChange(context: AuthContext): boolean {
+  if (!context.mustChangePassword) return false;
+  return (
+    !!currentTenant() ||
+    !(GUEST_USERNAMES.includes(context.username) || context.roleCodes.some((code) => GUEST_ROLE_CODES.includes(code)))
   );
 }
 
@@ -64,7 +75,7 @@ export function isPlatformAdmin(req: AuthenticatedRequest): boolean {
 export const IS_PUBLIC_KEY = 'ly:isPublic';
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC_KEY, true);
 
-/** 读取请求中的 accessToken：优先 Authorization 头，回退 `?token=`（静态资源场景）。 */
+/** 仅接受显式 Bearer 或受保护的浏览器会话。 */
 export function extractToken(req: Request): string | null {
   const header = req.headers.authorization;
   if (header && header.startsWith('Bearer ')) {
@@ -73,12 +84,7 @@ export function extractToken(req: Request): string | null {
       return token;
     }
   }
-  // 浏览器 <img>/<el-avatar> 无法自动带 Authorization 头，故前端在静态资源 URL 上拼 ?token=
-  const queryToken = (req.query as Record<string, unknown> | undefined)?.token;
-  if (typeof queryToken === 'string' && queryToken) {
-    return queryToken;
-  }
-  return null;
+  return header ? null : browserAccess(req);
 }
 
 /**
@@ -145,14 +151,8 @@ export async function authenticateRequest(
     throw AppException.unauthorized(ERROR_MESSAGE.LOGOUT_INVALIDATED);
   }
 
-  // 会话已被强制下线 / 已登出：令牌携带的 sid 在 Redis 中已无对应记录
-  // 注意「只在 Redis 可用时才判定」——否则 Redis 一挂，全体用户会被立刻登出，
-  // 与项目对 Redis 的整体降级策略（可用则增强、不可用则放行）相违背。
-  if (payload.sid && redis.isReady()) {
-    if (!(await sessionService.isAlive(payload.sid))) {
-      throw AppException.unauthorized(ERROR_MESSAGE.SESSION_REVOKED);
-    }
-  }
+  await verifySession(payload.sid, redis, sessionService);
+  if (!allowEnrollment && requiresPasswordChange(context)) throw AppException.forbidden('首次登录请先修改密码');
 
   // sid 需要挂到请求上供登出使用；通过闭包返回避免改 AuthUserContext 结构
   sidHolder.value = payload.sid;
@@ -240,14 +240,15 @@ export class AuthGuard implements CanActivate {
           throw AppException.forbidden('请先在个人中心绑定二次验证并重新登录');
       }
     }
-    if (!tenant) return true;
     if (
-      authContext?.mustChangePassword &&
+      authContext &&
+      requiresPasswordChange(authContext) &&
       controller !== 'auth' &&
       !(controller === 'profile' && ['getProfileDetail', 'changePassword'].includes(method)) &&
       !(controller === 'notices' && method === 'unreadCount')
     )
       throw AppException.forbidden('首次登录请先修改密码');
+    if (!tenant) return true;
     if (!allowTenantRoute(controller, method, tenant.features)) {
       throw AppException.forbidden('该功能未向本企业开放');
     }
@@ -301,6 +302,7 @@ export class AuthGuard implements CanActivate {
     if (!ctx) {
       throw AppException.unauthorized('API Key 所属用户不存在');
     }
+    if (requiresPasswordChange(ctx)) fail('所属账号尚未修改初始密码');
     if (await this.authUserService.requiresAdminMfa(ctx.roleCodes))
       fail('管理员必须使用二次验证登录，请改用独立的服务账号');
     const scopes = parseJsonArray(row.scopes).filter((item) => item.length > 0);

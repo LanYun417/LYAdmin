@@ -18,8 +18,8 @@ export function getSsoAuthorizeUrlApi(providerId: number): Promise<{ url: string
 }
 
 /** 一次性 ticket 换本站登录态 */
-export function redeemSsoTicketApi(ticket: string): Promise<{ accessToken: string; refreshToken: string }> {
-  return post<{ accessToken: string; refreshToken: string }>('/sso/redeem', { ticket });
+export function redeemSsoTicketApi(ticket: string): Promise<{ sessionKey: string }> {
+  return post<{ sessionKey: string }>('/sso/redeem', { ticket });
 }
 
 /** 管理面：提供方列表（数量有限，一次返回） */

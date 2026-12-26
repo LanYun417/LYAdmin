@@ -31,6 +31,9 @@ describe('日志采集范围', () => {
       'client-secret',
       'authorization',
       'Cookie',
+      'X-Ly-Session',
+      'sessionKey',
+      'ticket',
     ]) {
       expect(isSensitiveField(field)).toBe(true);
     }

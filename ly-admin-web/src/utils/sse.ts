@@ -2,9 +2,7 @@
  * SSE 实时推送连接管理（浏览器 EventSource）。
  *
  * 设计要点：
- * - EventSource **只能带 query token**（无法设 Authorization 头），与后端
- *   `/sse/stream?token=` 约定对齐；token 从 userStore 现取（不缓存），
- *   刷新令牌后重连自然用上新 token；
+ * - 使用同源 HttpOnly Cookie，URL 中不传递任何凭据。
  * - 断线自愈：EventSource 原生自动重连；另外监听 `sse-token-changed`
  *   自定义事件（无感刷新换 token 时派发）主动重连，避免旧 token 连上被 401；
  * - 心跳兜底：后端 25s 一个注释帧，前端 90s 没有**任何**字节即视为假死，
@@ -12,7 +10,7 @@
  * - 降级：连接失败（后端未起 / 网关拦 SSE）不抛错，页面功能退回轮询，
  *   由各使用方自行回退（监控页保留 autoRefresh 轮询兜底）。
  */
-import { getAccessToken } from '@/utils/auth';
+import { getSessionKey } from '@/utils/auth';
 
 /** SSE 事件名（与后端 SseEvents 对齐）。 */
 export const SseEventName = {
@@ -38,6 +36,8 @@ let handlers: Handlers = {};
 let statusListeners: Array<(status: SseStatus) => void> = [];
 let staleTimer: ReturnType<typeof setTimeout> | null = null;
 let connected = false;
+// 浏览器可在凭据自然到期时自行关闭连接，保留订阅意图直到显式退出。
+let subscribed = false;
 
 /** 当前连接状态。 */
 export function sseStatus(): SseStatus {
@@ -77,16 +77,15 @@ export async function connectSse(): Promise<void> {
   if (typeof window === 'undefined' || typeof window.EventSource === 'undefined') {
     return;
   }
-  const token = getAccessToken();
-  if (!token) {
+  if (!getSessionKey()) {
     return;
   }
   if (source) {
     return;
   }
 
-  const url = `/api/sse/stream?token=${encodeURIComponent(token)}`;
-  source = new EventSource(url, { withCredentials: true });
+  subscribed = true;
+  source = new EventSource('/api/sse/stream', { withCredentials: true });
 
   source.onopen = () => {
     connected = true;
@@ -140,6 +139,7 @@ function bindEvent(event: string, handler: (data: unknown) => void): void {
 
 /** 关闭连接（登出 / token 失效时调用）。 */
 export function closeSse(): void {
+  subscribed = false;
   boundListeners.clear();
   if (staleTimer) {
     clearTimeout(staleTimer);
@@ -171,12 +171,10 @@ export function onSseEvent(event: string, handler: (data: unknown) => void): () 
 }
 
 /**
- * 通知 SSE 管理器「token 已变更」（无感刷新后由 userStore 调用）：
- * 断开旧连接并以新 token 重连——否则 EventSource 会一直用旧 token，
- * 服务端校验失败后反复 401 假死。
+ * 会话刷新后重建推送连接，确保长连接也使用新 Cookie。
  */
 export function notifyTokenChanged(): void {
-  if (!source) {
+  if (!subscribed) {
     return;
   }
   closeSse();

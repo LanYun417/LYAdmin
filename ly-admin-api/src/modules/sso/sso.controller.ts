@@ -7,6 +7,7 @@
  * 说明：回调用 `@Res()` 直出 302（不经统一响应信封）——浏览器必须完成跳转，
  * 且令牌只以一次性 ticket 的形式出现在 URL 上。
  */
+import { checkLoginOrigin, loginResponse } from '../../common/auth/browser-session.js';
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { CurrentUser, Public } from '../../common/auth/auth.guard.js';
@@ -80,9 +81,10 @@ export class SsoController {
   @Public()
   @Post('redeem')
   async redeem(@Body() dto: SsoRedeemDto, @Req() req: Request): Promise<unknown> {
+    checkLoginOrigin(req);
     const ip = getClientIp(req);
     const userAgent = String(req.headers['user-agent'] ?? '');
-    return this.ssoService.redeemTicket(dto.ticket, ip, userAgent);
+    return loginResponse(req, await this.ssoService.redeemTicket(dto.ticket, ip, userAgent));
   }
 
   /** 管理面：提供方列表（含完整配置，clientSecret 永不出库）。 */

@@ -117,8 +117,14 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
 
   // 跨域：开发期前端走 Vite 代理，此处便于直连调试
   app.enableCors({
-    origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map((item) => item.trim()),
-    credentials: true,
+    origin:
+      config.corsOrigin === '*'
+        ? '*'
+        : config.corsOrigin
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean),
+    credentials: config.corsOrigin !== '*',
   });
 
   // traceId 上下文：必须在所有中间件之前建立，保证后续任何环节（限流、访问日志、

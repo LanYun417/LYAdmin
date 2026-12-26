@@ -841,8 +841,7 @@ export interface LoginParams {
 
 /** 登录返回 */
 export interface LoginResult {
-  accessToken: string;
-  refreshToken: string;
+  sessionKey: string;
   user: UserBrief;
   /** 是否必须强制修改初始口令（种子默认口令 / 管理员重置密码后被置位） */
   mustChangePassword?: boolean;
@@ -864,8 +863,7 @@ export interface CaptchaResult {
 
 /** 刷新 Token 返回 */
 export interface RefreshResult {
-  accessToken: string;
-  refreshToken: string;
+  sessionKey: string;
 }
 
 /** 当前用户信息返回 */

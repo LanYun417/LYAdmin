@@ -179,6 +179,7 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
       );
       await app.get(HttpLogQueueService).flush();
       expect((await ok(get('logs/login', A))).total).toBe(2);
+      expect((await ok(get('logs/login', B))).total).toBe(2);
       expect((await ok(get('logs/http', A))).total).toBeGreaterThan(0);
       expect((await ok(get('logs/operation', B))).total).toBeGreaterThan(0);
       const csv = async (url: string, token: string) => {
@@ -292,6 +293,29 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
       await app.get(LogRetentionService).flush();
       expect((await ok(get('logs/login', A))).list).toEqual([aLogin.list[0]]);
       expect((await ok(get('logs/login', B))).list).toEqual(bLogin.list);
+      // 以同一企业的浏览器模式登录，验证正式响应不返回令牌，刷新后仍保留租户归属。
+      const client = request.agent(app.getHttpServer());
+      const loginWeb = await client
+        .post('/api/auth/login')
+        .set('User-Agent', a.row.code)
+        .set('X-Ly-Session', 'start')
+        .send({ tenantCode: a.row.code, username: 'admin', password: a.password });
+      expect(loginWeb.headers['cache-control']).toContain('no-store');
+      expect(loginWeb.body.data).toMatchObject({ sessionKey: expect.any(String) });
+      expect(loginWeb.body.data).not.toHaveProperty('accessToken');
+      expect(loginWeb.body.data).not.toHaveProperty('refreshToken');
+      const cookies = loginWeb.headers['set-cookie'] as unknown as string[];
+      expect(cookies).toHaveLength(2);
+      expect(cookies.every((item) => item.includes('HttpOnly') && item.includes('SameSite=Strict'))).toBe(true);
+      expect(cookies.some((item) => item.includes('Path=/api/auth/refresh;'))).toBe(true);
+      const key = loginWeb.body.data.sessionKey;
+      const webProfile = () => client.get('/api/auth/profile').set('X-Ly-Session', key);
+      expect((await ok(webProfile())).tenant.code).toBe(a.row.code);
+      expect(await ok(client.post('/api/auth/refresh').set('X-Ly-Session', key).send({}))).toEqual({ sessionKey: key });
+      expect((await ok(webProfile())).user.id).toBe(left.user.id);
+      await ok(client.post('/api/auth/logout').set('X-Ly-Session', key));
+      expect((await webProfile()).body.code).toBe(401);
+
       expect((await put('tenants/' + a.row.id, platform).send({ ...a.settings, userLimit: 1 })).body.code).toBe(409);
       const [file] = await ok(post('files/upload', A).attach('file', Buffer.from(randomUUID()), 'test.txt'));
       expect(file.fileUrl).toContain('/companies/' + a.row.id + '/');

@@ -11,7 +11,13 @@ import { OperationLog } from '../../common/log/operation-log.decorator.js';
 import { setFileSession } from '../../common/file/tenant-assets.js';
 import { CurrentUser, Public, extractToken, type AuthenticatedRequest } from '../../common/auth/auth.guard.js';
 import { getClientIp } from '../../common/log/operation-log.interceptor.js';
-import { isResponseEnvelope } from '../../common/http/response.interceptor.js';
+import {
+  checkLoginOrigin,
+  clearBrowserSession,
+  loginResponse,
+  refreshCredential,
+  refreshResponse,
+} from '../../common/auth/browser-session.js';
 import type { AuthUserContext } from '../../common/types.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto, RefreshDto } from './dto/auth.dto.js';
@@ -52,6 +58,7 @@ export class AuthController {
   @Post('login')
   @OperationLog('认证', '登录')
   async login(@Body() dto: LoginDto, @Req() req: Request): Promise<unknown> {
+    checkLoginOrigin(req);
     await this.tenants.bindLogin(dto.tenantCode);
     await this.rateLimiter.assertNotLocked(req);
     const userAgent = String(req.headers['user-agent'] ?? '');
@@ -68,7 +75,7 @@ export class AuthController {
       );
       // 登录成功清零失败计数
       await this.rateLimiter.clear(req);
-      return isResponseEnvelope(result) ? result : { __raw: true, data: result, message: '登录成功' };
+      return { __raw: true, data: loginResponse(req, result), message: '登录成功' };
     } catch (error) {
       // 仅账号密码类失败计入频率限制；验证码错误不计入（避免验证码被爆破无谓锁号）
       if (error instanceof AppException && error.code === 401) {
@@ -82,9 +89,9 @@ export class AuthController {
   @Public()
   @Post('refresh')
   async refresh(@Body() dto: RefreshDto, @Req() req: Request): Promise<unknown> {
-    const pair = await this.authService.refresh(dto.refreshToken);
+    const pair = await this.authService.refresh(refreshCredential(req, dto.refreshToken));
     setFileSession(req, pair.accessToken);
-    return pair;
+    return refreshResponse(req, pair);
   }
 
   /**
@@ -96,10 +103,11 @@ export class AuthController {
   @Post('mfa/verify')
   @OperationLog('认证', '二次验证登录')
   async mfaVerify(@Body() dto: MfaVerifyLoginDto, @Req() req: Request): Promise<unknown> {
+    checkLoginOrigin(req);
     const userAgent = String(req.headers['user-agent'] ?? '');
     const ip = getClientIp(req);
     const result = await this.authService.verifyMfaLogin(dto.mfaToken, dto.code, ip, userAgent);
-    return { __raw: true, data: result, message: '登录成功' };
+    return { __raw: true, data: loginResponse(req, result), message: '登录成功' };
   }
 
   /** 登出。 */
@@ -107,6 +115,7 @@ export class AuthController {
   async logout(@CurrentUser() user: AuthUserContext, @Req() req: AuthenticatedRequest): Promise<null> {
     // 带上当前会话 id：登出后在线用户列表要立即少一条（会话记录与令牌黑名单是两件事）
     await this.authService.logout(user.userId, req.tokenSid);
+    clearBrowserSession(req);
     setFileSession(req);
     return null;
   }

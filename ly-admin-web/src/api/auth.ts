@@ -2,7 +2,7 @@
  * 认证接口：登录（含二次验证）/ 刷新 / 登出 / 当前用户信息、菜单树与权限码。
  */
 import { get, post } from './request';
-import type { CaptchaResult, LoginParams, LoginResult, MenuNode, ProfileResult, RefreshResult } from '@/types/api';
+import type { CaptchaResult, LoginParams, LoginResult, MenuNode, ProfileResult } from '@/types/api';
 
 /**
  * 获取登录图形验证码。
@@ -31,11 +31,6 @@ export function verifyMfaApi(data: { mfaToken: string; code: string }): Promise<
 
 export function getTenantModeApi() {
   return get<{ enabled: boolean }>('/auth/tenant-mode', undefined, { silent: true });
-}
-
-/** 刷新 Token */
-export function refreshApi(refreshToken: string): Promise<RefreshResult> {
-  return post<RefreshResult>('/auth/refresh', { refreshToken });
 }
 
 /** 登出 */

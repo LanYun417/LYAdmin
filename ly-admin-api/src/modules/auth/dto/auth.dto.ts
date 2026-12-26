@@ -42,8 +42,9 @@ export class LoginDto {
 }
 
 export class RefreshDto {
-  /** 刷新令牌（refreshToken） */
+  /** Bearer 客户端提供刷新令牌，Web 客户端使用路径受限的 HttpOnly Cookie。 */
+  @IsOptional()
   @IsString({ message: '刷新令牌不能为空' })
   @IsNotEmpty({ message: '刷新令牌不能为空' })
-  refreshToken!: string;
+  refreshToken?: string;
 }
