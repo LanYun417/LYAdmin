@@ -4,7 +4,7 @@
 
 <p align="center"><em>开箱即用的通用后台管理基座</em></p>
 
-> 一套开箱即用的通用后台管理基座：JWT 双 Token 鉴权、RBAC + 数据权限、系统管理（用户 / 角色 / 菜单 / 部门 / 字典 / 参数）、三类日志、文件管理、通知中心、在线用户与系统监控（CPU / 内存 / 磁盘 / 网络吞吐）、SSE 实时推送（通知 / 监控 / 在线会话）、代码生成器、ECharts 仪表盘与中英双语。前后端 TypeScript 全覆盖，遵循严格分层与统一工程规范。
+> 一套开箱即用的通用后台管理基座：JWT 双 Token 鉴权、RBAC + 数据权限、可选多租户与管理员二次验证、系统管理（用户 / 角色 / 菜单 / 部门 / 字典 / 参数）、三类日志、文件管理、通知中心、在线用户与系统监控（CPU / 内存 / 磁盘 / 网络吞吐）、SSE 实时推送（通知 / 监控 / 在线会话）、代码生成器、ECharts 仪表盘与中英双语。前后端 TypeScript 全覆盖，遵循严格分层与统一工程规范。
 
 <p align="center">
   <img src="https://img.shields.io/badge/Vue-3.5-42b883" alt="Vue" height="20">
@@ -90,28 +90,29 @@ LYAdmin 面向企业内部运营 / 管理场景，提供一套可直接二次开
 
 ## 功能特性
 
-| 模块            | 能力                                                                                                                                                                                                                                                                                               |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 登录鉴权        | 账号密码登录、图形验证码、JWT 双 Token（access 2h / refresh 7d）、无感刷新、登出即时失效（Redis 黑名单）、登录频率限制、账号禁用强制下线、**并发设备上限**（默认 3 台，参数管理可调；超限自动回收最旧会话并通知本人；豁免角色（如 `viewer` 访客）不限制并发登录）                                  |
-| 权限管理        | RBAC 三段式（用户—角色—菜单）+ **数据权限**（数据范围：全部 / 自定义部门 / 本部门及以下 / 仅本人）；菜单树 → 动态路由；按钮级 `v-permission`                                                                                                                                                       |
-| 用户管理        | 分页查询、增删改、启用 / 禁用、重置密码、分配角色、头像上传、部门归属、粘贴名单或上传 CSV 批量导入                                                                                                                                                                                                 |
-| 角色管理        | 角色 CRUD、菜单授权（权限树勾选）、数据范围设置、编码唯一校验                                                                                                                                                                                                                                      |
-| 菜单管理        | 树形表格 CRUD、目录 / 菜单 / 按钮三类、图标选择、排序、显隐、路由与组件路径、权限标识                                                                                                                                                                                                              |
-| 部门管理        | 组织树 CRUD、上级部门选择、防成环校验、删除保护                                                                                                                                                                                                                                                    |
-| 字典管理        | 字典类型 + 字典项两表；类型编码创建后不可改；内置字典保护；业务侧 `useDict` 缓存取数                                                                                                                                                                                                               |
-| 参数管理        | 单值可调的系统参数；键名创建后不可改；内置参数禁删                                                                                                                                                                                                                                                 |
-| 日志管理        | 登录日志 / 操作日志 / HTTP 访问日志；条件筛选 + 导出 + 单条 / 多选删除；自动归档 + 按保留天数清理；traceId 全链路贯穿（响应头 `X-Request-Id` 回带，HTTP ↔ 操作 ↔ 错误日志同号可对齐）                                                                                                              | ；**异步导出中心**（大数据量导出转后台任务，完成后站内通知领取，文件按保留期自动清理） |
-| 文件管理        | 多文件上传、哈希秒传预检、按扩展名分目录存储、类型 / 大小白名单、列表多条件筛选、下载、删除、静态访问（防盗链 + 图片按需缩放）；**大文件分片上传**（5MB 切片、并发 3、失败重试、暂停 / 恢复、断点续传、合并时流式哈希秒传）与**分片下载**（Range 断点续传 + 进度）                                 |
-| 代码生成        | 读取数据表结构 → 预览 → 生成前后端 CRUD 骨架（下载 ZIP 或写入项目目录，含 Prisma model 与 NestJS 模块接线）                                                                                                                                                                                        |
-| 接口文档        | `GET /api/docs` 扫描控制器自动生成接口清单（方法 / 路径 / 权限码 / 说明）；前端「接口文档」页按模块检索浏览                                                                                                                                                                                        |
-| 通知中心        | 站内通知：导航栏未读数、列表查询、标记已读 / 全部已读、按接收人隔离；**SSE 实时推送**——发布即达，铃铛未读数即时更新（无需等下次进页面）                                                                                                                                                            |
-| 在线用户        | 在线会话列表（按 sid 去重，刷新令牌不会翻倍）、设备维度信息（浏览器 / 操作系统 / IP 归属地 / 登录时间 / 在线时长 / 最后活跃）、强制下线（删会话记录，携带该 sid 的令牌立即失效）                                                                                                                   |
-| 系统监控        | CPU（整体 / 分核，cgroup 配额感知）、内存、磁盘、系统负载、进程；**网络活动**（上下行速率、累计流量、错误 / 丢包）。网络口径：Linux 读 `/proc/net/dev`（与采样同频 3s），Windows 走网卡统计（15s，因需起子进程），均排除环回网卡；指标经 **SSE 推送**（3s 一帧）驱动实时刷新，断线自动回退轮询兜底 |
-| 仪表盘          | 统计卡片、近 7 日登录趋势、操作类型分布、各角色用户数（ECharts）                                                                                                                                                                                                                                   |
-| 个人中心        | 修改资料、修改密码（旧密码校验）、更换头像；**扩展资料**（简介 / 生日 / 公司 / 职位 / 所在地，独立 `sys_user_profile` 表）；**用户画像**（我的在线设备：浏览器 / IP / 归属地 / 登录与活跃时间 / 在线时长，可自助下线其他设备）                                                                     |
-| 多语言          | vue-i18n 中 / 英 双语，导航栏切换；语言包 key 由 `pnpm run guard:locale` 门禁对齐（缺 key / 占位符不一致直接拦截）                                                                                                                                                                                 |
-| Markdown 编辑器 | 内置 Vditor（懒加载、资源自托管、随主题切换亮 / 暗）                                                                                                                                                                                                                                               |
-| 布局与体验      | 侧边栏折叠、面包屑、标签页（tagsView）、keep-alive、暗黑模式、移动端响应式、403 / 404 / 500 错误页                                                                                                                                                                                                 |
+| 模块            | 能力                                                                                                                                                                                                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 登录鉴权        | 账号密码登录、图形验证码、JWT 双 Token（access 2h / refresh 7d）、无感刷新、登出即时失效（Redis 黑名单）、登录频率限制、账号禁用强制下线、**并发设备上限**（默认 3 台，参数管理可调；超限自动回收最旧会话并通知本人；豁免角色（如 `viewer` 访客）不限制并发登录）                                                                 |
+| 权限管理        | RBAC 三段式（用户—角色—菜单）+ **数据权限**（数据范围：全部 / 自定义部门 / 本部门及以下 / 仅本人）；菜单树 → 动态路由；按钮级 `v-permission`                                                                                                                                                                                      |
+| 用户管理        | 分页查询、增删改、启用 / 禁用、重置密码、分配角色、头像上传、部门归属、粘贴名单或上传 CSV 批量导入                                                                                                                                                                                                                                |
+| 角色管理        | 角色 CRUD、菜单授权（权限树勾选）、数据范围设置、编码唯一校验                                                                                                                                                                                                                                                                     |
+| 菜单管理        | 树形表格 CRUD、目录 / 菜单 / 按钮三类、图标选择、排序、显隐、路由与组件路径、权限标识                                                                                                                                                                                                                                             |
+| 部门管理        | 组织树 CRUD、上级部门选择、防成环校验、删除保护                                                                                                                                                                                                                                                                                   |
+| 字典管理        | 字典类型 + 字典项两表；类型编码创建后不可改；内置字典保护；业务侧 `useDict` 缓存取数                                                                                                                                                                                                                                              |
+| 参数管理        | 单值可调的系统参数；键名创建后不可改；内置参数禁删                                                                                                                                                                                                                                                                                |
+| 日志管理        | 登录日志 / 操作日志 / HTTP 访问日志；条件筛选 + 导出 + 单条 / 多选删除；自动归档 + 按保留天数与条数清理、磁盘日志分片与总容量限制；敏感接口仅采集元数据；traceId 全链路贯穿（响应头 `X-Request-Id` 回带，HTTP ↔ 操作 ↔ 错误日志同号可对齐）；**异步导出中心**（大数据量导出转后台任务，完成后站内通知领取，文件按保留期自动清理） |
+| 文件管理        | 多文件上传、哈希秒传预检、按扩展名分目录存储、类型 / 大小白名单、列表多条件筛选、下载、删除、静态访问（防盗链 + 图片按需缩放）；**大文件分片上传**（5MB 切片、并发 3、失败重试、暂停 / 恢复、断点续传、合并时流式哈希秒传）与**分片下载**（Range 断点续传 + 进度）                                                                |
+| 代码生成        | 读取数据表结构 → 预览 → 生成前后端 CRUD 骨架（下载 ZIP 或写入项目目录，含 Prisma model 与 NestJS 模块接线）                                                                                                                                                                                                                       |
+| 接口文档        | `GET /api/docs` 扫描控制器自动生成接口清单（方法 / 路径 / 权限码 / 说明）；前端「接口文档」页按模块检索浏览                                                                                                                                                                                                                       |
+| 通知中心        | 站内通知：导航栏未读数、列表查询、标记已读 / 全部已读、按接收人隔离；**SSE 实时推送**——发布即达，铃铛未读数即时更新（无需等下次进页面）                                                                                                                                                                                           |
+| 在线用户        | 在线会话列表（按 sid 去重，刷新令牌不会翻倍）、设备维度信息（浏览器 / 操作系统 / IP 归属地 / 登录时间 / 在线时长 / 最后活跃）、强制下线（删会话记录，携带该 sid 的令牌立即失效）                                                                                                                                                  |
+| 系统监控        | CPU（整体 / 分核，cgroup 配额感知）、内存、磁盘、系统负载、进程；**网络活动**（上下行速率、累计流量、错误 / 丢包）。网络口径：Linux 读 `/proc/net/dev`（与采样同频 3s），Windows 走网卡统计（15s，因需起子进程），均排除环回网卡；指标经 **SSE 推送**（3s 一帧）驱动实时刷新，断线自动回退轮询兜底                                |
+| 仪表盘          | 统计卡片、近 7 日登录趋势、操作类型分布、各角色用户数（ECharts）                                                                                                                                                                                                                                                                  |
+| 个人中心        | 修改资料、修改密码（旧密码校验）、更换头像；**扩展资料**（简介 / 生日 / 公司 / 职位 / 所在地，独立 `sys_user_profile` 表）；**用户画像**（我的在线设备：浏览器 / IP / 归属地 / 登录与活跃时间 / 在线时长，可自助下线其他设备）                                                                                                    |
+| 多语言          | vue-i18n 中 / 英 双语，导航栏切换；语言包 key 由 `pnpm run guard:locale` 门禁对齐（缺 key / 占位符不一致直接拦截）                                                                                                                                                                                                                |
+| Markdown 编辑器 | 内置 Vditor（懒加载、资源自托管、随主题切换亮 / 暗）                                                                                                                                                                                                                                                                              |
+| 布局与体验      | 侧边栏折叠、面包屑、标签页（tagsView）、keep-alive、暗黑模式、移动端响应式、403 / 404 / 500 错误页                                                                                                                                                                                                                                |
+| 多租户（可选）  | 默认关闭；平台统一开通企业，按企业 ID 隔离数据、会话与文件，支持人数上限、功能授权、到期停用；管理员强制二次验证（TOTP + 恢复码）、企业日志隐私采集；详见[多租户（可选）](#多租户可选)                                                                                                                                            |
 
 ### 多租户（可选）
 
@@ -155,7 +156,7 @@ ly-admin/
 │  ├─ cache/                  # 图片处理缓存（运行时产物，不入库）
 │  └─ logs/                   # 日志文件目录
 ├─ .husky/                    # Git Hooks（pre-commit / commit-msg / pre-push）
-├─ scripts/                   # 工程门禁脚本：deps-guard（依赖基线）/ check-tracked-imports（相对导入可解析）/ check-locale-keys（语言包 key 一致）
+├─ scripts/                   # 工程门禁脚本：deps-guard（依赖基线）/ perf-guard（前端性能反模式）/ bundle-budget（包体积）/ check-tracked-imports / check-locale-keys / deps-audit / db-backup / slow-sql-report
 ├─ package.json               # 根脚本：lint / format / commit / dev（并行启动）
 ├─ eslint.config.mjs          # ESLint flat config（覆盖 ly-admin-web + ly-admin-api）
 ├─ .prettierrc.json           # Prettier 规则
@@ -171,7 +172,7 @@ ly-admin/
 
 ```
 ly-admin-web/src/
-├─ api/          # axios 实例(request.ts) + 各模块接口(auth/user/role/menu/dept/dict/config/log/file/gen/dashboard/profile/docs/notice/monitor)
+├─ api/          # axios 实例(request.ts) + 各模块接口(auth/user/role/menu/dept/dict/config/log/file/gen/dashboard/profile/docs/notice/monitor/tenants/mfa/sse/open/sso/ldap/alert/exportTask/import/ipRule/queue/task)
 ├─ assets/       # 静态资源
 ├─ components/   # 通用组件：BasicDialog / ColumnSettings / ErrorPage / IconPicker / MenuTree / Pagination / SearchForm / VditorEditor
 ├─ directives/   # v-permission 按钮权限指令及注册
@@ -183,7 +184,7 @@ ly-admin-web/src/
 ├─ styles/       # index.css（Tailwind v4 入口 + @theme 令牌）/ element.scss（EP 覆盖）
 ├─ types/        # 全局类型 / 接口 DTO / 路由 meta
 ├─ utils/        # auth / format / permission / validate / echarts(按需注册) / chartTheme(图表配色与约定) / element(命令式 API 桶) 等
-├─ views/        # 页面：home / login / system（user、role、menu、dept、dict、config、notice）/ monitor（online、server）/ log / files / profile / tool / docs / redirect
+├─ views/        # 页面：home / login / system（user、role、menu、dept、dict、config、notice）/ tenants / monitor（online、server）/ log / files / profile / tool / docs / redirect
 ├─ App.vue       # 根组件
 └─ main.ts       # 入口：样式引入顺序、注册 Pinia/Router/指令
 ```
@@ -195,11 +196,15 @@ ly-admin-api/
 ├─ prisma/
 │  ├─ schema/                 # 数据模型（目录式 schema，按域拆分；/// 是库内 COMMENT 的唯一来源）
 │  │  ├─ base.prisma          #   公共约定 + generator + datasource
+│  │  ├─ system.prisma        #   用户 / 角色 / 菜单 / 部门 + 关联表
+│  │  ├─ tenant.prisma        #   企业 / 平台租户设置（多租户）
 │  │  ├─ dict-config.prisma   #   字典类型 / 字典项 / 系统参数
+│  │  ├─ log.prisma           #   登录 / 操作 / HTTP 访问 / 任务执行日志
 │  │  ├─ file.prisma          #   文件管理
-│  │  ├─ generated.prisma     #   代码生成器注入区（[GEN-ANCHOR]，勿手工放业务模型）
-│  │  ├─ log.prisma           #   登录 / 操作 / HTTP 访问日志
-│  │  └─ system.prisma        #   用户 / 角色 / 菜单 / 部门 + 三张关联表
+│  │  ├─ mfa.prisma / api-key.prisma / user-profile.prisma   #   TOTP 二次验证 / API Key 与 Webhook / 扩展资料
+│  │  ├─ export.prisma / import.prisma / task.prisma / queue.prisma  #   异步导出 / 导入 / 任务 / 队列
+│  │  ├─ alert.prisma / ip-rule.prisma / ldap.prisma / sso.prisma    #   告警 / IP 规则 / LDAP / SSO
+│  │  └─ generated.prisma     #   代码生成器注入区（[GEN-ANCHOR]，勿手工放业务模型）
 │  └─ seed.ts                 # CLI 种子（pnpm run seed）
 ├─ scripts/
 │  ├─ prisma-comments.ts      # 把 schema 的 /// 同步为数据库表/字段 COMMENT
@@ -207,10 +212,13 @@ ly-admin-api/
 │  └─ update-ip2region.ts     # 下载 / 校验 / 原子替换 IP 归属地数据文件
 ├─ src/
 │  ├─ common/                 # 公共层（按职责分组）：config 配置常量 / utils 工具 / exception 异常 /
-│  │                          #   http 适配与响应 / auth 鉴权体系 / log 日志 / file 文件 / ip 归属地 / redis
+│  │                          #   http 适配与响应 / auth 鉴权体系 / tenant 租户上下文 / log 日志 /
+│  │                          #   file 文件 / ip 归属地 / redis / crypto 密钥信封
 │  ├─ modules/                # 业务模块（各含 module / controller / service / dto）：
-│  │                          #   auth / menu / users / roles / depts / dict / config /
-│  │                          #   dashboard / gen / files / profile / logs / notice / monitor / docs / health
+│  │                          #   auth / menu / users / roles / depts / dict / config / tenants / mfa /
+│  │                          #   dashboard / gen / files / profile / logs / notice / monitor / docs /
+│  │                          #   health / sse / api-key / security / sso / ldap / alert / export /
+│  │                          #   import / ip-rule / task
 │  ├─ prisma/                 # PrismaModule / PrismaService（driver adapter）/ seed.service（启动即幂等种子）
 │  ├─ generated/              # Prisma Client 生成产物（提交入库，勿手改）
 │  ├─ app.module.ts           # 根模块（全局守卫 / 拦截器 / 过滤器装配）
@@ -373,27 +381,27 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 
 ### 后端 `ly-admin-api/`
 
-| 命令                             | 说明                                                       |
-| -------------------------------- | ---------------------------------------------------------- |
-| `pnpm run start:dev`             | Nest watch 模式热重载（:3100，随 `.env` 的 `PORT`）        |
-| `pnpm run start:debug`           | 同样的 watch 模式，附带 Node 调试端口                      |
-| `pnpm run build`                 | 编译到 `dist/`                                             |
-| `pnpm run start:prod`            | 运行编译产物 `node dist/main`                              |
-| `pnpm run migrate:dev`           | 生成并应用迁移（开发环境，产出的 SQL 需入库）              |
-| `pnpm run migrate:deploy`        | 应用已有迁移（生产 / 容器）                                |
-| `pnpm run migrate:status`        | 查看迁移状态                                               |
-| `pnpm run prisma:push`           | 建表 / 同步表结构（首次必执行）                            |
-| `pnpm run prisma:comments`       | 把 schema 的 `///` 同步为库内表 / 字段 COMMENT             |
-| `pnpm run prisma:comments:check` | 检查库内注释是否漂移（有差异退出码 1）                     |
-| `pnpm run prisma:generate`       | 重新生成 Prisma Client                                     |
-| `pnpm run prisma:studio`         | 启动 Prisma Studio 可视化                                  |
-| `pnpm run docs:gen`              | 扫描控制器重新生成接口文档（`build` 的 prebuild 自动执行） |
-| `pnpm run ip2region:update`      | 下载 / 更新 IP 归属地数据文件（约 10MB，不入库）           |
-| `pnpm run seed`                  | 单独执行种子数据（幂等）                                   |
-| `pnpm run typecheck`             | 仅类型检查（`tsc --noEmit`）                               |
-| `pnpm run lint`                  | oxlint（type-aware）                                       |
-| `pnpm run test`                  | vitest 单元测试                                            |
-| `pnpm run test:e2e`              | vitest e2e 契约测试（需本地 MySQL；CI 与提交前建议跑）     |
+| 命令                             | 说明                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm run start:dev`             | Nest watch 模式热重载（:3100，随 `.env` 的 `PORT`）                    |
+| `pnpm run start:debug`           | 同样的 watch 模式，附带 Node 调试端口                                  |
+| `pnpm run build`                 | 编译到 `dist/`                                                         |
+| `pnpm run start:prod`            | 运行编译产物 `node dist/main`                                          |
+| `pnpm run migrate:dev`           | 生成并应用迁移（开发环境，产出的 SQL 需入库）                          |
+| `pnpm run migrate:deploy`        | 应用已有迁移（生产 / 容器）                                            |
+| `pnpm run migrate:status`        | 查看迁移状态                                                           |
+| `pnpm run prisma:push`           | 同步表结构（仅用于 `db push` 历史库核对基线；新库用 `migrate:deploy`） |
+| `pnpm run prisma:comments`       | 把 schema 的 `///` 同步为库内表 / 字段 COMMENT                         |
+| `pnpm run prisma:comments:check` | 检查库内注释是否漂移（有差异退出码 1）                                 |
+| `pnpm run prisma:generate`       | 重新生成 Prisma Client                                                 |
+| `pnpm run prisma:studio`         | 启动 Prisma Studio 可视化                                              |
+| `pnpm run docs:gen`              | 扫描控制器重新生成接口文档（`build` 的 prebuild 自动执行）             |
+| `pnpm run ip2region:update`      | 下载 / 更新 IP 归属地数据文件（约 10MB，不入库）                       |
+| `pnpm run seed`                  | 单独执行种子数据（幂等）                                               |
+| `pnpm run typecheck`             | 仅类型检查（`tsc --noEmit`）                                           |
+| `pnpm run lint`                  | oxlint（type-aware）                                                   |
+| `pnpm run test`                  | vitest 单元测试                                                        |
+| `pnpm run test:e2e`              | vitest e2e 契约测试（需本地 MySQL；CI 与提交前建议跑）                 |
 
 ## 环境变量
 
@@ -403,63 +411,64 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 
 ### 后端 `ly-admin-api/.env`
 
-| 变量                                | 示例值                  | 说明                                                                                                                                 |
-| ----------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `NODE_ENV`                          | `development`           | 运行环境                                                                                                                             |
-| `PORT`                              | `3100`                  | 后端服务端口（与前端 proxy、`dev.mjs` 保持一致）                                                                                     |
-| `DB_HOST` / `DB_PORT`               | `localhost` / `3306`    | MySQL 主机 / 端口                                                                                                                    |
-| `DB_NAME` / `DB_USER`               | `ly_admin` / `root`     | 数据库名 / 账号                                                                                                                      |
-| `DB_PASSWORD`                       | `your_password`         | 数据库密码（改成实际值）                                                                                                             |
-| `DATABASE_URL`                      | `mysql://…`             | 可选。Prisma CLI 用的完整连接串（优先于 `DB_*` 拼装）                                                                                |
-| `DB_LOGGING`                        | `true`                  | 是否订阅 Prisma 查询事件（慢 SQL 日志 `db-*.log`）                                                                                   |
-| `DB_CONNECTION_LIMIT`               | `10`                    | 数据库连接池上限（1~100）                                                                                                            |
-| `JWT_ACCESS_SECRET`                 | `<32 字节随机 hex>`     | accessToken 密钥（**必填**，无默认值）                                                                                               |
-| `JWT_REFRESH_SECRET`                | `<32 字节随机 hex>`     | refreshToken 密钥（**必填**，须与上方不同）                                                                                          |
-| `JWT_ACCESS_EXPIRES_IN`             | `2h`                    | accessToken 有效期                                                                                                                   |
-| `JWT_REFRESH_EXPIRES_IN`            | `7d`                    | refreshToken 有效期                                                                                                                  |
-| `SEED_ADMIN_PASSWORD`               | 空                      | 超管初始口令；留空用开发默认弱口令（production 打 warn 提示）                                                                        |
-| `CAPTCHA_ENABLED`                   | `true`                  | 是否启用登录图形验证码                                                                                                               |
-| `CAPTCHA_TTL_MS` / `CAPTCHA_LENGTH` | `300000` / `4`          | 验证码有效期（ms）/ 字符数                                                                                                           |
-| `TRUST_PROXY`                       | `1`                     | 反向代理信任跳数（仅部署在代理后设置）                                                                                               |
-| `UPLOAD_DIR`                        | `uploads`               | 上传根目录（相对 `ly-admin-api/`）                                                                                                   |
-| `UPLOAD_MAX_SIZE`                   | `10485760`              | 单文件上限（字节，10MB）                                                                                                             |
-| `UPLOAD_MAX_COUNT`                  | `10`                    | 单次最多文件数                                                                                                                       |
-| `UPLOAD_USER_QUOTA_MB`              | `512`                   | 单用户累计上传配额（MB），`0` = 不限                                                                                                 |
-| `UPLOAD_CHUNK_SIZE`                 | `5242880`               | 分片上传单片大小（字节，5MB；前端切片与后端单片上限共用）                                                                            |
-| `UPLOAD_CHUNK_DIR`                  | `cache/chunks`          | 分片暂存目录（须位于 `UPLOAD_DIR` 之外，半成品不可公开访问）                                                                         |
-| `UPLOAD_CHUNK_TTL_HOURS`            | `24`                    | 分片暂存保留小时数，超过视为废弃由定时任务清理                                                                                       |
-| `UPLOAD_CHUNK_MAX_TOTAL_SIZE`       | `5368709120`            | 分片上传的单文件总大小上限（字节，5GB）                                                                                              |
-| `UPLOAD_CHUNK_SWEEP_ENABLED`        | `true`                  | 分片清理任务开关                                                                                                                     |
-| `UPLOAD_CHUNK_SWEEP_INTERVAL_HOURS` | `6`                     | 分片清理间隔（小时）                                                                                                                 |
-| `UPLOAD_CACHE_DIR`                  | `cache/images`          | 图片缩放缓存目录（须位于 `UPLOAD_DIR` 之外）                                                                                         |
-| `UPLOAD_ALLOWED_REFERERS`           | `http://localhost:5173` | 防盗链 Referer 白名单（逗号分隔；同源部署无需配置）                                                                                  |
-| `CORS_ORIGIN`                       | `http://localhost:5173` | 允许的跨域来源                                                                                                                       |
-| `LOG_DIR`                           | `logs`                  | 日志目录                                                                                                                             |
-| `LOG_FILE_MAX_SIZE_MB`              | `100`                   | 单个原始日志文件的大小上限（MiB），达到上限后按序号分片                                                                              |
-| `LOG_TOTAL_MAX_SIZE_MB`             | `2048`                  | 应用管理的原始日志和压缩归档总容量（MiB），超限先删最旧文件                                                                          |
-| `LOG_ARCHIVE_DIR`                   | `logs/archive`          | 归档根目录（默认 `<LOG_DIR>/archive`）                                                                                               |
-| `LOG_ARCHIVE_HOUR/MINUTE`           | `0` / `5`               | 日志归档时刻（本地时间）                                                                                                             |
-| `LOG_ARCHIVE_KEEP_SOURCE`           | `false`                 | 归档后是否保留源 `.log`                                                                                                              |
-| `LOG_SLOW_SQL_MS`                   | `200`                   | 慢 SQL 阈值（ms）                                                                                                                    |
-| `LOG_HTTP_QUEUE_MAX_SIZE`           | `5000`                  | HTTP 日志内存队列上限，满时淘汰最早的待写记录                                                                                        |
-| `LOG_HTTP_MAX_ROWS`                 | `50000`                 | HTTP 访问日志条数初始上限，对应 `sys.log.http.maxRows`                                                                               |
-| `LOG_OPERATION_MAX_ROWS`            | `50000`                 | 操作日志条数初始上限，对应 `sys.log.operation.maxRows`                                                                               |
-| `LOG_LOGIN_MAX_ROWS`                | `50000`                 | 登录日志条数初始上限，对应 `sys.log.login.maxRows`                                                                                   |
-| `LOG_TASK_MAX_ROWS`                 | `50000`                 | 已结束任务的执行日志条数初始上限，对应 `sys.log.task.maxRows`，运行中的记录另计                                                      |
-| `LOG_HTTP_RETENTION_DAYS`           | `7`                     | HTTP 访问日志保留天数                                                                                                                |
-| `LOG_OPERATION_RETENTION_DAYS`      | `180`                   | 操作日志保留天数                                                                                                                     |
-| `LOG_LOGIN_RETENTION_DAYS`          | `180`                   | 登录日志保留天数                                                                                                                     |
-| `LOG_RETENTION_HOUR/MINUTE`         | `0` / `10`              | 保留清理触发时刻                                                                                                                     |
-| `LOG_RETENTION_ENABLED`             | `true`                  | 数据库按天数及条数清理总开关，文件容量控制独立生效                                                                                   |
-| `TAR_BIN`                           | `tar`                   | 自定义 tar 可执行文件（默认取 PATH）                                                                                                 |
-| `IP2REGION_DB_PATH`                 | `data/ip2region_v4.xdb` | IP 归属地离线库路径（文件缺失时静默降级为空串）                                                                                      |
-| `REDIS_HOST` / `REDIS_PORT`         | `127.0.0.1` / `6379`    | Redis 地址（留空 `REDIS_HOST` 即视为不启用）                                                                                         |
-| `REDIS_PASSWORD` / `REDIS_DB`       | 空 / `0`                | Redis 密码 / 库号                                                                                                                    |
-| `WEB_DIST_DIR`                      | `web`                   | 前端产物托管目录（相对 `ly-admin-api/`；不存在则跳过托管）                                                                           |
-| `SECURITY_HSTS`                     | 跟随 production         | 是否下发 HSTS 头（默认 `NODE_ENV=production` 时开启）                                                                                |
-| `CSP_POLICY`                        | 空                      | Content-Security-Policy 内容；留空不下发（SPA 需按实际配置）                                                                         |
-| `APP_VERSION` / `GIT_COMMIT`        | `dev` / 空              | 版本与提交号，出现在 `/api` 与 `/api/health/live` 响应里                                                                             |
-| `NET_DEV_PATH`                      | 空                      | 网卡计数文件路径覆盖（默认 Linux 读 `/proc/net/dev`）。用于非 Linux 集成测试，或容器使用 host 网络命名空间时指向挂载进来的宿主机文件 |
+| 变量                                | 示例值                  | 说明                                                                                                                                               |
+| ----------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                          | `development`           | 运行环境                                                                                                                                           |
+| `PORT`                              | `3100`                  | 后端服务端口（与前端 proxy、`dev.mjs` 保持一致）                                                                                                   |
+| `DB_HOST` / `DB_PORT`               | `localhost` / `3306`    | MySQL 主机 / 端口                                                                                                                                  |
+| `DB_NAME` / `DB_USER`               | `ly_admin` / `root`     | 数据库名 / 账号                                                                                                                                    |
+| `DB_PASSWORD`                       | `your_password`         | 数据库密码（改成实际值）                                                                                                                           |
+| `DATABASE_URL`                      | `mysql://…`             | 可选。Prisma CLI 用的完整连接串（优先于 `DB_*` 拼装）                                                                                              |
+| `DB_LOGGING`                        | `true`                  | 是否订阅 Prisma 查询事件（慢 SQL 日志 `db-*.log`）                                                                                                 |
+| `DB_CONNECTION_LIMIT`               | `10`                    | 数据库连接池上限（1~100）                                                                                                                          |
+| `JWT_ACCESS_SECRET`                 | `<32 字节随机 hex>`     | accessToken 密钥（**必填**，无默认值）                                                                                                             |
+| `JWT_REFRESH_SECRET`                | `<32 字节随机 hex>`     | refreshToken 密钥（**必填**，须与上方不同）                                                                                                        |
+| `JWT_ACCESS_EXPIRES_IN`             | `2h`                    | accessToken 有效期                                                                                                                                 |
+| `JWT_REFRESH_EXPIRES_IN`            | `7d`                    | refreshToken 有效期                                                                                                                                |
+| `SECRETS_ENCRYPTION_KEY`            | `<32 字节随机 hex>`     | 密钥信封（AES-256-GCM）密钥，加密 TOTP 种子 / SSO clientSecret / LDAP 与告警渠道机密（**必填**，缺失时相关功能整体禁用；所有实例须一致且妥善备份） |
+| `SEED_ADMIN_PASSWORD`               | 空                      | 超管初始口令；留空用开发默认弱口令（production 打 warn 提示）                                                                                      |
+| `CAPTCHA_ENABLED`                   | `true`                  | 是否启用登录图形验证码                                                                                                                             |
+| `CAPTCHA_TTL_MS` / `CAPTCHA_LENGTH` | `300000` / `4`          | 验证码有效期（ms）/ 字符数                                                                                                                         |
+| `TRUST_PROXY`                       | `1`                     | 反向代理信任跳数（仅部署在代理后设置）                                                                                                             |
+| `UPLOAD_DIR`                        | `uploads`               | 上传根目录（相对 `ly-admin-api/`）                                                                                                                 |
+| `UPLOAD_MAX_SIZE`                   | `10485760`              | 单文件上限（字节，10MB）                                                                                                                           |
+| `UPLOAD_MAX_COUNT`                  | `10`                    | 单次最多文件数                                                                                                                                     |
+| `UPLOAD_USER_QUOTA_MB`              | `512`                   | 单用户累计上传配额（MB），`0` = 不限                                                                                                               |
+| `UPLOAD_CHUNK_SIZE`                 | `5242880`               | 分片上传单片大小（字节，5MB；前端切片与后端单片上限共用）                                                                                          |
+| `UPLOAD_CHUNK_DIR`                  | `cache/chunks`          | 分片暂存目录（须位于 `UPLOAD_DIR` 之外，半成品不可公开访问）                                                                                       |
+| `UPLOAD_CHUNK_TTL_HOURS`            | `24`                    | 分片暂存保留小时数，超过视为废弃由定时任务清理                                                                                                     |
+| `UPLOAD_CHUNK_MAX_TOTAL_SIZE`       | `5368709120`            | 分片上传的单文件总大小上限（字节，5GB）                                                                                                            |
+| `UPLOAD_CHUNK_SWEEP_ENABLED`        | `true`                  | 分片清理任务开关                                                                                                                                   |
+| `UPLOAD_CHUNK_SWEEP_INTERVAL_HOURS` | `6`                     | 分片清理间隔（小时）                                                                                                                               |
+| `UPLOAD_CACHE_DIR`                  | `cache/images`          | 图片缩放缓存目录（须位于 `UPLOAD_DIR` 之外）                                                                                                       |
+| `UPLOAD_ALLOWED_REFERERS`           | `http://localhost:5173` | 防盗链 Referer 白名单（逗号分隔；同源部署无需配置）                                                                                                |
+| `CORS_ORIGIN`                       | `http://localhost:5173` | 允许的跨域来源                                                                                                                                     |
+| `LOG_DIR`                           | `logs`                  | 日志目录                                                                                                                                           |
+| `LOG_FILE_MAX_SIZE_MB`              | `100`                   | 单个原始日志文件的大小上限（MiB），达到上限后按序号分片                                                                                            |
+| `LOG_TOTAL_MAX_SIZE_MB`             | `2048`                  | 应用管理的原始日志和压缩归档总容量（MiB），超限先删最旧文件                                                                                        |
+| `LOG_ARCHIVE_DIR`                   | `logs/archive`          | 归档根目录（默认 `<LOG_DIR>/archive`）                                                                                                             |
+| `LOG_ARCHIVE_HOUR/MINUTE`           | `0` / `5`               | 日志归档时刻（本地时间）                                                                                                                           |
+| `LOG_ARCHIVE_KEEP_SOURCE`           | `false`                 | 归档后是否保留源 `.log`                                                                                                                            |
+| `LOG_SLOW_SQL_MS`                   | `200`                   | 慢 SQL 阈值（ms）                                                                                                                                  |
+| `LOG_HTTP_QUEUE_MAX_SIZE`           | `5000`                  | HTTP 日志内存队列上限，满时淘汰最早的待写记录                                                                                                      |
+| `LOG_HTTP_MAX_ROWS`                 | `50000`                 | HTTP 访问日志条数初始上限，对应 `sys.log.http.maxRows`                                                                                             |
+| `LOG_OPERATION_MAX_ROWS`            | `50000`                 | 操作日志条数初始上限，对应 `sys.log.operation.maxRows`                                                                                             |
+| `LOG_LOGIN_MAX_ROWS`                | `50000`                 | 登录日志条数初始上限，对应 `sys.log.login.maxRows`                                                                                                 |
+| `LOG_TASK_MAX_ROWS`                 | `50000`                 | 已结束任务的执行日志条数初始上限，对应 `sys.log.task.maxRows`，运行中的记录另计                                                                    |
+| `LOG_HTTP_RETENTION_DAYS`           | `7`                     | HTTP 访问日志保留天数                                                                                                                              |
+| `LOG_OPERATION_RETENTION_DAYS`      | `180`                   | 操作日志保留天数                                                                                                                                   |
+| `LOG_LOGIN_RETENTION_DAYS`          | `180`                   | 登录日志保留天数                                                                                                                                   |
+| `LOG_RETENTION_HOUR/MINUTE`         | `0` / `10`              | 保留清理触发时刻                                                                                                                                   |
+| `LOG_RETENTION_ENABLED`             | `true`                  | 数据库按天数及条数清理总开关，文件容量控制独立生效                                                                                                 |
+| `TAR_BIN`                           | `tar`                   | 自定义 tar 可执行文件（默认取 PATH）                                                                                                               |
+| `IP2REGION_DB_PATH`                 | `data/ip2region_v4.xdb` | IP 归属地离线库路径（文件缺失时静默降级为空串）                                                                                                    |
+| `REDIS_HOST` / `REDIS_PORT`         | `127.0.0.1` / `6379`    | Redis 地址（留空 `REDIS_HOST` 即视为不启用）                                                                                                       |
+| `REDIS_PASSWORD` / `REDIS_DB`       | 空 / `0`                | Redis 密码 / 库号                                                                                                                                  |
+| `WEB_DIST_DIR`                      | `web`                   | 前端产物托管目录（相对 `ly-admin-api/`；不存在则跳过托管）                                                                                         |
+| `SECURITY_HSTS`                     | 跟随 production         | 是否下发 HSTS 头（默认 `NODE_ENV=production` 时开启）                                                                                              |
+| `CSP_POLICY`                        | 空                      | Content-Security-Policy 内容；留空不下发（SPA 需按实际配置）                                                                                       |
+| `APP_VERSION` / `GIT_COMMIT`        | `dev` / 空              | 版本与提交号，出现在 `/api` 与 `/api/health/live` 响应里                                                                                           |
+| `NET_DEV_PATH`                      | 空                      | 网卡计数文件路径覆盖（默认 Linux 读 `/proc/net/dev`）。用于非 Linux 集成测试，或容器使用 host 网络命名空间时指向挂载进来的宿主机文件               |
 
 **调整日志保留条数**　在「系统管理 → 参数管理」按键名搜索 `sys.log.`，可以分别设置四类日志的上限，默认每表 5 万条。
 首次创建内置参数时使用 `LOG_*_MAX_ROWS`，已有设置不会被重启或重新初始化覆盖。保存后无需重启，即使没有新日志也会检查对应表。
@@ -507,7 +516,7 @@ NODE_ENV=production node dist/main.js
 - 前端 `VITE_API_BASE_URL` 指向后端地址（或由网关统一前缀）。
 
 > 生产环境建议将 `NODE_ENV=production`，并通过进程管理器（systemd / pm2 / 容器）托管；`UPLOAD_DIR`、`LOG_DIR`、`cache` 目录需保证可写与持久化。
-> 首次部署记得执行 `pnpm run prisma:push` 与 `pnpm run prisma:comments`（Prisma 7 不在启动时建表）。
+> 首次部署用 `pnpm run migrate:deploy` 建表并建立迁移记录（历史 `db push` 库先核对基线，见 [多租户升级与隔离](./deploy/README.md#多租户升级与隔离)），再执行 `pnpm run prisma:comments`（Prisma 7 不在启动时建表）。
 
 ### 数据库备份（运维必配）
 
@@ -561,7 +570,7 @@ pnpm run backup:db -- --list      # 查看已有备份
 
 > 新增后端业务模块请遵循 NestJS 分层（module → controller → service → dto），数据访问统一走 `PrismaService`；
 > 表结构变更改 `prisma/schema/` 下对应的模型文件（按域分文件，见 base.prisma 的「文件划分」）后，
-> 依次执行 `pnpm run prisma:push` 与 `pnpm run prisma:comments`（后者把 `///` 同步为库内表/字段 COMMENT）。
+> 用 `pnpm run migrate:deploy` 应用迁移（新功能改模型后先 `pnpm run migrate:dev` 生成迁移 SQL 并入库），再执行 `pnpm run prisma:comments`（后者把 `///` 同步为库内表/字段 COMMENT）。
 
 ## 常见问题
 
@@ -578,7 +587,7 @@ pnpm run backup:db -- --list      # 查看已有备份
 确认 MySQL 已启动、`ly_admin` 库已创建；核对 `ly-admin-api/.env` 的 `DB_*`（或 `DATABASE_URL`）。库不存在时执行[第 1 步](#1-准备数据库)的建库 SQL。
 
 **Q4：报缺表 / `Table 'ly_admin.xxx' doesn't exist`？**
-Prisma 7 不在启动时建表。执行 `cd ly-admin-api && pnpm run prisma:push`（表结构同步后如需恢复注释，再跑 `pnpm run prisma:comments`）。
+Prisma 7 不在启动时建表。新库执行 `cd ly-admin-api && pnpm run migrate:deploy`（如需恢复注释，再跑 `pnpm run prisma:comments`）；历史 `db push` 库先按[多租户升级与隔离](./deploy/README.md#多租户升级与隔离)核对迁移基线。
 
 **Q5：登录 / 鉴权正常，但登出黑名单、登录限流没生效？**
 这两项依赖 Redis。未配置 `REDIS_HOST` 时视为不启用，主流程不受影响但增强失效。需要时启动 Redis 并配置 `REDIS_*`。
