@@ -15,8 +15,11 @@ import { onOnlineChange } from '@/composables/useSse';
 import { formatDateTime, formatOnlineDuration } from '@/utils/format';
 import type { OnlineSession } from '@/types/api';
 import TablePage from '@/components/TablePage/index.vue';
+import { useWideActionColumn } from '@/composables/useWideActionColumn';
 
 defineOptions({ name: 'MonitorOnline' });
+
+const fixedActions = useWideActionColumn();
 
 const { loading, list, total, query, search, reset, getList, changePage, changePageSize } = useTable(
   (p) =>
@@ -138,7 +141,7 @@ async function handleForceLogoutAll(row: OnlineSession): Promise<void> {
       <el-table-column label="最后活跃" width="180">
         <template #default="{ row }">{{ formatDateTime(row.lastSeenAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right" align="center">
+      <el-table-column label="操作" width="180" :fixed="fixedActions" align="center">
         <template #default="{ row }">
           <el-button
             v-permission="'monitor:online:forceLogout'"

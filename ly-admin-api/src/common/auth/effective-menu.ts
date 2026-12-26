@@ -57,19 +57,21 @@ export async function resolveEffectiveMenuIds(
   userId: number,
   roleIds: number[],
 ): Promise<EffectiveMenus> {
-  const overrides = await loadUserMenuOverrides(prisma, userId);
-
-  const roleMenuIds = new Set<number>();
-  if (roleIds.length > 0) {
-    const rows = await prisma.roleMenu.findMany({
-      where: { roleId: { in: roleIds.map((id) => BigInt(id)) } },
-      select: { menuId: true },
-    });
-    rows.forEach((row) => roleMenuIds.add(Number(row.menuId)));
-  }
+  const [overrides, rows] = await Promise.all([
+    loadUserMenuOverrides(prisma, userId),
+    roleIds.length
+      ? prisma.roleMenu.findMany({
+          where: { roleId: { in: roleIds.map((id) => BigInt(id)) } },
+          select: { menuId: true },
+        })
+      : [],
+  ]);
 
   return {
-    menuIds: mergeEffectiveMenuIds(roleMenuIds, overrides),
+    menuIds: mergeEffectiveMenuIds(
+      rows.map((row) => Number(row.menuId)),
+      overrides,
+    ),
     hasOverride: overrides.length > 0,
   };
 }

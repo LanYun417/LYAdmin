@@ -12,8 +12,11 @@ import { formatDateTime, formatDuration } from '@/utils/format';
 import TablePage from '@/components/TablePage/index.vue';
 import type { TaskItem } from '@/types/api';
 import TaskLogDrawer from './components/TaskLogDrawer.vue';
+import { useWideActionColumn } from '@/composables/useWideActionColumn';
 
 defineOptions({ name: 'SystemTask' });
+
+const fixedActions = useWideActionColumn();
 
 const loading = ref(false);
 const list = ref<TaskItem[]>([]);
@@ -120,7 +123,7 @@ async function handleRun(row: TaskItem): Promise<void> {
           <span v-else class="text-faint">从未执行</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="170" fixed="right" align="center">
+      <el-table-column label="操作" width="170" :fixed="fixedActions" align="center">
         <template #default="{ row }">
           <el-button type="primary" link @click="handleViewLogs(row as TaskItem)">执行记录</el-button>
           <ConfirmButton

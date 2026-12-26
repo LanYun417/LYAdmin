@@ -532,7 +532,7 @@ async function handleRefresh(): Promise<void> {
   <div class="monitor-server-page">
     <el-card shadow="never">
       <div class="flex flex-wrap items-center justify-between gap-y-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="text-[15px] font-semibold text-ink">{{ t('monitor.title') }}</span>
           <!-- 口径标签：容器里读的是 cgroup 限制，与"宿主机资源"是两件事 -->
           <el-tag v-if="metrics" :type="metrics.scope === 'container' ? 'warning' : 'info'" size="small">
@@ -543,7 +543,7 @@ async function handleRefresh(): Promise<void> {
             {{ new Date(metrics.sampledAt).toLocaleTimeString('zh-CN', { hour12: false }) }}
           </span>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <!-- 实时推送指示：SSE 在线时数据为推送驱动（3s 一帧）；离线回退轮询 -->
           <el-tag :type="sseLive ? 'success' : 'info'" size="small" effect="plain">
             <i class="bi" :class="sseLive ? 'bi-broadcast-pin' : 'bi-arrow-repeat'" />

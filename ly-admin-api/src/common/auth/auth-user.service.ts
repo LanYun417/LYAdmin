@@ -69,32 +69,49 @@ export class AuthUserService {
       return cached;
     }
 
-    // 角色经显式中间表 sys_user_role 读取（userRoles → role）；
-    // 不要用隐式多对多 `roles`：它读的是 Prisma 自建的 _userroles 表，与业务写入的表不通
-    const user = await this.prisma.user.findUnique({
-      where: { id: BigInt(userId) },
-      include: {
-        userRoles: {
-          where: { role: { status: Status.ENABLED } },
-          include: { role: { select: { id: true, roleCode: true } } },
+    // 角色通过 sys_user_role 过滤。与账号并行读取，省去单独加载关联表的往返。
+    const [user, roles] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: BigInt(userId) },
+        select: {
+          id: true,
+          username: true,
+          status: true,
+          deptId: true,
+          mustChangePassword: true,
+          passwordChangedAt: true,
+          avatar: true,
+          nickname: true,
+          email: true,
+          phone: true,
+          gender: true,
+          lastLoginAt: true,
+          remark: true,
+          createdAt: true,
+          updatedAt: true,
         },
-      },
-    });
-    if (!user) {
-      return null;
-    }
-    const deptName = await lookupDeptName(this.prisma, user.deptId);
-
-    const roles = user.userRoles.map((link) => link.role);
+      }),
+      this.prisma.role.findMany({
+        where: { status: Status.ENABLED, userRoles: { some: { tenantId: tenantId(), userId: BigInt(userId) } } },
+        select: { id: true, roleCode: true },
+        orderBy: { id: 'asc' },
+      }),
+    ]);
+    if (!user) return null;
     const roleCodes = roles.map((role) => role.roleCode);
     const roleIds = roles.map((role) => Number(role.id));
     // 超管直通全部权限；其余按「角色并集 ∪ 用户额外授予 − 用户额外撤销」汇总
-    const permissions =
-      !tenantId() && roleCodes.includes(SUPER_ADMIN_ROLE)
-        ? ['*']
-        : await this.collectPermissions((await resolveEffectiveMenuIds(this.prisma, Number(user.id), roleIds)).menuIds);
+    const isPlatformSuper = !tenantId() && roleCodes.includes(SUPER_ADMIN_ROLE);
+    const [deptName, effective] = await Promise.all([
+      lookupDeptName(this.prisma, user.deptId),
+      isPlatformSuper
+        ? { menuIds: new Set<number>(), hasOverride: false }
+        : resolveEffectiveMenuIds(this.prisma, Number(user.id), roleIds),
+    ]);
+    const permissions = isPlatformSuper ? ['*'] : await this.collectPermissions(effective.menuIds);
 
     const context: AuthContext = {
+      effectiveMenus: tenantId() ? effective : undefined,
       userId: Number(user.id),
       username: user.username,
       roleCodes,

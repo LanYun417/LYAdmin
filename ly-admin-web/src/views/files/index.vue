@@ -24,8 +24,11 @@ import SearchForm from '@/components/SearchForm/index.vue';
 import TablePage from '@/components/TablePage/index.vue';
 import ChunkUploadDialog from './components/ChunkUploadDialog.vue';
 import { withUploadToken } from '@/utils/uploadToken';
+import { useWideActionColumn } from '@/composables/useWideActionColumn';
 
 defineOptions({ name: 'Files' });
+
+const fixedActions = useWideActionColumn();
 
 /** KB → 字节换算（表单按 KB 录入，接口按字节过滤） */
 const BYTES_PER_KB = 1024;
@@ -358,7 +361,7 @@ onMounted(() => {
       <el-table-column label="上传时间" width="180">
         <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="230" fixed="right">
+      <el-table-column label="操作" width="230" :fixed="fixedActions">
         <template #default="{ row }">
           <el-link type="primary" :href="withUploadToken(row.fileUrl)" target="_blank" rel="noopener" class="mr-3">
             查看

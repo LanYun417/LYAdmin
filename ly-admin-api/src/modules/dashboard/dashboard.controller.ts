@@ -12,6 +12,18 @@ import { TrendQueryDto } from './dto/dashboard.dto.js';
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
+  /** 首页概览，包含统计卡片、操作分布和各角色用户数。 */
+  @Get('overview')
+  overview() {
+    return this.dashboardService.getOverview();
+  }
+
+  /** 首页指定天数的登录、请求和活跃用户趋势。 */
+  @Get('trends')
+  trends(@Query() query: TrendQueryDto) {
+    return this.dashboardService.getTrends(query.days ?? 7);
+  }
+
   /** 统计卡片。 */
   @Get('stats')
   stats(): Promise<unknown> {

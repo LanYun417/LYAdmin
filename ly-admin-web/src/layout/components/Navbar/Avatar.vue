@@ -122,8 +122,8 @@ function handlePrimaryColorChange(color: string | null): void {
         <el-avatar :size="32" class="shrink-0" :src="withUploadToken(avatar)">
           <el-icon aria-hidden="true"><i class="bi bi-person" /></el-icon>
         </el-avatar>
-        <!-- 移动端隐藏昵称，把宽度让给图标与头像（isMobile = 视口 ≤767px） -->
-        <span v-if="!appStore.isMobile" class="text-sm text-ink whitespace-nowrap">{{ nickname }}</span>
+        <!-- 移动端隐藏昵称，把宽度让给图标与头像（isMobile = 视口 < 1024px） -->
+        <span v-if="!appStore.isMobile" class="max-w-32 truncate text-sm text-ink">{{ nickname }}</span>
       </div>
       <template #dropdown>
         <el-dropdown-menu>

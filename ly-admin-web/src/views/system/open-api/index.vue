@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Pagination from '@/components/Pagination/index.vue';
 /**
  * 开放 API 页。
  * 模块职责：服务账号密钥（API Key）与 Webhook 订阅两个分签的编排与联动。
@@ -19,8 +20,11 @@ import ApiKeyForm from './components/ApiKeyForm.vue';
 import WebhookForm from './components/WebhookForm.vue';
 
 import { hasPermission } from '@/utils/permission';
+import { useWideActionColumn } from '@/composables/useWideActionColumn';
 
 defineOptions({ name: 'SystemOpenApi' });
+
+const fixedActions = useWideActionColumn();
 
 /* ------------------------------- API Key 分签 ------------------------------- */
 
@@ -195,7 +199,7 @@ onMounted(() => {
           <template #header>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span>API Key（{{ keyTotal }}）</span>
-              <div class="flex gap-2">
+              <div class="flex flex-wrap gap-2">
                 <el-input
                   v-model="keyQuery.name"
                   placeholder="密钥名称"
@@ -224,7 +228,7 @@ onMounted(() => {
             class="mb-3"
             title="密钥仅此一次展示，刷新或离开后无法再次查看，请立即复制保存。"
           >
-            <div class="mt-2 flex items-center gap-2">
+            <div class="mt-2 flex flex-wrap items-center gap-2">
               <code class="created-key">{{ createdKey }}</code>
               <el-button size="small" type="primary" @click="copyCreatedKey">复制</el-button>
               <el-button size="small" @click="createdKey = ''">关闭</el-button>
@@ -258,7 +262,7 @@ onMounted(() => {
               v-if="hasPermission(['system:apiKey:edit', 'system:apiKey:remove'])"
               label="操作"
               width="190"
-              fixed="right"
+              :fixed="fixedActions"
             >
               <template #default="{ row }">
                 <div class="table-action">
@@ -291,11 +295,12 @@ onMounted(() => {
               </template>
             </el-table-column>
           </el-table>
-          <div v-if="keyTotal > 0" class="mt-3 flex justify-end">
-            <el-pagination
+          <div v-if="keyTotal > 0">
+            <Pagination
               v-model:current-page="keyQuery.page"
               v-model:page-size="keyQuery.pageSize"
               :total="keyTotal"
+              :page-sizes="[10, 20, 30, 40, 50, 100]"
               layout="total, sizes, prev, pager, next"
               @current-change="loadKeys"
               @size-change="
@@ -337,7 +342,7 @@ onMounted(() => {
               v-if="hasPermission(['system:webhook:edit', 'system:webhook:remove'])"
               label="操作"
               width="220"
-              fixed="right"
+              :fixed="fixedActions"
             >
               <template #default="{ row }">
                 <div class="table-action">
@@ -432,11 +437,12 @@ onMounted(() => {
               <template #default="{ row }">{{ new Date(row.createdAt).toLocaleString() }}</template>
             </el-table-column>
           </el-table>
-          <div v-if="deliveryTotal > 0" class="mt-3 flex justify-end">
-            <el-pagination
+          <div v-if="deliveryTotal > 0">
+            <Pagination
               v-model:current-page="deliveryQuery.page"
               v-model:page-size="deliveryQuery.pageSize"
               :total="deliveryTotal"
+              :page-sizes="[10, 20, 30, 40, 50, 100]"
               layout="total, sizes, prev, pager, next"
               @current-change="loadDeliveries"
               @size-change="

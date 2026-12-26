@@ -93,6 +93,39 @@ export const API_DOCS: ApiDocGroup[] = [
       },
       {
         "method": "GET",
+        "path": "/api/dashboard/overview",
+        "summary": "首页概览，包含统计卡片、操作分布和各角色用户数",
+        "permission": [],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/dashboard/overview?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      },
+      {
+        "method": "GET",
         "path": "/api/dashboard/request-trend",
         "summary": "请求量 / 错误数趋势",
         "permission": [],
@@ -178,6 +211,30 @@ export const API_DOCS: ApiDocGroup[] = [
           "query": {
             "page": 1,
             "pageSize": 10
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/api/dashboard/trends",
+        "summary": "首页指定天数的登录、请求和活跃用户趋势",
+        "permission": [],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "days",
+            "in": "query",
+            "type": "number",
+            "required": false,
+            "description": "",
+            "example": 7
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/dashboard/trends?days=7\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "days": 7
           }
         }
       }

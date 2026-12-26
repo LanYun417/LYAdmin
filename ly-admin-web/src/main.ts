@@ -13,9 +13,6 @@ import { ElLoading, ElMessage, ElMessageBox } from '@/utils/element';
 // 2) NProgress → 3) Tailwind 入口样式 → 4) Element Plus 覆盖样式（element.scss）
 import 'element-plus/theme-chalk/dark/css-vars.css';
 import 'nprogress/nprogress.css';
-// Bootstrap Icons 图标字体（全量 2078 个）：以 CSS 类名使用（`<i class="bi bi-house" />`），
-// 无需逐个注册组件，菜单里任选图标都立即可用；字体文件由 Vite 构建时抽取为独立静态资源。
-import 'bootstrap-icons/font/bootstrap-icons.css';
 import '@/styles/index.css';
 import '@/styles/element.scss';
 

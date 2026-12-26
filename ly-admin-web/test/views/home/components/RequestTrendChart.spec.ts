@@ -22,11 +22,7 @@ const { init, setOption, dispose } = vi.hoisted(() => {
 });
 
 vi.mock('@/utils/echarts', () => ({
-  default: {
-    init,
-    // chartTheme.verticalGradient 在渲染时会 new LinearGradient；测试只关心 setOption 入参
-    graphic: { LinearGradient: vi.fn() },
-  },
+  default: { init },
 }));
 
 import RequestTrendChart from '@/views/home/components/RequestTrendChart.vue';
@@ -38,7 +34,7 @@ describe('RequestTrendChart', () => {
       global: { plugins: [createPinia()] },
     });
 
-    expect(setOption).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(setOption).toHaveBeenCalledTimes(1));
     const initialOption = setOption.mock.calls[0]?.[0] as { graphic: Array<{ style: { text: string } }> };
     expect(initialOption.graphic[0]?.style.text).toBe('暂无数据');
 

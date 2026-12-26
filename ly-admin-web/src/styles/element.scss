@@ -167,6 +167,15 @@
     margin-right: 0;
   }
 
+  .search-form .el-form-item__content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .search-form .el-form-item__content > * {
+    max-width: 100%;
+  }
+
   .search-form .el-date-editor--daterange,
   .search-form .el-date-editor--datetimerange {
     width: 100%;

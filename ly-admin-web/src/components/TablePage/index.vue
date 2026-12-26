@@ -2,7 +2,7 @@
 /**
  * 列表页骨架：筛选栏 + 卡片头（标题/工具按钮）+ 表格 + 分页。
  *
- * 设计目标（与普通页面最大的差别）：**整块高度恰好撑满内容区，只有表体内部滚动**。
+ * 空间充足时整块撑满内容区，表体内部滚动。筛选栏换行或屏幕较矮时保留表格最小高度。
  *   ┌ 内容区可视高度 ────────────────────────────────┐
  *   │ ① 筛选栏（#filter）        固定，高度随换行自适应 │
  *   │ ② 卡片头（标题 + #toolbar） 固定                  │
@@ -86,7 +86,7 @@ const { height: wrapHeight } = useElementSize(tableWrapRef);
 /**
  * 传给 el-table 的高度。
  * 用 `Math.max(..., tableMinHeight)` 兜底：容器被筛选栏挤得很小时，表格仍保有可用的最小高度，
- * 超出部分由外层 `overflow: hidden` 裁掉（此时整块已按 minHeight 兜底，允许整页滚动）。
+ * 外层也保留相同的最小高度。筛选项或工具栏换行后允许整页向下滚动。
  */
 const tableHeight = computed(() => Math.max(Math.floor(wrapHeight.value || 0), props.tableMinHeight));
 
@@ -105,7 +105,11 @@ defineExpose({ tableRef, refreshLayout, measure });
 </script>
 
 <template>
-  <div ref="rootRef" class="table-page flex flex-col" :style="{ height: rootHeight ? `${rootHeight}px` : undefined }">
+  <div
+    ref="rootRef"
+    class="table-page flex flex-col"
+    :style="{ minHeight: rootHeight ? `${rootHeight}px` : undefined }"
+  >
     <!-- ① 筛选栏：有 #filter 才渲染，高度随内容自适应（窄屏换行时表格区自动让位） -->
     <div v-if="$slots.filter" class="table-page__filter shrink-0">
       <SearchForm @search="emit('search')" @reset="emit('reset')">
@@ -118,7 +122,7 @@ defineExpose({ tableRef, refreshLayout, measure });
     </div>
 
     <!-- ②③④ 卡片：撑满剩余高度，内部再切成「头 / 表 / 分页」三段 -->
-    <el-card class="table-page__card min-h-0 flex-1" shadow="never">
+    <el-card class="table-page__card" shadow="never">
       <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2">
         <div class="flex min-w-0 items-center gap-2">
           <slot name="title">
@@ -132,7 +136,7 @@ defineExpose({ tableRef, refreshLayout, measure });
 
       <!-- ③ 表格区：吃掉剩余高度，溢出裁掉；表体滚动由 el-table 自己负责。
            data / selection-change 等表格配置经 $attrs 透传（组件只管骨架与高度）。 -->
-      <div ref="tableWrapRef" class="min-h-0 flex-1 overflow-hidden">
+      <div ref="tableWrapRef" class="table-page__viewport" :style="{ minHeight: tableMinHeight + 'px' }">
         <el-table ref="tableRef" v-bind="$attrs" v-loading="loading" :height="tableHeight" border>
           <slot />
           <template v-if="$slots.empty" #empty>
@@ -163,14 +167,21 @@ defineExpose({ tableRef, refreshLayout, measure });
 /* 卡片需要能撑满父级，el-card 默认 height:auto */
 .table-page__card {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
 }
 
 /* el-card 的 body 才是内容容器：让它接管剩余高度，内部继续纵向三段布局 */
 .table-page__card :deep(.el-card__body) {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
-  min-height: 0;
+}
+
+/* 表格高度由此容器决定，屏幕变小时不能让上一帧的表格反向撑开容器。 */
+.table-page__viewport {
+  flex: 1 0 auto;
+  contain: size;
+  overflow: hidden;
 }
 </style>

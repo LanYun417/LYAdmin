@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Pagination from '@/components/Pagination/index.vue';
 /**
  * 告警中心页。
  * 模块职责：通知渠道配置、告警规则、投递记录三个分签的编排与联动。
@@ -19,8 +20,11 @@ import ChannelForm from './components/ChannelForm.vue';
 import RuleForm from './components/RuleForm.vue';
 
 import { hasPermission } from '@/utils/permission';
+import { useWideActionColumn } from '@/composables/useWideActionColumn';
 
 defineOptions({ name: 'SystemAlert' });
+
+const fixedActions = useWideActionColumn();
 
 /* ------------------------------- 渠道分签 ------------------------------- */
 
@@ -225,7 +229,7 @@ onMounted(() => {
               v-if="hasPermission(['system:alert:add', 'system:alert:edit', 'system:alert:remove'])"
               label="操作"
               width="200"
-              fixed="right"
+              :fixed="fixedActions"
             >
               <template #default="{ row }">
                 <div class="table-action">
@@ -422,11 +426,12 @@ onMounted(() => {
               <span v-if="!recordLoading">暂无投递记录</span>
             </template>
           </el-table>
-          <div v-if="recordTotal > 0" class="mt-3 flex justify-end">
-            <el-pagination
+          <div v-if="recordTotal > 0">
+            <Pagination
               v-model:current-page="recordQuery.page"
               v-model:page-size="recordQuery.pageSize"
               :total="recordTotal"
+              :page-sizes="[10, 20, 30, 40, 50, 100]"
               layout="total, sizes, prev, pager, next"
               @current-change="loadRecords"
               @size-change="

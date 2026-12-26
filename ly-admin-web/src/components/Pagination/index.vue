@@ -3,8 +3,7 @@
  * 分页器二次封装（基于 Element Plus `el-pagination`）。
  *
  * 设计要点（相比直接套用原始示例的改进）：
- * - **响应式尺寸**：借助 `@vueuse/core` 的 `useWindowSize` 做完全响应式，视口 ≤768px 自动切 `small`，
- *   避免分页器在移动端横向溢出；无需手动 `window.addEventListener('resize')`，也就不存在监听器泄漏。
+ * - 按容器实测宽度切换分页尺寸和行数，表格、弹窗及抽屉均适用。
  * - **受控式封装**：父组件通过 `v-model:current-page` / `v-model:page-size` 拥有分页状态，组件只负责
  *   把 el-pagination 的事件转译为 `update:*` 与 `size-change` / `current-change`，不再用本地 ref 去镜像 prop。
  * - **切换每页条数归零页码**：`size-change` 时同步把页码重置为 1，避免切到更大每页后停留在越界页码。
@@ -42,9 +41,12 @@ const emit = defineEmits<{
   (e: 'current-change', value: number): void;
 }>();
 
-const { width } = useWindowSize();
+const container = ref<HTMLElement>();
+const { width: available } = useElementSize(container);
+const { width: viewport } = useWindowSize();
+const width = computed(() => available.value || viewport.value);
 
-/** 响应式尺寸：窄屏（≤768px）使用 small，避免分页器在移动端溢出 */
+/** 按分页器实际可用宽度调整，同时适配抽屉和展开侧栏的平板。 */
 const paginationSize = computed<'small' | 'default'>(() => (width.value <= 768 ? 'small' : 'default'));
 
 /** 每页条数变化：同步回父组件，并重置到第 1 页（避免切条数后停留在越界页码） */
@@ -62,33 +64,62 @@ function handleCurrentChange(current: number): void {
 </script>
 
 <template>
-  <!-- 外层 el-scrollbar：移动端分页器超宽时，在自身区域内横向滚动，避免被裁剪或撑破页面布局
-       （桌面端分页器能放下时不会出现滚动条）。
-       class 不可省：el-scrollbar 自带 height:100%，作为 flex 列的子项会按「容器满高」参与分配，
-       把同级的 flex-1 内容区挤成 0 高（字典项 / 任务日志抽屉的表格曾因此整块消失）。 -->
-  <el-scrollbar class="pagination-scrollbar">
-    <div class="pagination-container inline-flex w-max min-w-full items-center justify-end whitespace-nowrap mt-4">
-      <el-pagination
-        :current-page="currentPage"
-        :page-size="pageSize"
-        :total="total"
-        :page-sizes="pageSizes"
-        :layout="layout"
-        :background="background"
-        :size="paginationSize"
-        @size-change="handleSizeChange"
-        @current-change="handleCurrentChange"
-      />
-    </div>
-  </el-scrollbar>
+  <div ref="container" class="pagination-container" :class="{ 'is-compact': width < 540 }">
+    <el-pagination
+      :current-page="currentPage"
+      :page-size="pageSize"
+      :total="total"
+      :page-sizes="pageSizes"
+      :layout="layout"
+      :background="background"
+      :size="paginationSize"
+      :pager-count="width < 760 ? 5 : 7"
+      @size-change="handleSizeChange"
+      @current-change="handleCurrentChange"
+    />
+  </div>
 </template>
 
 <style scoped>
-/* 分页器只占自身内容高度，不参与父级 flex 剩余空间的分配。
-   el-scrollbar 默认 height:100%（flex-basis 取容器满高），在 flex-col 里会把兄弟 flex-1 压成 0；
-   此处回退成内容高度，横向滚动仍由内部 .el-scrollbar__wrap 负责。 */
-.pagination-scrollbar {
+.pagination-container {
   flex: none;
-  height: auto;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.pagination-container :deep(.el-pagination) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  justify-content: flex-end;
+  white-space: normal;
+}
+
+.is-compact :deep(.el-pagination) {
+  justify-content: center;
+}
+
+/* 总数与每页条数共用一行，翻页按钮单独居中，不受总数字数影响。 */
+.is-compact :deep(.el-pagination__total) {
+  flex: 1 0 44%;
+  margin: 0;
+}
+
+.is-compact :deep(.el-pagination__sizes) {
+  display: flex;
+  flex: 1 0 54%;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.is-compact :deep(.el-pagination__jump),
+.is-compact :deep(.el-pagination:not(:has(.el-pagination__sizes)) .el-pagination__total) {
+  flex-basis: 100%;
+  justify-content: center;
+  margin: 0;
+}
+
+.is-compact :deep(.el-pagination.is-background .el-pager li),
+.is-compact :deep(.el-pagination.is-background button) {
+  margin-inline: 1px;
 }
 </style>

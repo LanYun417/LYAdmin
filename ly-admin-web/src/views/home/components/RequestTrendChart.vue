@@ -4,9 +4,7 @@
  * 模块职责：在同一时间轴上展示每日 HTTP 请求总量与其中的错误数（status >= 400）。
  * 布局遵循《19-图表约定》：legend 显式置顶、grid.top 预留、主序列铺面积、次序列用辉光、主题联动、ResizeObserver。
  */
-import { throttle } from 'lodash-es';
-
-import echarts from '@/utils/echarts';
+import { useChart } from '@/composables/useChart';
 import { GRID_AXIS_LABEL_FIT, getChartPalette, hexToRgba, verticalGradient } from '@/utils/chartTheme';
 import { useAppStore } from '@/store/modules/app';
 import type { RequestTrend } from '@/types/api';
@@ -19,14 +17,14 @@ const props = defineProps<{
 }>();
 
 const appStore = useAppStore();
-const chartRef = ref<HTMLDivElement>();
-let chart: ReturnType<typeof echarts.init> | null = null;
+const { chartRef, getChart } = useChart(render);
 
 const PRIMARY = '#5B8FF9';
 const ERROR = '#F56C6C';
 
 /** 渲染图表 */
 function render(): void {
+  const chart = getChart();
   if (!chart) {
     return;
   }
@@ -125,31 +123,7 @@ function render(): void {
   );
 }
 
-const resize = throttle(
-  (): void => {
-    chart?.resize();
-  },
-  100,
-  { leading: true, trailing: true },
-);
-
-useResizeObserver(chartRef, resize);
-
-onMounted(() => {
-  if (chartRef.value) {
-    chart = echarts.init(chartRef.value);
-    render();
-  }
-});
-
-onBeforeUnmount(() => {
-  resize.cancel();
-  chart?.dispose();
-  chart = null;
-});
-
-watch(() => props.data, render, { deep: true });
-watch(() => [appStore.dark, appStore.primaryColor], render);
+watch(() => props.data, render);
 </script>
 
 <template>

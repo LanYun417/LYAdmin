@@ -4,6 +4,21 @@
 import { get } from './request';
 import type { DashboardStats, LoginTrend, NameValue, RequestTrend, RoleUserCount } from '@/types/api';
 
+export interface DashboardOverview {
+  stats: DashboardStats | null;
+  distribution: NameValue[] | null;
+  roles: RoleUserCount | null;
+}
+
+export interface DashboardTrends {
+  logins: LoginTrend | null;
+  active: LoginTrend | null;
+  requests: RequestTrend | null;
+}
+
+export const getDashboardOverviewApi = () => get<DashboardOverview>('/dashboard/overview');
+export const getDashboardTrendsApi = (days: number) => get<DashboardTrends>('/dashboard/trends', { days });
+
 /** 统计卡片 */
 export function getDashboardStatsApi(): Promise<DashboardStats> {
   return get<DashboardStats>('/dashboard/stats');

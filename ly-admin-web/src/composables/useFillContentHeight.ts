@@ -42,7 +42,7 @@ export function useFillContentHeight(options: UseFillContentHeightOptions = {}) 
       rootHeight.value = undefined;
       return;
     }
-    const offsetTop = root.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    const offsetTop = root.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     const appMain = root.closest('.app-main');
     const paddingBottom = appMain ? Number.parseFloat(getComputedStyle(appMain).paddingBottom) || 0 : 0;
     const available = Math.floor(scroller.clientHeight - offsetTop - paddingBottom);

@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * 移动端（390×844）回归用例。
+ * 移动端（320px 和 390px）回归用例。
  *
  * 只钉真正会因样式改动翻车的点：
- * 1. 汉堡菜单出现（<768px 侧边栏必须收成抽屉，否则内容区被挤到没法看）；
+ * 1. 汉堡菜单出现（<1024px 侧边栏必须收成抽屉，否则内容区被挤到没法看）；
  * 2. 用户列表操作列收纳为「编辑 + 更多」（按钮换行挤压是老问题）；
  * 3. 「更多」下拉能展开（收纳后功能不能丢）；
  * 4. 弹窗遮罩覆盖整个视口（曾因 animation-fill-mode 把内容区变成
@@ -12,8 +12,29 @@ import { expect, test } from '@playwright/test';
  *
  * 仅在 mobile-chromium project 跑：desktop-chromium 上这些断言无意义。
  */
-test.describe('移动端布局回归（390px）', () => {
+test.describe('移动端布局回归', () => {
   test.skip(({ isMobile }) => !isMobile, '仅移动端项目执行（390×844）');
+
+  test('小屏下页面和分页无横向溢出，筛选栏换行后表格仍可操作', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const [path, root] of [
+      ['/system/user', '.table-page'],
+      ['/log/http', '.table-page'],
+      ['/tool/gen', '.gen-page'],
+      ['/gallery', '.gallery-page'],
+    ]) {
+      await page.goto(path);
+      await expect(page.locator(root).first()).toBeVisible();
+      await expect
+        .poll(() => page.locator('.app-main').evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBeLessThanOrEqual(2);
+      if (root !== '.table-page') continue;
+      const table = page.locator('.table-page__viewport');
+      await expect.poll(() => table.evaluate((el) => el.clientHeight)).toBeGreaterThanOrEqual(160);
+      const pager = page.locator('.pagination-container .el-pagination');
+      await expect.poll(() => pager.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
+    }
+  });
 
   test('汉堡菜单可见，侧边栏收为抽屉', async ({ page }) => {
     await page.goto('/system/user');

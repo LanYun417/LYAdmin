@@ -80,7 +80,7 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       // 超大 chunk 告警阈值：调低至 600 kB，避免全量图标库 / 全量 echarts 等超大 chunk 被静默放行
       chunkSizeWarningLimit: 600,
-      rollupOptions: {
+      rolldownOptions: {
         output: {
           /**
            * 稳定的第三方 vendor chunk 拆分：把体积大、几乎不随业务改动的基础库单独成块，
@@ -91,23 +91,46 @@ export default defineConfig(({ mode }) => {
            * - vue-vendor：vue / vue-router / pinia / @vueuse 等核心运行时，独立成块
            * - vendor：其余 node_modules（floating-ui、dayjs、lodash 等稳定小依赖）兜底
            */
-          manualChunks(id: string): string | undefined {
-            if (!id.includes('node_modules')) return undefined;
-            if (/[\\/]node_modules[\\/](echarts|zrender)[\\/]/.test(id)) return 'echarts';
-            if (/[\\/]node_modules[\\/]vditor[\\/]/.test(id)) return 'vditor';
-            // 工作台也使用 dayjs。将入口单独打包，避免通知时间格式化提前加载日期选择器。
-            if (/[\\/]node_modules[\\/]dayjs[\\/]dayjs\.min\.js/.test(id)) return 'dayjs';
-            if (/[\\/]node_modules[\\/]element-plus[\\/]/.test(id)) {
-              const component =
-                id.replaceAll('\\', '/').match(/\/(?:components\/|theme-chalk\/el-)([\w-]+)/)?.[1] ?? '';
-              if (/^(date-|time-|calendar|table|pagination|tree|cascader|upload|transfer|descriptions)/.test(component))
-                return 'element-plus-data';
-              return 'element-plus';
-            }
-            if (/[\\/]node_modules[\\/](vue|vue-router|pinia|@vueuse|@vue|vue-demi)[\\/]/.test(id)) {
-              return 'vue-vendor';
-            }
-            return 'vendor';
+          codeSplitting: {
+            // 共享依赖按自身所属包归类，避免登录所需的节流函数被工作台组件连带打包。
+            includeDependenciesRecursively: false,
+            groups: [
+              {
+                debugName: 'dependencies',
+                name(id: string) {
+                  if (!id.includes('node_modules')) return undefined;
+                  if (id.includes('bootstrap-icons'))
+                    return id.endsWith('.json') ? 'icon-picker-data' : 'bootstrap-icons';
+                  if (id.replaceAll('\\', '/').includes('/node_modules/@vue/')) return 'vue-runtime';
+                  if (/[\\/]node_modules[\\/](echarts|zrender)[\\/]/.test(id)) return 'echarts';
+                  if (/[\\/]node_modules[\\/]vditor[\\/]/.test(id)) return 'vditor';
+                  // 工作台也使用 dayjs。将入口单独打包，避免通知时间格式化提前加载日期选择器。
+                  if (/[\\/]node_modules[\\/]dayjs[\\/]dayjs\.min\.js/.test(id)) return 'dayjs';
+                  if (/[\\/]node_modules[\\/]element-plus[\\/]/.test(id)) {
+                    const component =
+                      id.replaceAll('\\', '/').match(/\/(?:components\/|theme-chalk\/el-)([\w-]+)/)?.[1] ?? '';
+                    if (
+                      /^(date-|time-|calendar|table|pagination|tree|cascader|upload|transfer|descriptions)/.test(
+                        component,
+                      )
+                    )
+                      return 'element-plus-data';
+                    // 登录表单不依赖工作台的菜单、弹窗和复杂输入控件，等对应路由访问时再加载。
+                    if (
+                      /^(affix|alert|anchor|avatar|backtop|breadcrumb|card|carousel|checkbox|collapse|color-|dialog|divider|drawer|dropdown|empty|image|input-number|link|menu|option|page-header|popover|popconfirm|progress|radio|rate|result|segmented|select|skeleton|slider|space|statistic|step|switch|tab-|tabs|tag|timeline|tour|watermark)/.test(
+                        component,
+                      )
+                    )
+                      return 'element-plus-workspace';
+                    return 'element-plus';
+                  }
+                  if (/[\\/]node_modules[\\/](vue|vue-router|pinia|@vueuse|@vue|vue-demi)[\\/]/.test(id)) {
+                    return 'vue-vendor';
+                  }
+                  return 'vendor';
+                },
+              },
+            ],
           },
         },
       },

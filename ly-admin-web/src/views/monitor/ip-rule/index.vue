@@ -13,8 +13,11 @@ import { formatDateTime } from '@/utils/format';
 import type { IpRuleItem } from '@/types/api';
 import TablePage from '@/components/TablePage/index.vue';
 import IpRuleForm from './components/IpRuleForm.vue';
+import { useWideActionColumn } from '@/composables/useWideActionColumn';
 
 defineOptions({ name: 'MonitorIpRule' });
+
+const fixedActions = useWideActionColumn();
 
 const { loading, list, total, query, search, reset, getList, changePage, changePageSize } = useTable(
   (p) =>
@@ -167,7 +170,7 @@ function isActive(row: IpRuleItem): boolean {
       <el-table-column label="过期时间" width="180">
         <template #default="{ row }">{{ row.expiresAt ? formatDateTime(row.expiresAt) : '永久' }}</template>
       </el-table-column>
-      <el-table-column label="操作" min-width="220" fixed="right">
+      <el-table-column label="操作" min-width="220" :fixed="fixedActions">
         <template #default="{ row }">
           <div class="table-action">
             <el-button

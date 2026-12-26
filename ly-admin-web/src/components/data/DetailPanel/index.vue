@@ -52,15 +52,20 @@ interface Props {
   showSectionTitle?: boolean;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   column: 3,
   border: true,
   showSectionTitle: true,
 });
+const panel = ref<HTMLElement>();
+const { width } = useElementSize(panel);
+const columns = computed(() =>
+  Math.min(props.column, !width.value || width.value >= 780 ? 3 : width.value >= 520 ? 2 : 1),
+);
 </script>
 
 <template>
-  <div class="detail-panel">
+  <div ref="panel" class="detail-panel">
     <section v-for="(section, index) in sections" :key="index" class="detail-panel__section">
       <!-- 分区标题（仅多分区或显式要求时展示） -->
       <div v-if="showSectionTitle && section.title" class="detail-panel__header">
@@ -68,12 +73,12 @@ withDefaults(defineProps<Props>(), {
         <span v-if="section.description" class="detail-panel__description">{{ section.description }}</span>
       </div>
 
-      <el-descriptions :column="column" :border="border" size="default">
+      <el-descriptions :column="columns" :border="border" size="default">
         <el-descriptions-item
           v-for="field in section.fields"
           :key="field.key"
           :label="field.label"
-          :span="field.span ?? 1"
+          :span="Math.min(field.span ?? 1, columns)"
         >
           <DetailField :field="field" />
         </el-descriptions-item>
@@ -83,12 +88,17 @@ withDefaults(defineProps<Props>(), {
 </template>
 
 <style scoped>
+.detail-panel :deep(.el-descriptions__cell) {
+  overflow-wrap: anywhere;
+}
+
 .detail-panel__section + .detail-panel__section {
   margin-top: 20px;
 }
 
 .detail-panel__header {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: baseline;
   margin-bottom: 12px;

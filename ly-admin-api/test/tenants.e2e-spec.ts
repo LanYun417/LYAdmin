@@ -78,14 +78,26 @@ describe.runIf(process.env.TENANT_E2E === '1')('多租户真实接口', () => {
       expect((await get('users/' + right.user.id, A)).body.code).toBe(404);
       const profile = await get('auth/profile', A);
       expect(profile.body.data.tenant.code).toBe(a.row.code);
+      expect(profile.body.data.user).toMatchObject({
+        id: left.user.id,
+        username: left.user.username,
+        deptName: left.user.deptName,
+      });
+      expect(profile.body.data.mustChangePassword).toBe(false);
       const cookie = profile.headers['set-cookie'][0].split(';')[0];
       const paths = (await ok(get('auth/menus', A))).map((m: { path: string }) => m.path);
       expect(paths).toContain('/system');
       expect(paths).not.toContain('/tenants');
       await ok(get('menus/tree', A));
       await ok(get('profile', A));
-      await ok(get('dashboard/stats', A));
-      await ok(get('dashboard/role-user-count', A));
+      const overview = await ok(get('dashboard/overview', A));
+      expect(overview.stats).toEqual(await ok(get('dashboard/stats', A)));
+      expect(overview.roles).toEqual(await ok(get('dashboard/role-user-count', A)));
+      expect(overview.distribution).toEqual(await ok(get('dashboard/operation-distribution', A)));
+      const trends = await ok(get('dashboard/trends?days=7', A));
+      expect(trends.logins).toEqual(await ok(get('dashboard/login-trend?days=7', A)));
+      expect(trends.active).toEqual(await ok(get('dashboard/active-user-trend?days=7', A)));
+      expect(trends.requests).toEqual(await ok(get('dashboard/request-trend?days=7', A)));
       await ok(get('configs', A));
       // 文件日志为平台资源。企业仍可调整自己的入库条数，不能创建或修改平台文件配额。
       const fileQuery = 'configs?configKey=sys.log.file.';

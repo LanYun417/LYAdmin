@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// 登录页使用内联图标，工作台和菜单才需要完整的图标字体。
+import 'bootstrap-icons/font/bootstrap-icons.css';
 import { useAppStore } from '@/store/modules/app';
 import Sidebar from './components/Sidebar/index.vue';
 import Navbar from './components/Navbar/index.vue';
@@ -9,8 +11,8 @@ defineOptions({ name: 'Layout' });
 
 const appStore = useAppStore();
 
-/** 移动端断点：视口宽度 < 768px */
-const isMobileQuery = useMediaQuery('(max-width: 767px)');
+/** 移动端断点：视口宽度 < 1024px */
+const isMobileQuery = useMediaQuery('(max-width: 1023px)');
 
 const sidebarWidth = computed(() => (appStore.sidebarCollapsed ? '64px' : '210px'));
 
@@ -124,7 +126,7 @@ function closeDrawer(): void {
   color: var(--el-bg-color);
 }
 
-/* ---------- 移动端（< 768px）：侧边栏改为悬浮抽屉 ---------- */
+/* ---------- 移动端（< 1024px）：侧边栏改为悬浮抽屉 ---------- */
 .layout-mask {
   position: fixed;
   inset: 0;

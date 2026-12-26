@@ -29,12 +29,12 @@ const htmlTypeOptions: Array<{ label: string; value: GenHtmlType }> = [
   { label: '树形父级', value: 'treeSelect' },
 ];
 
-/** 窄屏（< 1024px）：左右两栏改为上下堆叠，避免右侧内容被挤压 */
-const isNarrowScreen = useMediaQuery('(max-width: 1023px)');
+/** 窄屏（< 1280px）：左右两栏改为上下堆叠，避免右侧内容被挤压 */
+const isNarrowScreen = useMediaQuery('(max-width: 1279px)');
 
 /**
  * 宽屏下整页撑满内容区：根节点高度由 useFillContentHeight 实测（口径与 TablePage 一致），
- * 左右两栏各占一半宽度、内部表格滚动；窄屏（< 1024px）回退为上下堆叠的自然高度。
+ * 左右两栏各占一半宽度、内部表格滚动；窄屏（< 1280px）回退为上下堆叠的自然高度。
  */
 const { rootRef, rootHeight } = useFillContentHeight({
   minHeight: 560,
@@ -384,9 +384,9 @@ onMounted(() => {
       </el-form-item>
     </SearchForm>
 
-    <div class="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row">
+    <div class="flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:flex-row">
       <!-- 左：数据表列表（宽屏时撑满高度、内部滚动） -->
-      <el-card shadow="never" class="gen-card w-full lg:w-120 lg:flex-none">
+      <el-card shadow="never" class="gen-card min-w-0 w-full xl:w-120 xl:flex-none">
         <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2">
           <span class="text-[15px] font-semibold text-ink">数据表（{{ filteredTables.length }}）</span>
           <el-button @click="loadTables">
@@ -394,7 +394,7 @@ onMounted(() => {
           >
         </div>
 
-        <div ref="tableWrapRef" class="min-h-0 lg:flex-1 lg:overflow-hidden">
+        <div ref="tableWrapRef" class="min-h-0 xl:flex-1 xl:overflow-hidden">
           <el-table
             v-loading="tableLoading"
             :data="filteredTables"
@@ -417,7 +417,7 @@ onMounted(() => {
       </el-card>
 
       <!-- 右：生成选项 + 字段列表（宽屏时撑满高度，字段表内部滚动） -->
-      <el-card shadow="never" class="gen-card min-w-0 flex-1">
+      <el-card shadow="never" class="gen-card min-w-0 xl:flex-1">
         <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2">
           <span class="text-[15px] font-semibold text-ink">
             生成配置
@@ -501,7 +501,7 @@ onMounted(() => {
           title="请先在左侧选择数据表，并填写模块名与业务名（作者可留空）"
         />
 
-        <div ref="columnWrapRef" class="mt-3 min-h-0 lg:flex-1 lg:overflow-hidden">
+        <div ref="columnWrapRef" class="mt-3 min-h-0 xl:flex-1 xl:overflow-hidden">
           <el-table v-loading="columnLoading" :data="columns" :height="columnHeight" border>
             <el-table-column prop="columnName" label="列名" min-width="140" show-overflow-tooltip />
             <el-table-column prop="fieldName" label="字段名" min-width="130" show-overflow-tooltip />
@@ -609,6 +609,13 @@ onMounted(() => {
 .gen-card {
   display: flex;
   flex-direction: column;
+  overflow-wrap: anywhere;
+  transition-property: box-shadow, border-color, background-color;
+}
+
+.gen-card :deep(.el-form-item) {
+  max-width: 100%;
+  margin-right: 12px;
 }
 
 .gen-card :deep(.el-card__body) {

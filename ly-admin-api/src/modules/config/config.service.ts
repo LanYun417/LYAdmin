@@ -95,22 +95,14 @@ export class ConfigService {
     const configName = readString(query.configName);
     const configKey = readString(query.configKey);
 
-    const rows = await this.prisma.sysConfig.findMany({
-      where: {
-        ...(configName ? { configName: { contains: configName } } : {}),
-        ...(configKey ? { configKey: { contains: configKey } } : {}),
-      },
-      orderBy: { id: 'asc' },
-      skip: offset,
-      take: limit,
-    });
-    const count = await this.prisma.sysConfig.count({
-      where: {
-        ...(configName ? { configName: { contains: configName } } : {}),
-        ...(configKey ? { configKey: { contains: configKey } } : {}),
-      },
-    });
-
+    const where = {
+      ...(configName ? { configName: { contains: configName } } : {}),
+      ...(configKey ? { configKey: { contains: configKey } } : {}),
+    };
+    const [rows, count] = await Promise.all([
+      this.prisma.sysConfig.findMany({ where, orderBy: { id: 'asc' }, skip: offset, take: limit }),
+      this.prisma.sysConfig.count({ where }),
+    ]);
     return buildPageResult(
       rows.map((row) => this.toSysConfigBrief(row)),
       count,

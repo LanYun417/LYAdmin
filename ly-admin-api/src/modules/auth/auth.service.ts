@@ -120,7 +120,7 @@ export class AuthService {
 
   /** 将用户记录转换为对外简要信息。 */
   private toUserBrief(user: {
-    id: bigint;
+    id: bigint | number;
     username: string;
     nickname: string;
     avatar: string | null;
@@ -128,7 +128,7 @@ export class AuthService {
     phone: string | null;
     gender: string | null;
     status: number;
-    deptId: bigint;
+    deptId: bigint | number;
     lastLoginAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -517,12 +517,21 @@ export class AuthService {
     if (!ctx) {
       throw AppException.notFound('用户不存在');
     }
-    const user = await this.prisma.user.findUnique({ where: { id: BigInt(userId) } });
-    if (!user) {
-      throw AppException.notFound('用户不存在');
+    // 企业账号的鉴权上下文逐请求查库，可直接复用。平台上下文有缓存，保留实时资料与改密状态查询。
+    if (tenantId() !== 0n && ctx.userId === userId) {
+      const dept = ctx.deptName === null ? null : { deptName: ctx.deptName };
+      return {
+        user: this.toUserBrief({ ...ctx, id: userId, dept }),
+        roles: ctx.roleCodes,
+        permissions: ctx.permissions,
+        mustChangePassword: ctx.mustChangePassword === true,
+      };
     }
+    const user = await this.prisma.user.findUnique({ where: { id: BigInt(userId) } });
+    if (!user) throw AppException.notFound('用户不存在');
+    const dept = await this.deptRef(user.deptId);
     return {
-      user: this.toUserBrief({ ...user, dept: await this.deptRef(user.deptId) }),
+      user: this.toUserBrief({ ...user, dept }),
       roles: ctx.roleCodes,
       permissions: ctx.permissions,
       // 刷新页面后前端据此恢复「强制改密」拦截（登录响应只在新登录时下发一次）

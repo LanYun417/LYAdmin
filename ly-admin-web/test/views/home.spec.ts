@@ -4,12 +4,16 @@ import Home from '@/views/home/index.vue';
 import * as dashboard from '@/api/dashboard';
 
 vi.mock('@/api/dashboard', () => ({
-  getDashboardStatsApi: vi.fn(async () => ({ userTotal: 20 })),
-  getOperationDistributionApi: vi.fn(async () => []),
-  getRoleUserCountApi: vi.fn(async () => ({ names: [], counts: [] })),
-  getRequestTrendApi: vi.fn(async () => ({ dates: [], requests: [], errors: [] })),
-  getActiveUserTrendApi: vi.fn(async () => ({ dates: [], counts: [] })),
-  getLoginTrendApi: vi.fn(async (days: number) => ({ dates: ['day'], counts: [days] })),
+  getDashboardOverviewApi: vi.fn(async () => ({
+    stats: { userTotal: 20 },
+    distribution: [],
+    roles: { names: [], counts: [] },
+  })),
+  getDashboardTrendsApi: vi.fn(async (days: number) => ({
+    logins: { dates: ['day'], counts: [days] },
+    active: { dates: [], counts: [] },
+    requests: { dates: [], requests: [], errors: [] },
+  })),
 }));
 vi.mock('@/store/modules/user', () => ({ useUserStore: () => ({ nickname: 'Test' }) }));
 vi.mock('@/views/home/components/TrendChart.vue', () => ({
@@ -19,9 +23,9 @@ vi.mock('@/views/home/components/BarChart.vue', () => ({ default: { template: '<
 vi.mock('@/views/home/components/PieChart.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('@/views/home/components/RequestTrendChart.vue', () => ({ default: { template: '<div />' } }));
 
-it('切换范围只请求三个趋势，迟到的 7 日数据不会覆盖 30 日结果', async () => {
-  let finish!: (data: { dates: string[]; counts: number[] }) => void;
-  vi.mocked(dashboard.getLoginTrendApi).mockImplementationOnce(
+it('切换范围只请求一次趋势，迟到的 7 日数据不会覆盖 30 日结果', async () => {
+  let finish!: (data: dashboard.DashboardTrends) => void;
+  vi.mocked(dashboard.getDashboardTrendsApi).mockImplementationOnce(
     () =>
       new Promise((resolve) => {
         finish = resolve;
@@ -46,19 +50,12 @@ it('切换范围只请求三个趋势，迟到的 7 日数据不会覆盖 30 日
   await page.get('.switch').trigger('click');
   await flushPromises();
   expect(page.get('.trend').text()).toBe('30');
-  finish({ dates: ['day'], counts: [7] });
+  finish({ logins: { dates: ['day'], counts: [7] }, active: null, requests: null });
   await flushPromises();
   expect(page.get('.trend').text()).toBe('30');
-  for (const fn of [dashboard.getLoginTrendApi, dashboard.getRequestTrendApi, dashboard.getActiveUserTrendApi]) {
-    expect(fn).toHaveBeenCalledTimes(2);
-    expect(fn).toHaveBeenLastCalledWith(30);
-  }
-  for (const fn of [
-    dashboard.getDashboardStatsApi,
-    dashboard.getOperationDistributionApi,
-    dashboard.getRoleUserCountApi,
-  ]) {
-    expect(fn).toHaveBeenCalledTimes(1);
-  }
+  expect(page.find('[role="status"]').exists()).toBe(false);
+  expect(dashboard.getDashboardTrendsApi).toHaveBeenCalledTimes(2);
+  expect(dashboard.getDashboardTrendsApi).toHaveBeenLastCalledWith(30);
+  expect(dashboard.getDashboardOverviewApi).toHaveBeenCalledTimes(1);
   page.unmount();
 });

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthCacheService } from '../src/common/auth/auth-cache.service.js';
+import { MenuService } from '../src/modules/menu/menu.service.js';
 import { AsyncCache } from '../src/common/utils/async-cache.js';
 import { tenantId, withinTenant } from '../src/common/tenant/tenant-context.js';
 import { forEachWorkspace } from '../src/common/tenant/tenant-directory.service.js';
@@ -61,6 +63,43 @@ describe('聚合查询缓存', () => {
     vi.advanceTimersByTime(10_001);
     await withinTenant(scope(1n), () => service.getLoginTrend());
     expect(query).toHaveBeenCalledTimes(7);
+  });
+
+  it('部分趋势查询失败时保留同批其他统计，重试只需重新查询失败项', async () => {
+    const query = vi.fn(async () => []);
+    const service = new DashboardService({ $queryRaw: query } as unknown as PrismaService);
+    vi.spyOn(service, 'getRequestTrend').mockRejectedValueOnce(new Error('temporary'));
+    const partial = await service.getTrends(7);
+    expect(partial.requests).toBeNull();
+    expect(partial.active?.dates).toHaveLength(7);
+    expect(partial.logins?.dates).toHaveLength(7);
+    expect(query).toHaveBeenCalledTimes(1);
+    const full = await service.getTrends(7);
+    expect(full.requests?.dates).toHaveLength(7);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it('企业菜单复用本次鉴权结果，单独授权和不同企业的菜单缓存各自独立', async () => {
+    const findMany = vi.fn(async () => []);
+    const menus = new MenuService({ menu: { findMany } } as unknown as PrismaService, new AuthCacheService());
+    const get = (company: bigint, user: number, id: number, hasOverride: boolean) =>
+      withinTenant(scope(company), () =>
+        menus.getMenusForUser(user, ['staff'], { menuIds: new Set([id]), hasOverride }),
+      );
+    await get(1n, 2, 10, false);
+    await get(1n, 3, 10, false);
+    await get(1n, 4, 11, true);
+    await get(1n, 5, 12, true);
+    await get(2n, 6, 13, false);
+    expect(findMany).toHaveBeenCalledTimes(4);
+    for (const [i, id] of [10n, 11n, 12n, 13n].entries()) {
+      expect(findMany).toHaveBeenNthCalledWith(
+        i + 1,
+        expect.objectContaining({
+          where: expect.objectContaining({ OR: expect.arrayContaining([{ id: { in: [id] } }]) }),
+        }),
+      );
+    }
   });
 
   it('HTTP 总数按企业和条件合并，删除只使本企业失效，第一页不启用事务', async () => {

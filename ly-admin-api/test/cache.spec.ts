@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthCacheService } from '../src/common/auth/auth-cache.service.js';
 import { DataScopeService } from '../src/common/auth/data-scope.service.js';
 import { HttpLogQueueService } from '../src/common/log/http-log-queue.service.js';
+import { withinTenant } from '../src/common/tenant/tenant-context.js';
+import { DataScope } from '../src/common/config/constants.js';
 import { config } from '../src/common/config/config.js';
 
 /** 构造一条满足 createMany 形状的访问日志（仅测试用，字段值不参与断言）。 */
@@ -91,6 +93,49 @@ describe('AuthCacheService 菜单树缓存', () => {
 });
 
 describe('DataScopeService 部门结构缓存', () => {
+  it('仅自定义范围查询关联表，跨企业切换不复用其他企业的部门，授权为空时仅限本人', async () => {
+    const user = { userId: 1, username: 'u', roles: ['member'], permissions: [], status: 1, deptId: 2, deptName: null };
+    const role = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 1n, dataScope: DataScope.ALL }])
+      .mockResolvedValueOnce([{ id: 1n, dataScope: DataScope.SELF }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([
+        { id: 1n, dataScope: DataScope.CUSTOM },
+        { id: 2n, dataScope: DataScope.DEPT_AND_CHILD },
+      ]);
+    const links = vi.fn().mockResolvedValue([{ deptId: 1n }, { deptId: 2n }]);
+    const dept = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { id: 1n, parentId: 0n },
+        { id: 2n, parentId: 1n },
+        { id: 3n, parentId: 2n },
+      ])
+      .mockResolvedValueOnce([{ id: 5n, parentId: 0n }]);
+    const service = new DataScopeService({
+      role: { findMany: role },
+      roleDept: { findMany: links },
+      dept: { findMany: dept },
+    } as never);
+    const get = (id: bigint) =>
+      withinTenant({ id, code: String(id), name: String(id), features: [], epoch: '1' }, () =>
+        service.getDataScope(user),
+      );
+    const self = { mode: 'self', userId: 1 };
+    expect(await get(1n)).toEqual({ mode: 'all' });
+    expect(await get(1n)).toEqual(self);
+    expect(await get(1n)).toEqual(self);
+    expect(links).not.toHaveBeenCalled();
+    expect(dept).not.toHaveBeenCalled();
+    const scope = await get(1n);
+    expect(scope.mode).toBe('dept');
+    if (scope.mode === 'dept') expect(scope.deptIds.sort((a, b) => a - b)).toEqual([1, 2, 3]);
+    expect(links).toHaveBeenCalledWith({ where: { roleId: { in: [1n] } }, select: { deptId: true } });
+    expect(await get(2n)).toEqual(self);
+    expect(dept).toHaveBeenCalledTimes(2);
+  });
+
   it('连续计算只加载一次部门表，invalidate 后重新加载', async () => {
     const deptFindMany = vi.fn().mockResolvedValue([{ id: 1n, parentId: 0n, sort: 0 }]);
     const roleFindMany = vi.fn().mockResolvedValue([{ dataScope: 3, roleDepts: [] }]);

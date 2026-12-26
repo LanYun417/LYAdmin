@@ -130,8 +130,8 @@ export class AuthController {
 
   /** 当前用户菜单树（仅目录/菜单节点，按角色 + 用户级额外权限覆盖过滤）。 */
   @Get('menus')
-  async menus(@CurrentUser() user: AuthUserContext): Promise<unknown> {
-    const menus = await this.menuService.getMenusForUser(user.userId, user.roles);
+  async menus(@CurrentUser() user: AuthUserContext, @Req() req: AuthenticatedRequest): Promise<unknown> {
+    const menus = await this.menuService.getMenusForUser(user.userId, user.roles, req.authContext?.effectiveMenus);
     if (user.adminMfaRequired && !user.mfaVerified) return menus.filter((menu) => menu.path === '/profile');
     return user.username === 'admin' && user.roles.includes('super_admin') && !currentTenant()
       ? menus

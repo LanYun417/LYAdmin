@@ -18,7 +18,7 @@ export const useAppStore = defineStore(
     const primaryColor = ref<string>('#409eff');
     /** 是否全屏（P2） */
     const isFullscreen = ref<boolean>(false);
-    /** 是否移动端（视口宽度 < 768px），由布局层依据媒体查询同步，不持久化 */
+    /** 是否移动端（视口宽度 < 1024px），由布局层依据媒体查询同步，不持久化 */
     const isMobile = ref<boolean>(false);
     /** 移动端侧边栏抽屉是否展开，不持久化 */
     const mobileDrawerOpen = ref<boolean>(false);

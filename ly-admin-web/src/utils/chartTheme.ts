@@ -4,7 +4,6 @@
  * 背景：canvas 无法读取 CSS 变量，必须按主题（暗黑 / 亮色）在 JS 侧取色，
  * 使图表与 Element Plus 暗黑模式、主题色自动适配。
  */
-import echarts from '@/utils/echarts';
 
 /** 图表配色结构 */
 export interface ChartPalette {
@@ -102,8 +101,16 @@ export function hexToRgba(hex: string, alpha: number): string {
  * @param to 终点颜色
  */
 export function verticalGradient(from: string, to: string) {
-  return new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-    { offset: 0, color: from },
-    { offset: 1, color: to },
-  ]);
+  // ECharts 支持渐变配置对象，主题工具无需静态导入整个图表库。
+  return {
+    type: 'linear' as const,
+    x: 0,
+    y: 0,
+    x2: 0,
+    y2: 1,
+    colorStops: [
+      { offset: 0, color: from },
+      { offset: 1, color: to },
+    ],
+  };
 }

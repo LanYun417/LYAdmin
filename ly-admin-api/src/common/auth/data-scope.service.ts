@@ -1,4 +1,3 @@
-import { tenantId } from '../tenant/tenant-context.js';
 /**
  * 数据权限服务（RBAC 增强）。
  * 模块职责：依据用户所属角色的 dataScope 计算可见数据范围，供列表查询注入过滤条件。
@@ -10,8 +9,8 @@ import { tenantId } from '../tenant/tenant-context.js';
  */
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { DataScope, SUPER_ADMIN_ROLE } from '../config/constants.js';
-import { buildTree, collectIds, findNode } from '../utils/utils.js';
+import { DataScope, Status, SUPER_ADMIN_ROLE } from '../config/constants.js';
+import { tenantId } from '../tenant/tenant-context.js';
 import type { AuthUserContext } from '../types.js';
 
 /** 数据范围结果。 */
@@ -20,131 +19,74 @@ export type DataScopeResult = { mode: 'all' } | { mode: 'dept'; deptIds: number[
 /** 部门树缓存 TTL：60 秒（部门结构变更低频，增删改时主动失效）。 */
 const DEPT_CACHE_TTL_MS = 60_000;
 
-/** 部门行（只读树所需的三个字段）。 */
-interface DeptRow {
-  id: number;
-  parentId: number;
-  sort: number;
-}
+type DeptChildren = Map<number, number[]>;
 
 @Injectable()
 export class DataScopeService {
-  /** 部门结构缓存：每次列表查询都整表加载代价高，缓存后仅内存建树。 */
-  private deptRowsCache: { tenant: bigint; rows: DeptRow[]; expiresAt: number } | null = null;
+  /** 仅缓存一个企业的部门索引，角色授权仍随请求查询。 */
+  private deptCache: { tenant: bigint; children: DeptChildren; expiresAt: number } | null = null;
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** 部门增删改后调用，保证数据权限立即基于新结构计算。 */
   invalidateDeptCache(): void {
-    this.deptRowsCache = null;
+    this.deptCache = null;
   }
 
-  /** 读取部门结构（带 60s 缓存）。 */
-  private async loadDeptRows(): Promise<DeptRow[]> {
-    if (this.deptRowsCache?.tenant === tenantId() && this.deptRowsCache.expiresAt > Date.now()) {
-      return this.deptRowsCache.rows;
+  /** 按父部门建立索引，所有授权根节点共用一次遍历。 */
+  private async loadChildren(): Promise<DeptChildren> {
+    const tenant = tenantId();
+    if (this.deptCache?.tenant === tenant && this.deptCache.expiresAt > Date.now()) {
+      return this.deptCache.children;
     }
-    // 一次性拉取整张 dept 表，按 id 升序
-    const depts = await this.prisma.dept.findMany({
-      orderBy: { id: 'asc' },
-      select: { id: true, parentId: true, sort: true },
-    });
-    const rows = depts.map((dept) => ({
-      id: Number(dept.id),
-      parentId: Number(dept.parentId),
-      sort: Number(dept.sort),
-    }));
-    this.deptRowsCache = { tenant: tenantId(), rows, expiresAt: Date.now() + DEPT_CACHE_TTL_MS };
-    return rows;
+    const rows = await this.prisma.dept.findMany({ select: { id: true, parentId: true } });
+    const children: DeptChildren = new Map(rows.map((row) => [Number(row.id), []]));
+    for (const row of rows) {
+      children.get(Number(row.parentId))?.push(Number(row.id));
+    }
+    this.deptCache = { tenant, children, expiresAt: Date.now() + DEPT_CACHE_TTL_MS };
+    return children;
   }
 
-  /**
-   * 收集指定部门及其全部下级部门 id。
-   *
-   * 实现：部门结构按 60s 缓存整表加载 → 内存建树 → DFS 收集（O(n)，避免逐层查库；
-   * 部门增删改由 `DeptService` 主动失效缓存）。
-   * rootId 不存在于树中时静默跳过。
-   *
-   * @param rootIds 起始部门 id 列表
-   */
-  private async collectDescendantIds(rootIds: number[]): Promise<number[]> {
-    if (rootIds.length === 0) {
-      return [];
+  /** 多个角色取部门并集。授权重叠时，每个部门只遍历一次。 */
+  private async collectDescendantIds(roots: number[]): Promise<number[]> {
+    if (!roots.length) return [];
+    const children = await this.loadChildren();
+    const seen = new Set<number>();
+    const pending = [...roots];
+    while (pending.length) {
+      const id = pending.pop()!;
+      const descendants = children.get(id);
+      if (!descendants || seen.has(id)) continue;
+      seen.add(id);
+      for (const child of descendants) pending.push(child);
     }
-    const depts = await this.loadDeptRows();
-    const tree = buildTree(depts);
-
-    const result = new Set<number>();
-    for (const rootId of rootIds) {
-      const node = findNode(tree, rootId);
-      if (node) {
-        collectIds([node]).forEach((id) => result.add(id));
-      }
-    }
-    return [...result];
+    return [...seen];
   }
 
-  /**
-   * 计算数据权限范围。
-   *
-   * 流程：
-   * ① 超管短路 → all；
-   * ② 无角色 → **fail-closed 收敛为 self**（而非放开全部）；
-   * ③ 任一角色 dataScope=ALL → 立即 all（短路，多角色并集）；
-   * ④ 累积 CUSTOM / DEPT_AND_CHILD 的部门集合；
-   * ⑤ 收敛：部门集合非空 → dept（**dept 优先于 self**）；否则有 SELF 角色 → self；
-   *    否则兜底 all。
-   */
+  /** 仅在存在自定义部门角色时读取关联表。不再命中有效角色或部门时收敛到本人。 */
   async getDataScope(authUser: AuthUserContext): Promise<DataScopeResult> {
-    // ① 超管短路
-    if (authUser.roles.includes(SUPER_ADMIN_ROLE)) {
-      return { mode: 'all' };
-    }
-    // ② 无角色：按最小权限原则收敛为「仅本人」
-    if (authUser.roles.length === 0) {
-      return { mode: 'self', userId: authUser.userId };
-    }
-
-    // ③ 查角色 + 其自定义部门
+    if (!tenantId() && authUser.roles.includes(SUPER_ADMIN_ROLE)) return { mode: 'all' };
+    const self = { mode: 'self', userId: authUser.userId } as const;
+    if (!authUser.roles.length) return self;
     const roles = await this.prisma.role.findMany({
-      where: { roleCode: { in: authUser.roles } },
-      include: { roleDepts: { select: { deptId: true } } },
+      where: { roleCode: { in: authUser.roles }, status: Status.ENABLED },
+      select: { id: true, dataScope: true },
     });
+    if (roles.some((role) => role.dataScope === DataScope.ALL)) return { mode: 'all' };
 
-    const deptIdSet = new Set<number>();
-    let selfFlag = false;
-
-    for (const role of roles) {
-      const scope = Number(role.dataScope ?? DataScope.ALL);
-      // 任一角色为「全部」→ 立即全放行
-      if (scope === DataScope.ALL) {
-        return { mode: 'all' };
-      }
-      if (scope === DataScope.SELF) {
-        selfFlag = true;
-        continue;
-      }
-      if (scope === DataScope.CUSTOM) {
-        // 自定义部门：取该角色授权的部门并展开子树
-        const rootIds = (role.roleDepts ?? []).map((rd) => Number(rd.deptId));
-        const expanded = await this.collectDescendantIds(rootIds);
-        expanded.forEach((id) => deptIdSet.add(id));
-        continue;
-      }
-      if (scope === DataScope.DEPT_AND_CHILD) {
-        // 本部门及以下：以**当前登录用户**的部门为起点（不是角色配置里的）
-        const expanded = await this.collectDescendantIds([authUser.deptId]);
-        expanded.forEach((id) => deptIdSet.add(id));
-      }
+    const roots: number[] = [];
+    if (authUser.deptId > 0 && roles.some((role) => role.dataScope === DataScope.DEPT_AND_CHILD)) {
+      roots.push(authUser.deptId);
     }
-
-    // ⑤ 收敛：部门集合优先于 self
-    if (deptIdSet.size > 0) {
-      return { mode: 'dept', deptIds: [...deptIdSet] };
+    const customIds = roles.filter((role) => role.dataScope === DataScope.CUSTOM).map((role) => role.id);
+    if (customIds.length) {
+      const links = await this.prisma.roleDept.findMany({
+        where: { roleId: { in: customIds } },
+        select: { deptId: true },
+      });
+      for (const link of links) roots.push(Number(link.deptId));
     }
-    if (selfFlag) {
-      return { mode: 'self', userId: authUser.userId };
-    }
-    return { mode: 'all' };
+    const deptIds = await this.collectDescendantIds(roots);
+    return deptIds.length ? { mode: 'dept', deptIds } : self;
   }
 }

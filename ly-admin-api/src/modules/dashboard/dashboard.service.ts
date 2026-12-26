@@ -4,7 +4,7 @@ import { tenantId, tenantKey } from '../../common/tenant/tenant-context.js';
  * 仪表盘服务。
  * 模块职责：聚合统计卡片、登录趋势、操作分布、角色用户数等数据。
  */
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import dayjs from 'dayjs';
 import { LogResult } from '../../common/config/constants.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -86,6 +86,7 @@ function dashboardCache<T>() {
 
 @Injectable()
 export class DashboardService {
+  private readonly logger = new Logger(DashboardService.name);
   private readonly stats = dashboardCache<DashboardStats>();
   private readonly requests = dashboardCache<RequestTrend>();
   private readonly logins = dashboardCache<{ logins: LoginTrend; active: ActiveUserTrend }>();
@@ -93,6 +94,33 @@ export class DashboardService {
   private readonly roles = dashboardCache<RoleUserCount>();
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /** 保持各卡片独立。单项查询失败时返回 null，其他项正常显示，后续请求可重试。 */
+  private async section<T>(name: string, pending: Promise<T>): Promise<T | null> {
+    try {
+      return await pending;
+    } catch (error) {
+      this.logger.warn(`首页${name}查询失败: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  }
+
+  async getOverview() {
+    const [stats, distribution, roles] = await Promise.all([
+      this.section('统计', this.getStats()),
+      this.section('操作分布', this.getOperationDistribution()),
+      this.section('角色人数', this.getRoleUserCount()),
+    ]);
+    return { stats, distribution, roles };
+  }
+
+  async getTrends(days: number) {
+    const [summary, requests] = await Promise.all([
+      this.section('登录和活跃趋势', this.loginSummary(safeDays(days))),
+      this.section('请求趋势', this.getRequestTrend(days)),
+    ]);
+    return { logins: summary?.logins ?? null, active: summary?.active ?? null, requests };
+  }
 
   /** 统计卡片数据。 */
   getStats(): Promise<DashboardStats> {

@@ -3,6 +3,8 @@
  * 模块职责：集中声明跨层复用的 TypeScript 接口与类型别名。
  */
 
+import type { EffectiveMenus } from './auth/effective-menu.js';
+
 /** JWT 载荷中的用户基础信息。 */
 export interface JwtUserPayload {
   /** 仅在成功校验第二因子后写入会话。 */
@@ -47,6 +49,8 @@ export interface AuthUserContext extends JwtUserPayload {
 
 /** 鉴权上下文（含完整用户字段，供 /auth/profile 直接复用，避免二次查库）。 */
 export interface AuthContext {
+  /** 仅在当前企业请求内复用，避免菜单接口重复查角色和覆盖项。 */
+  effectiveMenus?: EffectiveMenus;
   mustChangePassword?: boolean;
   userId: number;
   username: string;

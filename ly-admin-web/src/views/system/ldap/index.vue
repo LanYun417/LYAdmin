@@ -232,6 +232,7 @@ async function handleTestSaved(): Promise<void> {
     testing.value = false;
   }
 }
+const narrow = useMediaQuery('(max-width: 600px)');
 </script>
 
 <template>
@@ -250,6 +251,7 @@ async function handleTestSaved(): Promise<void> {
         ref="formRef"
         :model="form"
         :rules="rules"
+        :label-position="narrow ? 'top' : 'right'"
         label-width="140px"
         class="ldap-form"
         style="max-width: 640px"
@@ -333,3 +335,17 @@ async function handleTestSaved(): Promise<void> {
     </el-card>
   </div>
 </template>
+
+<style scoped>
+.ldap-form {
+  overflow-wrap: anywhere;
+}
+
+.ldap-form :deep(.el-form-item:last-child .el-form-item__content) {
+  gap: 8px;
+}
+
+.ldap-form :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+</style>

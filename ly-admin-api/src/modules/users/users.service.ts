@@ -43,7 +43,6 @@ interface UserWithRelations {
   gender: string | null;
   status: number;
   lastLoginAt: Date | null;
-  passwordChangedAt: Date | null;
   remark: string | null;
   deptId: bigint;
   maxDevices: number | null;
@@ -52,6 +51,25 @@ interface UserWithRelations {
   dept: { deptName: string } | null;
   roles: RoleLink[];
 }
+
+/** 只读展示和角色判断所需字段，不加载密码、二次验证密钥等列。 */
+const userDetailSelect = {
+  id: true,
+  username: true,
+  nickname: true,
+  avatar: true,
+  email: true,
+  phone: true,
+  gender: true,
+  status: true,
+  lastLoginAt: true,
+  remark: true,
+  deptId: true,
+  maxDevices: true,
+  createdAt: true,
+  updatedAt: true,
+  userRoles: { select: { role: { select: { id: true, roleName: true, roleCode: true } } } },
+} satisfies Prisma.UserSelect;
 
 @Injectable()
 export class UsersService {
@@ -109,9 +127,7 @@ export class UsersService {
     // 不要用隐式多对多 `roles`（Prisma 会另建 _userroles 表，与业务写入的表不通，读出来恒为空）
     const user = await this.prisma.user.findUnique({
       where: { id: BigInt(id) },
-      include: {
-        userRoles: { include: { role: { select: { id: true, roleName: true, roleCode: true } } } },
-      },
+      select: userDetailSelect,
     });
     if (!user) {
       return null;
@@ -121,7 +137,7 @@ export class UsersService {
       ...user,
       roles: user.userRoles.map((link) => link.role),
       dept: deptName === null ? null : { deptName },
-    } as unknown as UserWithRelations;
+    };
   }
 
   /** 同步用户角色（先清后建，去重）。 */
@@ -190,9 +206,7 @@ export class UsersService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
-        include: {
-          userRoles: { include: { role: { select: { id: true, roleName: true, roleCode: true } } } },
-        },
+        select: userDetailSelect,
         orderBy: { id: 'desc' },
         skip: offset,
         take: limit,
@@ -202,21 +216,19 @@ export class UsersService {
 
     // 组装：角色来自显式中间表（userRoles → role），部门名批量补查
     // （sys_user.dept_id 无外键与 Prisma 关系，批量查避免逐行 N+1）
-    const list = rows.map((row) => ({
-      ...row,
-      roles: row.userRoles.map((link) => link.role),
-    })) as unknown as UserWithRelations[];
     const deptNames = await lookupDeptNames(
       this.prisma,
-      list.map((row) => row.deptId),
+      rows.map((row) => row.deptId),
     );
-    const listWithDept = list.map((row) => {
-      const deptName = deptNames.get(String(row.deptId));
-      return { ...row, dept: deptName === undefined ? null : { deptName } };
-    });
-
     return buildPageResult(
-      listWithDept.map((row) => this.toUserDetail(row)),
+      rows.map(({ userRoles, ...row }) => {
+        const deptName = deptNames.get(String(row.deptId));
+        return this.toUserDetail({
+          ...row,
+          roles: userRoles.map((link) => link.role),
+          dept: deptName === undefined ? null : { deptName },
+        });
+      }),
       total,
       page,
       pageSize,

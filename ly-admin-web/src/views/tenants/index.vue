@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Pagination from '@/components/Pagination/index.vue';
 import { ElMessage, ElMessageBox } from '@/utils/element';
 import BasicDialog from '@/components/BasicDialog/index.vue';
 import {
@@ -12,8 +13,11 @@ import {
   type Tenant,
 } from '@/api/tenants';
 import type { FormInstance } from 'element-plus';
+import { useWideActionColumn } from '@/composables/useWideActionColumn';
 
 defineOptions({ name: 'Tenants' });
+
+const fixedActions = useWideActionColumn();
 const router = useRouter();
 const companies = ref<Tenant[]>([]);
 const enabled = ref(false);
@@ -249,14 +253,14 @@ const expired = (row: Tenant) => row.expiresAt && Date.parse(row.expiresAt) <= D
             row.expiresAt ? new Date(row.expiresAt).toLocaleString() : '长期有效'
           }}</template></el-table-column
         >
-        <el-table-column label="操作" fixed="right" width="172"
+        <el-table-column label="操作" :fixed="fixedActions" width="172"
           ><template #default="{ row }">
             <el-button link type="primary" @click="openForm(row as Tenant)">编辑</el-button>
             <el-button link type="primary" @click="copyLink(row as Tenant)">复制登录链接</el-button>
           </template></el-table-column
         >
       </el-table>
-      <el-pagination
+      <Pagination
         v-if="filtered.length > pageSize"
         v-model:current-page="page"
         class="mt-4 justify-end"

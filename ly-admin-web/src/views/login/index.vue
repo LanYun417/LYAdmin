@@ -264,7 +264,7 @@ onBeforeUnmount(clearCaptchaRetry);
             autocomplete="organization"
             aria-label="企业编码"
           >
-            <template #prefix><i class="bi bi-buildings" /></template>
+            <template #prefix><i class="login-icon login-icon--buildings" aria-hidden="true" /></template>
           </el-input>
           <span v-if="tenantMode === false && tenantCode" class="text-xs text-danger"
             >企业登录已关闭，平台账号请清空编码</span
@@ -272,7 +272,7 @@ onBeforeUnmount(clearCaptchaRetry);
         </el-form-item>
         <el-form-item prop="username">
           <el-input v-model="form.username" placeholder="请输入账号" clearable autocomplete="username">
-            <template #prefix><i class="bi bi-person" /></template>
+            <template #prefix><i class="login-icon login-icon--person" aria-hidden="true" /></template>
           </el-input>
         </el-form-item>
         <el-form-item prop="password">
@@ -283,7 +283,7 @@ onBeforeUnmount(clearCaptchaRetry);
             show-password
             autocomplete="current-password"
           >
-            <template #prefix><i class="bi bi-lock" /></template>
+            <template #prefix><i class="login-icon login-icon--lock" aria-hidden="true" /></template>
           </el-input>
         </el-form-item>
         <el-form-item v-if="captchaEnabled" prop="captchaCode">
@@ -295,7 +295,7 @@ onBeforeUnmount(clearCaptchaRetry);
               autocomplete="off"
               class="min-w-0 flex-1"
             >
-              <template #prefix><i class="bi bi-shield-check" /></template>
+              <template #prefix><i class="login-icon login-icon--shield-check" aria-hidden="true" /></template>
             </el-input>
             <img
               v-if="captchaImage"
@@ -339,7 +339,7 @@ onBeforeUnmount(clearCaptchaRetry);
             maxlength="32"
             autocomplete="one-time-code"
           >
-            <template #prefix><i class="bi bi-shield-lock" /></template>
+            <template #prefix><i class="login-icon login-icon--shield-lock" aria-hidden="true" /></template>
           </el-input>
         </el-form-item>
         <el-form-item>
@@ -366,6 +366,34 @@ onBeforeUnmount(clearCaptchaRetry);
 </template>
 
 <style scoped>
+/* 首屏仅用五个内联图标，保留 currentColor，登录后工作台再按需下载整套字体。 */
+.login-icon {
+  width: 1em;
+  height: 1em;
+  background-color: currentcolor;
+  mask: var(--login-icon) center / contain no-repeat;
+}
+
+.login-icon--buildings {
+  --login-icon: url('bootstrap-icons/icons/buildings.svg?inline');
+}
+
+.login-icon--person {
+  --login-icon: url('bootstrap-icons/icons/person.svg?inline');
+}
+
+.login-icon--lock {
+  --login-icon: url('bootstrap-icons/icons/lock.svg?inline');
+}
+
+.login-icon--shield-check {
+  --login-icon: url('bootstrap-icons/icons/shield-check.svg?inline');
+}
+
+.login-icon--shield-lock {
+  --login-icon: url('bootstrap-icons/icons/shield-lock.svg?inline');
+}
+
 .login-page {
   width: 100%;
   height: 100%;

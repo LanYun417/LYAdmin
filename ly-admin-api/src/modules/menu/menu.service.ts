@@ -6,7 +6,12 @@ import { currentTenant } from '../../common/tenant/tenant-context.js';
 import { Injectable } from '@nestjs/common';
 import { AppException } from '../../common/exception/app.exception.js';
 import { AuthCacheService } from '../../common/auth/auth-cache.service.js';
-import { loadUserMenuOverrides, mergeEffectiveMenuIds, type MenuOverride } from '../../common/auth/effective-menu.js';
+import {
+  loadUserMenuOverrides,
+  mergeEffectiveMenuIds,
+  type MenuOverride,
+  type EffectiveMenus,
+} from '../../common/auth/effective-menu.js';
 import { MenuType, Status, SUPER_ADMIN_ROLE } from '../../common/config/constants.js';
 import { buildTree, readNumber, readString } from '../../common/utils/utils.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -88,8 +93,9 @@ export class MenuService {
    * （`||u<id>`），避免同角色不同覆盖的用户串味。菜单 / 角色授权变更由
    * `authCache.invalidate()` 全清；用户级覆盖变更由 `authCache.invalidate(userId)` 精确清理。
    */
-  async getMenusForUser(userId: number, roleCodes: string[]): Promise<MenuNode[]> {
+  async getMenusForUser(userId: number, roleCodes: string[], resolved?: EffectiveMenus): Promise<MenuNode[]> {
     const tenant = currentTenant();
+    const effectiveMenus = tenant ? resolved : undefined;
     const isSuperAdmin = !tenant && roleCodes.includes(SUPER_ADMIN_ROLE);
 
     // 非超管且无角色：直接返回空，不查库也不缓存
@@ -100,7 +106,7 @@ export class MenuService {
     // 非超管：解析角色 id（角色不存在 → 空，不缓存），并读取用户级覆盖
     let roleIds: number[] = [];
     let overrides: MenuOverride[] = [];
-    if (!isSuperAdmin) {
+    if (!isSuperAdmin && !effectiveMenus) {
       roleIds = (
         await this.prisma.role.findMany({
           where: { roleCode: { in: roleCodes } },
@@ -116,7 +122,8 @@ export class MenuService {
     // 缓存键：无覆盖时按角色组合共享；有覆盖时追加用户维度
     const baseKey =
       (tenant ? tenant.id + ':' + tenant.epoch + ':' : '') + (isSuperAdmin ? 'super' : [...roleCodes].sort().join(','));
-    const cacheKey = overrides.length > 0 ? `${baseKey}||u${userId}` : baseKey;
+    const hasOverride = effectiveMenus?.hasOverride ?? overrides.length > 0;
+    const cacheKey = hasOverride ? `${baseKey}||u${userId}` : baseKey;
     const cached = this.authCache.getMenuTree(cacheKey);
     if (cached) {
       return cached;
@@ -124,7 +131,9 @@ export class MenuService {
 
     // 计算有效菜单 id 集合：角色菜单并集 ∪ GRANT − REVOKE（超管不限制）
     let idFilter: { id: { in: bigint[] } } = { id: { in: [] } };
-    if (!isSuperAdmin) {
+    if (effectiveMenus) {
+      idFilter = { id: { in: Array.from(effectiveMenus.menuIds, BigInt) } };
+    } else if (!isSuperAdmin) {
       const roleMenus = await this.prisma.roleMenu.findMany({
         where: { roleId: { in: roleIds.map((roleId) => BigInt(roleId)) } },
         select: { menuId: true },

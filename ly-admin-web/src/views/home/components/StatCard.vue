@@ -27,14 +27,14 @@ const iconBg = computed(() => (/^#[0-9a-f]{6}$/i.test(props.color) ? `${props.co
 
 <template>
   <div
-    class="p-5 bg-surface border border-line-lighter rounded-[10px] transition duration-250 hover:-translate-y-0.5 hover:border-transparent hover:shadow-el-light"
+    class="p-3 sm:p-5 bg-surface border border-line-lighter rounded-[10px] transition duration-250 hover:-translate-y-0.5 hover:border-transparent hover:shadow-el-light"
   >
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-1">
       <div>
         <p class="text-[13px] text-muted">{{ title }}</p>
-        <p class="mt-2 text-[26px] font-bold tabular-nums text-ink">{{ displayValue }}</p>
+        <p class="mt-2 text-xl sm:text-[26px] wrap-anywhere font-bold tabular-nums text-ink">{{ displayValue }}</p>
       </div>
-      <div class="w-12 h-12 rounded-xl flex-center" :style="{ backgroundColor: iconBg, color: color }">
+      <div class="size-8 sm:size-12 rounded-xl flex-center" :style="{ backgroundColor: iconBg, color: color }">
         <el-icon :size="24" aria-hidden="true"><i :class="`bi bi-${icon}`" /></el-icon>
       </div>
     </div>

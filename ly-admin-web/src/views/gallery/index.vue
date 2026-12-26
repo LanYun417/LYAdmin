@@ -227,7 +227,7 @@ function handleTabRefresh(path: string): void {
             </p>
           </div>
           <div class="demo-block__stage">
-            <div class="mb-3 flex gap-2">
+            <div class="mb-3 flex flex-wrap gap-2">
               <el-button size="small" :loading="chartLoading" @click="chartLoading = !chartLoading"
                 >切换 Loading</el-button
               >
@@ -277,7 +277,7 @@ function handleTabRefresh(path: string): void {
               </template>
               <PieChart :data="pieData" :doughnut="pieDoughnut" />
             </ChartCard>
-            <div class="mt-2 flex gap-2">
+            <div class="mt-2 flex flex-wrap gap-2">
               <el-button size="small" @click="pieEmpty = !pieEmpty">切换空态</el-button>
             </div>
           </div>
@@ -555,6 +555,7 @@ function handleTabRefresh(path: string): void {
   max-width: 1080px;
   padding: 24px 20px 48px;
   margin: 0 auto;
+  overflow-wrap: anywhere;
 }
 
 .gallery-header {
@@ -676,5 +677,15 @@ function handleTabRefresh(path: string): void {
   font-size: 11px;
   background: var(--el-fill-color-dark);
   border-radius: 4px;
+}
+
+@media (width < 600px) {
+  .gallery-page {
+    padding: 8px 0 24px;
+  }
+
+  .demo-block__stage {
+    padding: 10px;
+  }
 }
 </style>
