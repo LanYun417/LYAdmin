@@ -30,6 +30,7 @@ vi.mock('@/store/modules/app', () => ({
 }));
 
 const { ref } = await import('vue');
+const BarChart = (await import('@/components/chart/BarChart/index.vue')).default;
 const PieChart = (await import('@/components/chart/PieChart/index.vue')).default;
 const FunnelChart = (await import('@/components/chart/FunnelChart/index.vue')).default;
 const GaugeChart = (await import('@/components/chart/GaugeChart/index.vue')).default;
@@ -75,6 +76,38 @@ describe('PieChart', () => {
     expect(option.color.length).toBeGreaterThanOrEqual(8);
     expect(option.color[0]).toBe('#5B8FF9');
   });
+});
+
+it('Top N 的百分比和中心合计使用全部数据，切换配置后清除旧图形', async () => {
+  const data = [
+    { name: 'B', value: 10 },
+    { name: 'A', value: 30 },
+  ];
+  const wrapper = mountWrapper(PieChart, { props: { data, topN: 1, rose: true } });
+  captured.render!();
+  const option = captured.options.at(-1) as {
+    series: Array<{ data: unknown[] }>;
+    tooltip: { formatter: (value: unknown) => string };
+    graphic: Array<{ style: { text: string } }>;
+  };
+  expect(option.series[0].data).toEqual([data[1]]);
+  expect(option.tooltip.formatter(data[1])).toContain('75.0%');
+  expect(option.graphic[0].style.text).toBe('40');
+  expect(data[0].name).toBe('B');
+  await wrapper.setProps({ doughnut: false, topN: 2 });
+  expect(setOption).toHaveBeenLastCalledWith(expect.objectContaining({ graphic: [] }), { notMerge: true });
+});
+
+it('柱图高亮与单位可动态变更', async () => {
+  const wrapper = mountWrapper(BarChart, {
+    props: { xData: ['甲', '乙'], series: [{ name: '数量', data: [1, 2] }], highlightMax: true },
+  });
+  captured.render!();
+  const option = captured.options.at(-1) as { series: Array<{ data: Array<{ itemStyle: unknown }> }> };
+  expect(option.series[0].data[0].itemStyle).not.toEqual(option.series[0].data[1].itemStyle);
+  await wrapper.setProps({ unit: '人', highlightMax: false });
+  const next = captured.options.at(-1) as { tooltip: { valueFormatter: (n: number) => string } };
+  expect(next.tooltip.valueFormatter(3)).toBe('3 人');
 });
 
 describe('FunnelChart', () => {

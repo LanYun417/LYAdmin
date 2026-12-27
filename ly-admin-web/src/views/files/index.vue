@@ -5,19 +5,10 @@
  */
 
 import { ElMessage, ElLoading } from '@/utils/element';
-import type { UploadRequestOptions } from 'element-plus';
-import {
-  checkFileApi,
-  deleteFileApi,
-  getFileListApi,
-  getFileQuotaApi,
-  getFileTypesApi,
-  getFileUploadersApi,
-  uploadFilesApi,
-} from '@/api/file';
+import FileUpload from '@/components/FileUpload/index.vue';
+import { deleteFileApi, getFileListApi, getFileQuotaApi, getFileTypesApi, getFileUploadersApi } from '@/api/file';
 import { useTable } from '@/composables/useTable';
 import { downloadFileResumable } from '@/utils/download';
-import { sha256Hex } from '@/utils/hash';
 import { formatFileSize, formatDateTime } from '@/utils/format';
 import type { FileItem, FileQuota, FileUploaderOption } from '@/types/api';
 import SearchForm from '@/components/SearchForm/index.vue';
@@ -83,10 +74,6 @@ const {
   },
 );
 
-/** 允许的文件类型 */
-const ACCEPT_TYPES = '.jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip';
-/** 单文件大小上限 10MB */
-const MAX_SIZE = 10 * 1024 * 1024;
 /** 列表缩略图等比缩放比例（0.1 = 宽高各为原图 10%），仅用于小尺寸展示，节省带宽 */
 const THUMB_SCALE = 0.1;
 
@@ -116,50 +103,9 @@ async function loadFilterOptions(): Promise<void> {
   }
 }
 
-/** 上传前校验 */
-function beforeUpload(file: File): boolean {
-  if (file.size > MAX_SIZE) {
-    ElMessage.error('单个文件大小不能超过 10MB');
-    return false;
-  }
-  return true;
-}
-
-/** 真正上传文件体 */
-async function doUpload(options: UploadRequestOptions, file: File): Promise<void> {
-  const res = await uploadFilesApi([file]);
-  options.onSuccess?.(res);
+function handleUploaded() {
   ElMessage.success('上传成功');
-  await getList();
-  // 新文件可能带来新的 MIME 类型 / 上传人，同步刷新下拉，保证选项与库中数据一致
-  await loadFilterOptions();
-  // 上传成功后已用配额必然变化（秒传不算）
-  await loadQuota();
-}
-
-/**
- * 自定义上传：先算哈希预检，命中库内已有内容则静默秒传——不上传
- * 文件体、不提示重复、也不新增任何记录（库内已有该文件），对外
- * 与正常上传表现一致；未命中则正常上传。
- */
-async function customUpload(options: UploadRequestOptions): Promise<void> {
-  const file = options.file as unknown as File;
-  try {
-    const hash = await sha256Hex(file);
-    const check = await checkFileApi(hash);
-
-    if (check.exists) {
-      // 静默秒传：库内已有同内容文件，不重复上传也不新增记录
-      options.onSuccess?.(null);
-      ElMessage.success('上传成功');
-      return;
-    }
-
-    await doUpload(options, file);
-  } catch (error) {
-    // 配额不足等业务错误由响应拦截器统一提示，这里只保证上传组件回到可交互状态
-    options.onError?.(error as Parameters<NonNullable<UploadRequestOptions['onError']>>[0]);
-  }
+  void handleChunkUploaded();
 }
 
 /** 下载文件：分片（Range）拉取，断点续传 + 进度提示 */
@@ -191,9 +137,7 @@ const chunkDialogVisible = ref(false);
 
 /** 分片上传完成：刷新列表、配额与筛选项（与直传成功后的刷新保持一致） */
 async function handleChunkUploaded(): Promise<void> {
-  await getList();
-  await loadFilterOptions();
-  await loadQuota();
+  await Promise.allSettled([getList(), loadFilterOptions(), loadQuota()]);
 }
 
 onMounted(() => {
@@ -220,23 +164,12 @@ onMounted(() => {
           </div>
         </div>
       </template>
-      <el-upload
-        v-permission="'file:upload'"
-        drag
-        multiple
-        :show-file-list="false"
-        :accept="ACCEPT_TYPES"
-        :before-upload="beforeUpload"
-        :http-request="customUpload"
-      >
-        <el-icon class="text-5xl text-faint" aria-hidden="true"><i class="bi bi-upload" /></el-icon>
-        <div class="el-upload__text">将文件拖到此处，或<em>点击上传</em></div>
-        <template #tip>
-          <div class="el-upload__tip">
-            支持图片 / 文档 / 压缩包，单个文件不超过 10MB，单次最多 10 个；更大文件点右上角「大文件上传」分片续传
-          </div>
-        </template>
-      </el-upload>
+      <FileUpload v-permission="'file:upload'" check-duplicate :show-list="false" @uploaded="handleUploaded">
+        <template #tip
+          >支持图片、文档和压缩包，单个文件不超过 10 MB，单次最多 10
+          个。更大的文件可使用右上角的「大文件上传」。</template
+        >
+      </FileUpload>
     </el-card>
 
     <SearchForm class="mt-4" @search="search" @reset="reset">

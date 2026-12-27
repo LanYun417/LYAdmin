@@ -26,6 +26,7 @@ function mountPanel(sections: unknown[], column?: 1 | 2 | 3) {
     props: { sections: sections as never, ...(column ? { column } : {}) },
     global: {
       stubs: {
+        ElButton: { template: '<button><slot /></button>' },
         'el-descriptions': {
           name: 'ElDescriptions',
           props: ['column', 'border', 'size'],
@@ -86,7 +87,7 @@ describe('DetailPanel', () => {
   it('type=copy 渲染复制按钮', () => {
     const wrapper = mountPanel(base);
     expect(wrapper.find('.detail-field--copy').exists()).toBe(true);
-    expect(wrapper.find('.detail-field__copy-btn').exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="复制"]').exists()).toBe(true);
   });
 
   it('空值占位默认 - 且可被 placeholder 覆盖', () => {

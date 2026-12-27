@@ -1,19 +1,16 @@
 <script setup lang="ts">
 /** 登录日志页。模块职责：按账号、结果与时间范围查询登录记录并导出 CSV。 */
 
-import { ElMessage } from '@/utils/element';
 import { deleteLoginLogApi, deleteLoginLogsApi, exportLoginLogsApi, getLoginLogsApi } from '@/api/log';
 import { useTable } from '@/composables/useTable';
 import { useBatchDelete } from '@/composables/useBatchDelete';
 import { useAsyncExport } from '@/composables/useAsyncExport';
-import { formatDate, formatDateTime } from '@/utils/format';
-import { downloadBlob } from '@/utils/download';
+import { formatDateTime } from '@/utils/format';
+import ExportButton from '@/components/ExportButton/index.vue';
 import type { LoginLog } from '@/types/api';
 import TablePage from '@/components/TablePage/index.vue';
 
 defineOptions({ name: 'LogLogin' });
-
-const exporting = ref(false);
 
 const { loading, list, total, query, getList, search, reset, changePage, changePageSize } = useTable(
   (p) =>
@@ -39,46 +36,16 @@ const { selected, deleting, handleSelectionChange, removeOne, removeSelected } =
   getList,
 });
 
-/** 导出登录日志（P2）：按当前筛选条件导出，不带分页参数 */
-async function handleExport(): Promise<void> {
-  if (exporting.value) {
-    return;
-  }
-  exporting.value = true;
-  try {
-    const blob = await exportLoginLogsApi({
-      username: query.username || undefined,
-      status: query.status,
-      startTime: query.dateRange[0] || undefined,
-      endTime: query.dateRange[1] || undefined,
-    });
-    downloadBlob(blob, `登录日志_${formatDate(new Date(), 'YYYYMMDD_HHmmss')}.csv`);
-    ElMessage.success('导出成功');
-  } catch {
-    ElMessage.error('导出失败');
-  } finally {
-    exporting.value = false;
-  }
-}
-/** 后台导出（大数据量）：不占请求线程，完成后到下载中心领取 */
-const asyncExporting = ref(false);
+/** 同步和后台导出使用相同筛选条件，不带分页。 */
 const { createAsyncExport } = useAsyncExport();
-async function handleAsyncExport(): Promise<void> {
-  if (asyncExporting.value) {
-    return;
-  }
-  asyncExporting.value = true;
-  try {
-    await createAsyncExport('login-log', {
-      username: query.username || undefined,
-      status: query.status,
-      startTime: query.dateRange[0] || undefined,
-      endTime: query.dateRange[1] || undefined,
-    });
-  } finally {
-    asyncExporting.value = false;
-  }
-}
+const exportQuery = computed(() => ({
+  username: query.username || undefined,
+  status: query.status,
+  startTime: query.dateRange[0] || undefined,
+  endTime: query.dateRange[1] || undefined,
+}));
+const download = () => exportLoginLogsApi(exportQuery.value);
+const background = () => createAsyncExport('login-log', exportQuery.value);
 </script>
 
 <template>
@@ -120,14 +87,12 @@ async function handleAsyncExport(): Promise<void> {
           <el-button @click="getList">
             <template #icon><i class="bi bi-arrow-clockwise" /></template>刷新</el-button
           >
-          <el-button v-permission="'log:login:export'" type="primary" :loading="exporting" @click="handleExport">
-            <template #icon><i class="bi bi-download" /></template>
-            导出
-          </el-button>
-          <el-button v-permission="'log:login:export'" :loading="asyncExporting" @click="handleAsyncExport">
-            <template #icon><i class="bi bi-hourglass-split" /></template>
-            后台导出
-          </el-button>
+          <ExportButton
+            permission="log:login:export"
+            file-name="登录日志"
+            :request="download"
+            :background="background"
+          />
           <el-button
             v-permission="'log:login:remove'"
             type="danger"

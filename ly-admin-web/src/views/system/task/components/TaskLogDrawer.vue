@@ -6,7 +6,7 @@
 import { getTaskLogsApi } from '@/api/task';
 import { formatDateTime, formatDuration } from '@/utils/format';
 import { useTable } from '@/composables/useTable';
-import { useResponsiveSize } from '@/composables/useResponsiveSize';
+import BasicDrawer from '@/components/BasicDrawer/index.vue';
 import type { TaskLogItem } from '@/types/api';
 import Pagination from '@/components/Pagination/index.vue';
 
@@ -24,8 +24,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
 }>();
-
-const { size: drawerSize } = useResponsiveSize(880);
 
 /** 抽屉内表格的记录数与查询状态 */
 const { loading, list, total, query, search, reset, getList, changePage, changePageSize } = useTable(
@@ -71,7 +69,7 @@ function handleClose(): void {
 </script>
 
 <template>
-  <el-drawer :model-value="modelValue" :title="`执行记录 - ${taskTitle ?? ''}`" :size="drawerSize" @close="handleClose">
+  <BasicDrawer :model-value="modelValue" :title="`执行记录 - ${taskTitle ?? ''}`" :size="880" @close="handleClose">
     <div class="flex h-full flex-col">
       <!-- 筛选条 -->
       <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -130,5 +128,5 @@ function handleClose(): void {
         @current-change="changePage"
       />
     </div>
-  </el-drawer>
+  </BasicDrawer>
 </template>

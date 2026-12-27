@@ -24,6 +24,7 @@ async function edit(configKey: string, configValue = '50000') {
         ElFormItem: { template: '<div><slot /></div>' },
         ElAlert: true,
         ElInput: {
+          inheritAttrs: false,
           props: ['modelValue'],
           emits: ['update:modelValue'],
           template:

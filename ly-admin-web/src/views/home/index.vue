@@ -11,8 +11,8 @@ import { useUserStore } from '@/store/modules/user';
 import StatCard from './components/StatCard.vue';
 import TrendChart from './components/TrendChart.vue';
 import RequestTrendChart from './components/RequestTrendChart.vue';
-import PieChart from './components/PieChart.vue';
-import BarChart from './components/BarChart.vue';
+import PieChart from '@/components/chart/PieChart/index.vue';
+import BarChart from '@/components/chart/BarChart/index.vue';
 
 defineOptions({ name: 'HomePage' });
 
@@ -173,7 +173,7 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
           <template #header>
             <span>操作类型分布{{ distribution.length > 0 ? `（共 ${distribution.length} 种）` : '' }}</span>
           </template>
-          <PieChart :data="distribution" />
+          <div class="h-75"><PieChart :data="distribution" :top-n="5" center-label="操作总数" unit="次" rose /></div>
         </el-card>
       </el-col>
     </el-row>
@@ -182,7 +182,15 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
       <el-col :span="24">
         <el-card shadow="never">
           <template #header>各角色用户数</template>
-          <BarChart :data="roleUserCount" />
+          <div class="h-75">
+            <BarChart
+              :x-data="roleUserCount.names"
+              :series="[{ name: '用户数', data: roleUserCount.counts }]"
+              highlight-max
+              show-value
+              :min-interval="1"
+            />
+          </div>
         </el-card>
       </el-col>
     </el-row>

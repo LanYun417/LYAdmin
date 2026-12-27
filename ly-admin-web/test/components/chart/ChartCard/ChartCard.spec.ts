@@ -19,6 +19,7 @@ function mountCard(props: Record<string, unknown> = {}, slots: Record<string, st
     slots,
     global: {
       stubs: {
+        ElIcon: true,
         'el-card': {
           name: 'ElCard',
           props: ['shadow'],

@@ -21,6 +21,7 @@ function mountTablePage(
     props: { total: 42, ...props },
     slots,
     global: {
+      directives: { loading: () => {} },
       stubs: {
         SearchForm: {
           name: 'SearchForm',

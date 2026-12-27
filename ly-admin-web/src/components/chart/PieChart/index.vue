@@ -20,6 +20,10 @@ interface Props {
   centerLabel?: string;
   /** 是否显示图例 */
   legend?: boolean;
+  /** 展示前 N 项，合计和百分比仍以全部数据为准。 */
+  topN?: number;
+  rose?: boolean;
+  unit?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -38,17 +42,25 @@ const appStore = useAppStore();
 /** 合计（环形图中心展示）。 */
 const total = computed(() => props.data.reduce((sum, item) => sum + (item.value || 0), 0));
 
+const items = computed(() =>
+  props.topN && props.topN > 0 ? [...props.data].sort((a, b) => b.value - a.value).slice(0, props.topN) : props.data,
+);
+function percentage(value: number) {
+  return total.value > 0 ? `${((value / total.value) * 100).toFixed(1)}%` : '0%';
+}
+
 function buildOption(): EChartsOption {
   const palette = getChartPalette(appStore.dark);
   return {
     color: [...CHART_COLORS],
     tooltip: {
       trigger: 'item',
+      renderMode: 'richText',
       backgroundColor: palette.tooltipBg,
       borderColor: palette.tooltipBorder,
       textStyle: { color: palette.tooltipText },
-      formatter: (params: { name: string; value: number; percent: number }) =>
-        `${params.name}：${params.value}（${params.percent}%）`,
+      formatter: (params: { name: string; value: number }) =>
+        `${params.name}：${params.value}${props.unit ?? ''}（${percentage(params.value)}）`,
     },
     legend: props.legend
       ? {
@@ -63,16 +75,23 @@ function buildOption(): EChartsOption {
       {
         name: props.centerLabel,
         type: 'pie',
-        radius: props.doughnut ? ['45%', '70%'] : '70%',
+        radius: props.doughnut ? (props.rose ? ['32%', '72%'] : ['45%', '70%']) : '70%',
+        roseType: props.rose ? 'radius' : false,
+        clockwise: !props.rose,
         center: props.legend ? ['50%', '44%'] : ['50%', '50%'],
         avoidLabelOverlap: true,
         itemStyle: { borderColor: palette.cardBg, borderWidth: 2, borderRadius: 4 },
-        label: { show: false },
+        label: {
+          show: props.rose,
+          color: palette.text,
+          formatter: (params: { name: string; value: number }) => `${params.name} ${percentage(params.value)}`,
+        },
+        labelLine: { length: 12, length2: 8, lineStyle: { color: palette.axisLine } },
         emphasis: {
           scaleSize: 6,
           label: { show: true, fontSize: 14, fontWeight: 600, color: palette.text },
         },
-        data: props.data,
+        data: items.value,
       },
     ],
     // 环形图中心的合计文案（graphic 而非 title：可精确控制在圆心）
@@ -108,7 +127,7 @@ const { chartRef, getChart } = useChart((): void => {
   if (!instance) {
     return;
   }
-  instance.setOption(buildOption());
+  instance.setOption(buildOption(), { notMerge: true });
   instance.off('click');
   instance.on('click', (params: { name?: string }) => {
     if (params.name) {
@@ -118,11 +137,7 @@ const { chartRef, getChart } = useChart((): void => {
 });
 
 // 数据 / 模式变化重绘
-watch(
-  () => [props.data, props.doughnut, props.legend],
-  () => getChart()?.setOption(buildOption()),
-  { deep: true },
-);
+watch(props, () => getChart()?.setOption(buildOption(), { notMerge: true }), { deep: true });
 </script>
 
 <template>

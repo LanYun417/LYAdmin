@@ -13,7 +13,7 @@ import { getMenuTreeApi } from '@/api/menu';
 import { assignUserMenusApi, getUserMenusApi } from '@/api/user';
 import type { MenuNode } from '@/types/api';
 import MenuTree from '@/components/MenuTree/index.vue';
-import { useResponsiveSize } from '@/composables/useResponsiveSize';
+import BasicDrawer from '@/components/BasicDrawer/index.vue';
 
 defineOptions({ name: 'UserPermissionDrawer' });
 
@@ -41,8 +41,6 @@ const liveChecked = ref<Set<number>>(new Set());
 const loading = ref(false);
 const submitting = ref(false);
 const treeRef = ref<InstanceType<typeof MenuTree>>();
-
-const { size: drawerSize } = useResponsiveSize(460);
 
 const roleSet = computed(() => new Set(roleMenuIds.value));
 /** 相对角色基线：额外授予数量 */
@@ -107,7 +105,7 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <el-drawer :model-value="modelValue" :title="`额外权限 - ${userName}`" :size="drawerSize" @close="handleClose">
+  <BasicDrawer :model-value="modelValue" :title="`额外权限 - ${userName}`" :size="460" @close="handleClose">
     <div class="flex h-full flex-col">
       <div
         class="mb-3 rounded-lg border border-line-lighter bg-fill-light p-3 text-xs leading-relaxed text-ink-regular"
@@ -136,5 +134,5 @@ async function handleSubmit(): Promise<void> {
       <el-button @click="handleClose">取消</el-button>
       <el-button type="primary" :loading="submitting" @click="handleSubmit">保存</el-button>
     </template>
-  </el-drawer>
+  </BasicDrawer>
 </template>

@@ -10,7 +10,7 @@ import { getMenuTreeApi } from '@/api/menu';
 import { assignRoleMenusApi, getAllRolesApi, getRoleMenuIdsApi } from '@/api/role';
 import type { MenuNode, RoleBrief } from '@/types/api';
 import MenuTree from '@/components/MenuTree/index.vue';
-import { useResponsiveSize } from '@/composables/useResponsiveSize';
+import BasicDrawer from '@/components/BasicDrawer/index.vue';
 
 defineOptions({ name: 'PermissionDrawer' });
 
@@ -42,7 +42,6 @@ const copying = ref(false);
 const copyableRoles = computed(() => roleOptions.value.filter((role) => role.id !== props.roleId));
 
 /** 抽屉响应式尺寸：桌面 420px，窄屏自动铺满，避免移动端超出屏幕 */
-const { size: drawerSize } = useResponsiveSize(420);
 
 /** 加载菜单树、已授权菜单，以及可复制的角色列表。 */
 async function loadData(): Promise<void> {
@@ -122,7 +121,7 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <el-drawer :model-value="modelValue" :title="`分配权限 - ${roleName}`" :size="drawerSize" @close="handleClose">
+  <BasicDrawer :model-value="modelValue" :title="`分配权限 - ${roleName}`" :size="420" @close="handleClose">
     <div class="flex h-full flex-col">
       <!-- 复制权限：选来源角色 → 回填到下方树 → 微调 → 保存。无其它角色可选时整块隐藏 -->
       <div v-if="copyableRoles.length > 0" class="mb-3 rounded-lg border border-line-lighter bg-fill-light p-3">
@@ -158,5 +157,5 @@ async function handleSubmit(): Promise<void> {
       <el-button @click="handleClose">取消</el-button>
       <el-button type="primary" :loading="submitting" @click="handleSubmit">保存</el-button>
     </template>
-  </el-drawer>
+  </BasicDrawer>
 </template>

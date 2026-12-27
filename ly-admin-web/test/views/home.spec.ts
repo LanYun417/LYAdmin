@@ -19,8 +19,8 @@ vi.mock('@/store/modules/user', () => ({ useUserStore: () => ({ nickname: 'Test'
 vi.mock('@/views/home/components/TrendChart.vue', () => ({
   default: { props: ['data'], template: '<span class="trend">{{ data.counts[0] }}</span>' },
 }));
-vi.mock('@/views/home/components/BarChart.vue', () => ({ default: { template: '<div />' } }));
-vi.mock('@/views/home/components/PieChart.vue', () => ({ default: { template: '<div />' } }));
+vi.mock('@/components/chart/BarChart/index.vue', () => ({ default: { template: '<div />' } }));
+vi.mock('@/components/chart/PieChart/index.vue', () => ({ default: { template: '<div />' } }));
 vi.mock('@/views/home/components/RequestTrendChart.vue', () => ({ default: { template: '<div />' } }));
 
 it('切换范围只请求一次趋势，迟到的 7 日数据不会覆盖 30 日结果', async () => {
@@ -37,6 +37,7 @@ it('切换范围只请求一次趋势，迟到的 7 日数据不会覆盖 30 日
       directives: { loading: () => {} },
       stubs: {
         ElCard: box,
+        ElButton: true,
         ElRow: box,
         ElCol: box,
         StatCard: true,

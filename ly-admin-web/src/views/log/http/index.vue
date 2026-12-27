@@ -19,15 +19,14 @@ import { getDeptTreeApi } from '@/api/dept';
 import { useTable } from '@/composables/useTable';
 import { useAsyncExport } from '@/composables/useAsyncExport';
 import { useBatchDelete } from '@/composables/useBatchDelete';
-import { downloadBlob } from '@/utils/download';
-import { formatDate, formatDateTime, formatDuration } from '@/utils/format';
+import ExportButton from '@/components/ExportButton/index.vue';
+import { formatDateTime, formatDuration } from '@/utils/format';
 import type { DeptNode, HttpLog } from '@/types/api';
 import BasicDialog from '@/components/BasicDialog/index.vue';
 import TablePage from '@/components/TablePage/index.vue';
 
 defineOptions({ name: 'LogHttp' });
 
-const exporting = ref(false);
 const deptTree = ref<DeptNode[]>([]);
 /** 展开行详情（请求/响应体按需加载，列表不携带） */
 const detailMap = ref<Record<number, HttpLog>>({});
@@ -76,51 +75,18 @@ function displayOrDash(value?: string | null): string {
   return value || '-';
 }
 
-/** 导出 HTTP 日志：按当前筛选条件导出，不带分页参数 */
-async function handleExport(): Promise<void> {
-  if (exporting.value) {
-    return;
-  }
-  exporting.value = true;
-  try {
-    const blob = await exportHttpLogsApi({
-      method: query.method || undefined,
-      statusCode: query.statusCode,
-      startTime: query.dateRange[0] || undefined,
-      endTime: query.dateRange[1] || undefined,
-      username: query.username.trim() || undefined,
-      deptId: query.deptId,
-    });
-    downloadBlob(blob, `HTTP访问日志_${formatDate(new Date(), 'YYYYMMDD_HHmmss')}.csv`);
-    ElMessage.success('导出成功');
-  } catch {
-    ElMessage.error('导出失败');
-  } finally {
-    exporting.value = false;
-  }
-}
-
-/** 后台导出（大数据量）：不占请求线程，完成后到下载中心领取 */
-const asyncExporting = ref(false);
+/** 同步和后台导出使用相同筛选条件，不带分页。 */
 const { createAsyncExport } = useAsyncExport();
-async function handleAsyncExport(): Promise<void> {
-  if (asyncExporting.value) {
-    return;
-  }
-  asyncExporting.value = true;
-  try {
-    await createAsyncExport('http-log', {
-      method: query.method || undefined,
-      statusCode: query.statusCode,
-      startTime: query.dateRange[0] || undefined,
-      endTime: query.dateRange[1] || undefined,
-      username: query.username.trim() || undefined,
-      deptId: query.deptId,
-    });
-  } finally {
-    asyncExporting.value = false;
-  }
-}
+const exportQuery = computed(() => ({
+  method: query.method || undefined,
+  statusCode: query.statusCode,
+  startTime: query.dateRange[0] || undefined,
+  endTime: query.dateRange[1] || undefined,
+  username: query.username.trim() || undefined,
+  deptId: query.deptId,
+}));
+const download = () => exportHttpLogsApi(exportQuery.value);
+const background = () => createAsyncExport('http-log', exportQuery.value);
 
 /** 加载部门树（用于部门筛选） */
 async function loadDeptTree(): Promise<void> {
@@ -311,14 +277,12 @@ onMounted(() => {
           <el-button @click="getList">
             <template #icon><i class="bi bi-arrow-clockwise" /></template>刷新</el-button
           >
-          <el-button v-permission="'log:http:export'" type="primary" :loading="exporting" @click="handleExport">
-            <template #icon><i class="bi bi-download" /></template>
-            导出
-          </el-button>
-          <el-button v-permission="'log:http:export'" :loading="asyncExporting" @click="handleAsyncExport">
-            <template #icon><i class="bi bi-hourglass-split" /></template>
-            后台导出
-          </el-button>
+          <ExportButton
+            permission="log:http:export"
+            file-name="HTTP访问日志"
+            :request="download"
+            :background="background"
+          />
           <el-button
             v-permission="'log:http:remove'"
             type="danger"

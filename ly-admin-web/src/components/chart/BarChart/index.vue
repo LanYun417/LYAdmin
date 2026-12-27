@@ -8,7 +8,7 @@
  * series/axis/tooltip 配置既啰嗦又容易漏掉主题色适配。
  */
 import { type EChartsOption } from 'echarts';
-import { getChartPalette, GRID_AXIS_LABEL_FIT } from '@/utils/chartTheme';
+import { getChartPalette, GRID_AXIS_LABEL_FIT, hexToRgba, verticalGradient } from '@/utils/chartTheme';
 import { useAppStore } from '@/store/modules/app';
 import { useChart } from '@/composables/useChart';
 
@@ -23,6 +23,9 @@ interface Props {
   unit?: string;
   /** 是否横向柱状图（条形图） */
   horizontal?: boolean;
+  highlightMax?: boolean;
+  showValue?: boolean;
+  minInterval?: number;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -32,6 +35,16 @@ const props = withDefaults(defineProps<Props>(), {
 
 const appStore = useAppStore();
 
+/** 仅在指定时覆盖主题，单个系列独立计算最大值。 */
+function bars(data: number[]) {
+  if (!props.highlightMax) return data;
+  const primary = appStore.primaryColor;
+  const max = data.reduce((largest, value) => Math.max(largest, value), 0);
+  const accent = verticalGradient(primary, hexToRgba(primary, 0.55));
+  const other = verticalGradient(hexToRgba(primary, 0.85), hexToRgba(primary, 0.25));
+  return data.map((value) => ({ value, itemStyle: { color: value === max && max > 0 ? accent : other } }));
+}
+
 /** 构建 option（首次挂载与数据变化共用同一份，避免两边漂移）。 */
 function buildOption(): EChartsOption {
   const palette = getChartPalette(appStore.dark);
@@ -40,6 +53,7 @@ function buildOption(): EChartsOption {
   return {
     tooltip: {
       trigger: 'axis',
+      renderMode: 'richText',
       axisPointer: { type: 'shadow' },
       backgroundColor: palette.tooltipBg,
       borderColor: palette.tooltipBorder,
@@ -52,6 +66,7 @@ function buildOption(): EChartsOption {
     xAxis: isHorizontal
       ? {
           type: 'value',
+          minInterval: props.minInterval,
           axisLabel: { color: palette.textSecondary },
           splitLine: { lineStyle: { color: palette.splitLine, type: 'dashed' } },
         }
@@ -72,13 +87,15 @@ function buildOption(): EChartsOption {
         }
       : {
           type: 'value',
+          minInterval: props.minInterval,
           axisLabel: { color: palette.textSecondary },
           splitLine: { lineStyle: { color: palette.splitLine, type: 'dashed' } },
         },
     series: props.series.map((item) => ({
       name: item.name,
       type: 'bar',
-      data: item.data,
+      data: bars(item.data),
+      label: { show: props.showValue, position: isHorizontal ? 'right' : 'top', color: palette.textSecondary },
       barMaxWidth: isHorizontal ? 16 : 32,
       itemStyle: { borderRadius: isHorizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
       emphasis: { focus: 'series' },
@@ -87,15 +104,11 @@ function buildOption(): EChartsOption {
 }
 
 const { chartRef, getChart } = useChart(() => {
-  getChart()?.setOption(buildOption());
+  getChart()?.setOption(buildOption(), { notMerge: true });
 });
 
 // 数据 / 方向变化时重绘
-watch(
-  () => [props.xData, props.series, props.horizontal],
-  () => getChart()?.setOption(buildOption()),
-  { deep: true },
-);
+watch(props, () => getChart()?.setOption(buildOption(), { notMerge: true }), { deep: true });
 </script>
 
 <template>

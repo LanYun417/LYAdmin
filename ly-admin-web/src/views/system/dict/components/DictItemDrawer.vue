@@ -17,7 +17,7 @@ import { hasPermission } from '@/utils/permission';
 import type { DictItem, DictItemUpsert, PageResult } from '@/types/api';
 import BasicDialog from '@/components/BasicDialog/index.vue';
 import Pagination from '@/components/Pagination/index.vue';
-import { useResponsiveSize } from '@/composables/useResponsiveSize';
+import BasicDrawer from '@/components/BasicDrawer/index.vue';
 
 defineOptions({ name: 'DictItemDrawer' });
 
@@ -38,7 +38,6 @@ const emit = defineEmits<{
 const { statusOptions } = useStatusDict();
 
 /** 抽屉响应式尺寸：桌面 860px，窄屏自动铺满，避免移动端超出屏幕 */
-const { size: drawerSize } = useResponsiveSize(860);
 
 /* ------------------------------ 列表 ------------------------------ */
 
@@ -178,7 +177,7 @@ watch(
 </script>
 
 <template>
-  <el-drawer :model-value="modelValue" :title="`字典项 · ${dictName}`" :size="drawerSize" @close="handleClose">
+  <BasicDrawer :model-value="modelValue" :title="`字典项 · ${dictName}`" :size="860" @close="handleClose">
     <div class="flex h-full flex-col">
       <!-- 搜索栏：固定高度，留在顶部 -->
       <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -292,5 +291,5 @@ watch(
         </el-form>
       </BasicDialog>
     </div>
-  </el-drawer>
+  </BasicDrawer>
 </template>
