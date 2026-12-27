@@ -77,10 +77,10 @@ function handleFormSuccess(): void {
     >
       <template #filter>
         <el-form-item label="参数名称">
-          <el-input v-model="query.configName" placeholder="请输入参数名称" clearable @keyup.enter="search" />
+          <el-input v-model="query.configName" placeholder="请输入参数名称" clearable />
         </el-form-item>
         <el-form-item label="参数键名">
-          <el-input v-model="query.configKey" placeholder="请输入参数键名" clearable @keyup.enter="search" />
+          <el-input v-model="query.configKey" placeholder="请输入参数键名" clearable />
         </el-form-item>
       </template>
 

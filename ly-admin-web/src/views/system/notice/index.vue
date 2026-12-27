@@ -180,13 +180,7 @@ async function handlePublish(): Promise<void> {
     >
       <template #filter>
         <el-form-item label="标题">
-          <el-input
-            v-model="query.title"
-            placeholder="请输入标题"
-            clearable
-            style="width: 180px"
-            @keyup.enter="search"
-          />
+          <el-input v-model="query.title" placeholder="请输入标题" clearable style="width: 180px" />
         </el-form-item>
         <el-form-item label="类型">
           <el-select v-model="query.noticeType" placeholder="全部" clearable style="width: 140px">

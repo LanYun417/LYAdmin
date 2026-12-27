@@ -6,7 +6,7 @@
  * 这一套，其中确认弹窗与 loading 防连点到处重写，且易漏。
  *
  * ```vue
- * <ConfirmButton :on-confirm="(v) => deleteUser(row.id)" />
+ * <ConfirmButton :on-confirm="() => deleteUser(row.id)" />
  * <ConfirmButton text="删除" type="danger" :disabled="row.isSuperAdmin" @done="getList()" />
  * ```
  *
@@ -17,7 +17,7 @@
  */
 import { ElMessageBox } from '@/utils/element';
 
-defineOptions({ name: 'ConfirmButton' });
+defineOptions({ name: 'ConfirmButton', inheritAttrs: false });
 
 interface Props {
   /** 按钮文案 */
@@ -37,6 +37,8 @@ interface Props {
    * 让用户明确知道自己在删哪一条——避免「删错行」类客诉。
    */
   message?: string;
+  /** 兼容项目旧用法，message 优先。 */
+  confirmMessage?: string;
   /** 目标名称（用于 message 占位符与不传 message 时的默认文案） */
   name?: string;
   /** 是否跳过确认（低风险操作） */
@@ -66,8 +68,10 @@ const pending = ref(false);
 
 /** 默认文案：带上目标名（若有），否则用按钮文案兜底。 */
 const confirmText = computed(() => {
-  const base = props.message || `确定${props.text}吗？此操作不可恢复。`;
-  return props.name ? base.replace('{name}', props.name) : base;
+  const custom = props.message || props.confirmMessage;
+  if (custom) return custom.replaceAll('{name}', () => props.name);
+  const target = props.name ? '「' + props.name + '」' : '';
+  return '确定' + props.text + target + '吗？' + (props.text === '删除' ? '此操作不可恢复。' : '');
 });
 
 let disposed = false;
@@ -79,14 +83,15 @@ async function handleClick(): Promise<void> {
   if (pending.value || props.disabled) {
     return;
   }
+  const { name, onConfirm } = props;
   pending.value = true;
   try {
     if (!props.skipConfirm) {
       await ElMessageBox.confirm(confirmText.value, props.title, { type: 'warning' });
     }
-    if (props.disabled || disposed) return;
-    await props.onConfirm?.();
-    emit('done');
+    if (props.disabled || disposed || name !== props.name) return;
+    await onConfirm?.();
+    if (!disposed) emit('done');
   } catch {
     // 失败：恢复按钮，提示由调用方或全局拦截处理
   } finally {

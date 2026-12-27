@@ -1233,7 +1233,7 @@ function renderFrontendView(config: GenConfig, columns: GenColumn[]): string {
     if (toPrismaType(c).scalar === 'DateTime') {
       return [`<el-date-picker ${bind} type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" />`];
     }
-    return [`<el-input ${bind} placeholder="请输入${label(c)}"${clear}${search ? ' @keyup.enter="search"' : ''} />`];
+    return [`<el-input ${bind} placeholder="请输入${label(c)}"${clear} />`];
   }
 
   function fieldItem(c: GenColumn, search: boolean): string[] {
@@ -1390,7 +1390,7 @@ function renderFrontendView(config: GenConfig, columns: GenColumn[]): string {
     `      <el-table-column label="操作" width="160" :fixed="actionFixed">`,
     `        <template #default="{ row }">`,
     `          <el-button v-permission="'${perm}:edit'" type="primary" link @click="openForm(row as ${cls})">编辑</el-button>`,
-    `          <ConfirmButton v-permission="'${perm}:remove'" :on-confirm="() => handleDelete(row.id)" />`,
+    `          <ConfirmButton v-permission="'${perm}:remove'" :name="String(row.id)" :on-confirm="() => handleDelete(row.id)" />`,
     `        </template>`,
     `      </el-table-column>`,
     `    </TablePage>`,

@@ -26,10 +26,10 @@ function handleReset(): void {
         <slot name="advanced" />
         <el-form-item class="search-buttons">
           <el-button type="primary" native-type="submit">
-            <template #icon><i class="bi bi-search" /></template>查询</el-button
+            <template #icon><i aria-hidden="true" class="bi bi-search" /></template>查询</el-button
           >
           <el-button @click="handleReset">
-            <template #icon><i class="bi bi-arrow-clockwise" /></template>重置</el-button
+            <template #icon><i aria-hidden="true" class="bi bi-arrow-clockwise" /></template>重置</el-button
           >
         </el-form-item>
       </div>

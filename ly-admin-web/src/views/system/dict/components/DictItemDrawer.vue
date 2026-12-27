@@ -208,6 +208,7 @@ watch(
           <el-table-column label="状态" width="90" align="center">
             <template #default="{ row }">
               <StatusSwitch
+                :name="(row as DictItem).dictLabel"
                 :model-value="(row as DictItem).status === 1"
                 :disabled="!hasPermission('system:dict:edit')"
                 :on-change="() => handleToggleStatus(row as DictItem)"

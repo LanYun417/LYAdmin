@@ -133,7 +133,7 @@ async function handleResetMenus(row: Role): Promise<void> {
     >
       <template #filter>
         <el-form-item label="角色名称">
-          <el-input v-model="query.roleName" placeholder="请输入角色名称" clearable @keyup.enter="search" />
+          <el-input v-model="query.roleName" placeholder="请输入角色名称" clearable />
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="query.status" placeholder="全部" clearable style="width: 140px">

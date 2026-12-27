@@ -243,13 +243,7 @@ onMounted(() => {
           <el-input-number v-model="query.statusCode" :min="100" :max="599" placeholder="全部" />
         </el-form-item>
         <el-form-item label="操作账号">
-          <el-input
-            v-model="query.username"
-            placeholder="请输入账号前缀"
-            clearable
-            style="width: 160px"
-            @keyup.enter="search"
-          />
+          <el-input v-model="query.username" placeholder="请输入账号前缀" clearable style="width: 160px" />
         </el-form-item>
       </template>
 

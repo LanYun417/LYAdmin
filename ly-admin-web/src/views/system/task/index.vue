@@ -66,8 +66,6 @@ async function handleRun(row: TaskItem): Promise<void> {
   try {
     const result = await runTaskApi(row.name);
     ElMessage.success(`「${result.title}」执行成功，耗时 ${formatDuration(result.durationMs)}`);
-  } catch {
-    // 失败信息已由 request 拦截器统一提示，此处仅刷新列表让状态可见
   } finally {
     runningName.value = '';
     await getList();
@@ -132,6 +130,7 @@ async function handleRun(row: TaskItem): Promise<void> {
             type="success"
             link
             :name="(row as TaskItem).title"
+            message="确定立即执行任务「{name}」吗？"
             :disabled="!row.enabled || row.running"
             :on-confirm="() => handleRun(row as TaskItem)"
           />

@@ -119,10 +119,10 @@ async function handleDelete(row: DictType): Promise<void> {
     >
       <template #filter>
         <el-form-item label="字典名称">
-          <el-input v-model="query.dictName" placeholder="请输入字典名称" clearable @keyup.enter="search" />
+          <el-input v-model="query.dictName" placeholder="请输入字典名称" clearable />
         </el-form-item>
         <el-form-item label="类型编码">
-          <el-input v-model="query.dictType" placeholder="请输入类型编码" clearable @keyup.enter="search" />
+          <el-input v-model="query.dictType" placeholder="请输入类型编码" clearable />
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="query.status" placeholder="全部" clearable style="width: 140px">
@@ -156,6 +156,7 @@ async function handleDelete(row: DictType): Promise<void> {
       <el-table-column label="状态" width="100" align="center">
         <template #default="{ row }">
           <StatusSwitch
+            :name="(row as DictType).dictName"
             :model-value="(row as DictType).status === 1"
             :disabled="!hasPermission('system:dict:edit')"
             confirm-message="确定{action}字典类型「{name}」吗？禁用后其字典数据将不再被业务接口返回。"

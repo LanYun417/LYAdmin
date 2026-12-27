@@ -108,7 +108,7 @@ function methodTag(method: string): EpTagType {
           <el-input v-model="query.module" placeholder="请输入模块" clearable />
         </el-form-item>
         <el-form-item label="操作人">
-          <el-input v-model="query.username" placeholder="请输入操作人" clearable @keyup.enter="search" />
+          <el-input v-model="query.username" placeholder="请输入操作人" clearable />
         </el-form-item>
       </template>
 

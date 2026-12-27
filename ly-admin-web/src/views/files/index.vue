@@ -174,13 +174,7 @@ onMounted(() => {
 
     <SearchForm class="mt-4" @search="search" @reset="reset">
       <el-form-item label="文件名">
-        <el-input
-          v-model="query.originName"
-          placeholder="请输入文件名"
-          clearable
-          style="width: 160px"
-          @keyup.enter="search"
-        />
+        <el-input v-model="query.originName" placeholder="请输入文件名" clearable style="width: 160px" />
       </el-form-item>
       <el-form-item label="文件类型">
         <el-select v-model="query.mimeType" placeholder="全部" clearable style="width: 190px">
@@ -198,13 +192,7 @@ onMounted(() => {
         </el-select>
       </el-form-item>
       <el-form-item label="业务类型">
-        <el-input
-          v-model="query.bizType"
-          placeholder="如 avatar / notice"
-          clearable
-          style="width: 160px"
-          @keyup.enter="search"
-        />
+        <el-input v-model="query.bizType" placeholder="如 avatar / notice" clearable style="width: 160px" />
       </el-form-item>
       <el-form-item label="业务ID">
         <el-input-number v-model="query.bizId" :min="1" :controls="false" placeholder="业务主键" style="width: 130px" />

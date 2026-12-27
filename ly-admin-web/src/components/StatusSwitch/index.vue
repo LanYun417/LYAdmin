@@ -22,7 +22,7 @@
  */
 import { ElMessage, ElMessageBox } from '@/utils/element';
 
-defineOptions({ name: 'StatusSwitch' });
+defineOptions({ name: 'StatusSwitch', inheritAttrs: false });
 
 interface Props {
   /** 当前是否开启（受控）：调用方传 `row.status === 1` 这类派生值 */
@@ -31,7 +31,8 @@ interface Props {
   disabled?: boolean;
   /** 确认框标题 */
   confirmTitle?: string;
-  /** 确认框正文；`{ action }` 会被替换为「启用」/「禁用」 */
+  /** 目标名称。确认文案支持 {action} 与 {name}。 */
+  name?: string;
   confirmMessage?: string;
   /** 是否跳过确认（用于低风险开关） */
   skipConfirm?: boolean;
@@ -50,7 +51,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   confirmTitle: '提示',
-  confirmMessage: '确定要{action}吗？',
+  name: '',
+  confirmMessage: '',
   skipConfirm: false,
   failMessage: '',
   loading: false,
@@ -88,33 +90,35 @@ async function applyChange(next: boolean): Promise<void> {
   if (pending.value || props.disabled || props.loading) {
     return;
   }
+  const { name, onChange } = props;
   const previous = props.modelValue;
   const action = next ? '启用' : '禁用';
 
   pending.value = true;
   if (!props.skipConfirm) {
     try {
-      await ElMessageBox.confirm(props.confirmMessage.replace('{action}', action), props.confirmTitle, {
-        type: 'warning',
-      });
+      const template = props.confirmMessage || (name ? '确定要{action}「{name}」吗？' : '确定要{action}吗？');
+      const message = template.replaceAll('{action}', action).replaceAll('{name}', () => name);
+      await ElMessageBox.confirm(message, props.confirmTitle, { type: 'warning' });
     } catch {
       // 取消：恢复原状（受控组件下视觉随 props，但 el-switch 内部已翻，
       // 显式回发一次 update 保证它立刻回到原状态）
       pending.value = false;
-      if (previous === props.modelValue) emit('update:modelValue', previous);
+      if (!disposed && name === props.name && previous === props.modelValue) emit('update:modelValue', previous);
       return;
     }
   }
 
-  if (disposed || props.disabled || props.loading || previous !== props.modelValue) {
+  if (disposed || name !== props.name || props.disabled || props.loading || previous !== props.modelValue) {
     pending.value = false;
     return;
   }
   // 乐观更新：让用户立刻看到反馈
   emit('update:modelValue', next);
   try {
-    await props.onChange?.(next);
+    await onChange?.(next);
   } catch (error) {
+    if (disposed || name !== props.name) return;
     // 失败回滚到切换前
     emit('update:modelValue', previous);
     if (props.failMessage) {
@@ -131,7 +135,7 @@ async function applyChange(next: boolean): Promise<void> {
 <template>
   <el-switch
     :model-value="modelValue"
-    :disabled="disabled || pending"
+    :disabled="disabled || pending || loading"
     :loading="loading || pending"
     v-bind="$attrs"
     @change="handleChange"

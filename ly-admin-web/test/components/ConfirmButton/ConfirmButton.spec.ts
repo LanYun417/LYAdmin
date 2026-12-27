@@ -42,6 +42,32 @@ function mountButton(
 }
 
 describe('ConfirmButton', () => {
+  it('默认带目标名，兼容旧版 confirm-message，优先使用 message', async () => {
+    confirmMock.mockReset().mockResolvedValue(undefined);
+    const wrapper = mountButton({ name: '财务组' });
+    await wrapper.get('.btn').trigger('click');
+    await flushPromises();
+    expect(confirmMock.mock.calls[0][0]).toContain('删除「财务组」');
+    await wrapper.setProps({ confirmMessage: '删除{name}将使密钥失效' });
+    await wrapper.get('.btn').trigger('click');
+    await flushPromises();
+    expect(confirmMock.mock.calls[1][0]).toBe('删除财务组将使密钥失效');
+    await wrapper.setProps({ message: '重试{name}？' });
+    await wrapper.get('.btn').trigger('click');
+    await flushPromises();
+    expect(confirmMock.mock.calls[2][0]).toBe('重试财务组？');
+  });
+  it('确认期间改行不会误执行新行操作', async () => {
+    const pending = Promise.withResolvers<void>();
+    confirmMock.mockReset().mockReturnValueOnce(pending.promise);
+    const onConfirm = vi.fn();
+    const wrapper = mountButton({ name: '甲', onConfirm });
+    await wrapper.get('.btn').trigger('click');
+    await wrapper.setProps({ name: '乙' });
+    pending.resolve();
+    await flushPromises();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
   it('确认框打开期间连点只触发一次，卸载后不再执行操作', async () => {
     let finish!: () => void;
     confirmMock.mockClear().mockReturnValueOnce(

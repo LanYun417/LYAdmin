@@ -47,7 +47,7 @@ function isChecked(option: TableColumnOption): boolean {
   <el-popover placement="bottom-end" trigger="click" :width="220">
     <template #reference>
       <el-button title="列设置">
-        <template #icon><i class="bi bi-sliders" /></template>
+        <template #icon><i aria-hidden="true" class="bi bi-sliders" /></template>
         列设置
       </el-button>
     </template>

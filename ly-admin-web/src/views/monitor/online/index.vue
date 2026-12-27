@@ -99,16 +99,10 @@ async function handleForceLogoutAll(row: OnlineSession): Promise<void> {
     >
       <template #filter>
         <el-form-item label="账号">
-          <el-input
-            v-model="query.username"
-            placeholder="请输入账号"
-            clearable
-            style="width: 160px"
-            @keyup.enter="search"
-          />
+          <el-input v-model="query.username" placeholder="请输入账号" clearable style="width: 160px" />
         </el-form-item>
         <el-form-item label="登录 IP">
-          <el-input v-model="query.ip" placeholder="精确匹配" clearable style="width: 160px" @keyup.enter="search" />
+          <el-input v-model="query.ip" placeholder="精确匹配" clearable style="width: 160px" />
         </el-form-item>
       </template>
 

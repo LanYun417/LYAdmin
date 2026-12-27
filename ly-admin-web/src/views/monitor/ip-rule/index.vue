@@ -107,13 +107,7 @@ function isActive(row: IpRuleItem): boolean {
     >
       <template #filter>
         <el-form-item label="IP / CIDR">
-          <el-input
-            v-model="query.ip"
-            placeholder="支持模糊匹配"
-            clearable
-            style="width: 180px"
-            @keyup.enter="search"
-          />
+          <el-input v-model="query.ip" placeholder="支持模糊匹配" clearable style="width: 180px" />
         </el-form-item>
         <el-form-item label="规则类型">
           <el-select v-model="query.ruleType" placeholder="全部" clearable style="width: 130px">

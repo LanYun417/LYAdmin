@@ -243,7 +243,7 @@ onMounted(() => {
     >
       <template #filter>
         <el-form-item label="用户名">
-          <el-input v-model="query.username" placeholder="请输入用户名" clearable @keyup.enter="search" />
+          <el-input v-model="query.username" placeholder="请输入用户名" clearable />
         </el-form-item>
         <el-form-item label="状态">
           <DictSelect
@@ -319,8 +319,9 @@ onMounted(() => {
       <el-table-column v-if="isVisible('status')" label="状态" width="90" align="center">
         <template #default="{ row }">
           <StatusSwitch
+            :name="(row as UserDetail).username"
             :model-value="(row as UserDetail).status === 1"
-            :disabled="(row as UserDetail).isSuperAdmin"
+            :disabled="(row as UserDetail).isSuperAdmin || !hasPermission('system:user:edit')"
             fail-message="操作失败"
             :on-change="(next) => handleStatusChange(row as UserDetail, next)"
           />

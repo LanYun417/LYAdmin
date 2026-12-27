@@ -374,13 +374,7 @@ onMounted(() => {
   <div ref="rootRef" class="gen-page flex flex-col" :style="rootHeight ? { height: `${rootHeight}px` } : undefined">
     <SearchForm class="shrink-0" @search="handleSearch" @reset="handleReset">
       <el-form-item label="表名/注释">
-        <el-input
-          v-model="keyword"
-          placeholder="请输入表名或表注释"
-          clearable
-          style="width: 220px"
-          @keyup.enter="handleSearch"
-        />
+        <el-input v-model="keyword" placeholder="请输入表名或表注释" clearable style="width: 220px" />
       </el-form-item>
     </SearchForm>
 

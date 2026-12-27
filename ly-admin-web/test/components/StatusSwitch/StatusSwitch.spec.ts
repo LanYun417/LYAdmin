@@ -36,6 +36,22 @@ async function clickSwitch(wrapper: ReturnType<typeof mount>): Promise<void> {
 }
 
 describe('StatusSwitch', () => {
+  it('确认文字包含动作和目标，确认期间行发生变化时不再提交', async () => {
+    const pending = Promise.withResolvers<void>();
+    confirmMock.mockClear().mockReturnValueOnce(pending.promise);
+    const onChange = vi.fn();
+    const wrapper = mount(StatusSwitch, {
+      props: { name: 'A$&', modelValue: true, confirmMessage: '确定{action}「{name}」吗？', onChange },
+      global: { stubs: STUB },
+    });
+    await clickSwitch(wrapper);
+    expect(confirmMock.mock.calls[0][0]).toBe('确定禁用「A$&」吗？');
+    await wrapper.setProps({ name: '乙' });
+    pending.resolve();
+    await flushPromises();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
   it('等待确认期间连续操作仅有一个确认框', async () => {
     let finish!: () => void;
     confirmMock.mockClear().mockReturnValueOnce(

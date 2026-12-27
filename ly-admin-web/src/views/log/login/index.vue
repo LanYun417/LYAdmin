@@ -66,7 +66,7 @@ const background = () => createAsyncExport('login-log', exportQuery.value);
     >
       <template #filter>
         <el-form-item label="账号">
-          <el-input v-model="query.username" placeholder="请输入账号" clearable @keyup.enter="search" />
+          <el-input v-model="query.username" placeholder="请输入账号" clearable />
         </el-form-item>
         <el-form-item label="结果">
           <el-select v-model="query.status" placeholder="全部" clearable style="width: 140px">
