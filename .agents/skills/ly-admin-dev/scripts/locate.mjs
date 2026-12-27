@@ -31,8 +31,62 @@ modules.set('queue', api + '/common/queue');
 modules.set('import', api + '/common/queue/import');
 
 const [name, ...rest] = process.argv.slice(2);
+// 仅从仓库现有 SFC 建索引，命令行参数只用于名称匹配，不作为磁盘路径。
+if (name === '--component' || name === '--components') {
+  const index = new Map();
+  for (const path of files(web + '/components').filter((item) => item.endsWith('.vue'))) {
+    const parts = path.split('/');
+    const label = path.endsWith('/index.vue') ? parts.at(-2) : parts.at(-1).slice(0, -4);
+    index.set(label, [...(index.get(label) ?? []), path]);
+  }
+  if (name === '--components' && !rest.length) {
+    console.log([...index.keys()].sort().join('  '));
+    process.exit(0);
+  }
+  const label = [...index.keys()].find((key) => key.toLowerCase() === rest[0]?.toLowerCase());
+  if (!label || rest.length !== 1 || name !== '--component') {
+    console.error('请用 --components 查看组件名，或使用 --component ProTable 查找引用。');
+    process.exit(1);
+  }
+  const targets = index.get(label);
+  for (const file of targets) console.log('组件  ' + file);
+  const paths = targets.map(
+    (path) =>
+      '@' +
+      path
+        .slice(web.length)
+        .replace(/\/index\.vue$/, '')
+        .replace(/\.vue$/, ''),
+  );
+  const tag = new RegExp('<' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s|/?>|$)', 'i');
+  const references = (line) =>
+    tag.test(line) ||
+    paths.some(
+      (path) =>
+        line.includes(path + '/') ||
+        line.includes(path + '.') ||
+        line.includes(path + "'") ||
+        line.includes(path + '"'),
+    );
+  show('交互示例', files(web + '/gallery/examples'), references);
+  show(
+    '页面与组合组件',
+    ['views', 'layout', 'components']
+      .flatMap((dir) => files(web + '/' + dir))
+      .filter((path) => !targets.includes(path)),
+    references,
+  );
+  show(
+    '相关测试',
+    ['ly-admin-web/test', 'ly-admin-web/e2e'].flatMap(files),
+    (line) => references(line) || line.includes('demo=' + label),
+  );
+  console.log('\n按静态标签与导入路径定位。间接引用请沿调用方继续追踪。');
+  process.exit(0);
+}
 if (rest.length || !modules.has(name)) {
   console.log('用法  node .agents/skills/ly-admin-dev/scripts/locate.mjs <模块名或 --list>');
+  console.log('组件  --components 或 --component <组件名>');
   console.log('模块  ' + [...modules.keys()].sort().join('  '));
   process.exit(!rest.length && ['--list', '--help'].includes(name) ? 0 : 1);
 }

@@ -31,9 +31,12 @@ pnpm --dir ly-admin-api run test
 pnpm --dir ly-admin-web run type-check
 pnpm --dir ly-admin-web exec vitest run test/composables/useTable.spec.ts
 pnpm --dir ly-admin-web run test
+pnpm --dir ly-admin-web run test:generated
 pnpm --dir ly-admin-web exec vite build
 pnpm run guard:bundle
 ```
+
+`test:generated` 在临时目录内生成并严格检查普通表、树表和极简页面，不连接数据库。组件库变更还可执行 `pnpm --dir ly-admin-web exec vitest run test/views/gallery.spec.ts` 核对目录与示例。已有专用浏览器测试环境时运行 `pnpm --dir ly-admin-web exec playwright test e2e/gallery.spec.ts`，检查桌面和手机操作。
 
 `vite build` 写入前端 `dist`，随后预算脚本检查 `ly-admin-web/dist/assets`。完整 `pnpm --dir ly-admin-web run build` 会做类型检查、打包并运行 `scripts/sync-web-dist.mjs`。`build:only` 也会同步。同步会清空并重建目标，先确认 `WEB_DIST_DIR` 的最终值，默认是 `ly-admin-api/web/`。仅校验打包时使用上面的独立 Vite 命令。
 

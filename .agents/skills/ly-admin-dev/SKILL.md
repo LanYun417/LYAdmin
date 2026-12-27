@@ -14,6 +14,8 @@ description: 在 ly-admin 仓库中进行二次开发、修复和验证。用于
 
    ```sh
    node .agents/skills/ly-admin-dev/scripts/locate.mjs config
+   node .agents/skills/ly-admin-dev/scripts/locate.mjs --components
+   node .agents/skills/ly-admin-dev/scripts/locate.mjs --component ProTable
    ```
 
 3. 沿已有功能追踪页面、`src/api`、控制器、服务、模型和测试，选最接近的实现。修改契约时同时查详情、下拉选项、导入导出、缓存和其他调用方。只改受影响的部分。若文档与当前版本不同，以实际源码、脚本和可复现的测试为准，说明影响。
