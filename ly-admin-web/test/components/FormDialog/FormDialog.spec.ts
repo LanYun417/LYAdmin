@@ -1,7 +1,7 @@
 /**
  * FormDialog 组件测试。
  *
- * 锁死六条规则（正是各页面此前手写、且容易写漏的）：
+ * 覆盖这些交互（正是各页面此前手写、且容易写漏的）：
  * 1. 校验失败 → 不调用 onConfirm、不关弹窗；
  * 2. onConfirm resolve → 自动关闭（autoClose 默认 true）；
  * 3. onConfirm reject → **保持打开**（用户填的表不能丢）；
@@ -106,6 +106,75 @@ describe('FormDialog', () => {
 
     resolve();
     await flushPromises();
+  });
+
+  it('异步校验尚未完成时连点，只校验和提交一次', async () => {
+    let finish!: (ok: boolean) => void;
+    const validate = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const onConfirm = vi.fn();
+    const wrapper = mountDialog({ validate, onConfirm });
+    await wrapper.get('.confirm').trigger('click');
+    await wrapper.get('.confirm').trigger('click');
+    expect(validate).toHaveBeenCalledTimes(1);
+    expect(wrapper.findComponent({ name: 'BasicDialog' }).props('confirmLoading')).toBe(true);
+    finish(true);
+    await flushPromises();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]]);
+  });
+
+  it('校验拒绝后能重新提交', async () => {
+    const validate = vi.fn().mockRejectedValueOnce(new Error('invalid')).mockResolvedValue(true);
+    const onConfirm = vi.fn();
+    const wrapper = mountDialog({ validate, onConfirm });
+    await wrapper.get('.confirm').trigger('click');
+    await flushPromises();
+    expect(onConfirm).not.toHaveBeenCalled();
+    await wrapper.get('.confirm').trigger('click');
+    await flushPromises();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('关闭重开后，旧校验完成不会提交新表单', async () => {
+    let finish!: (ok: boolean) => void;
+    const validate = () =>
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      });
+    const onConfirm = vi.fn();
+    const wrapper = mountDialog({ validate, onConfirm });
+    await wrapper.get('.confirm').trigger('click');
+    await wrapper.setProps({ modelValue: false });
+    await wrapper.setProps({ modelValue: true });
+    finish(true);
+    await flushPromises();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('旧请求返回不关闭新弹窗，也不解除新提交的锁', async () => {
+    const releases: Array<() => void> = [];
+    const onConfirm = vi.fn(() => new Promise<void>((done) => releases.push(done)));
+    const wrapper = mountDialog({ onConfirm });
+    await wrapper.get('.confirm').trigger('click');
+    await flushPromises();
+    await wrapper.setProps({ modelValue: false });
+    await wrapper.setProps({ modelValue: true });
+    await wrapper.get('.confirm').trigger('click');
+    await flushPromises();
+    releases[0]();
+    await flushPromises();
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    await wrapper.get('.confirm').trigger('click');
+    await flushPromises();
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+    releases[1]();
+    await flushPromises();
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]]);
   });
 
   it('autoClose=false：成功也不自动关（异步任务类场景）', async () => {

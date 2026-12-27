@@ -42,6 +42,24 @@ function mountButton(
 }
 
 describe('ConfirmButton', () => {
+  it('确认框打开期间连点只触发一次，卸载后不再执行操作', async () => {
+    let finish!: () => void;
+    confirmMock.mockClear().mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const onConfirm = vi.fn();
+    const wrapper = mountButton({ onConfirm });
+    await wrapper.get('.btn').trigger('click');
+    await wrapper.get('.btn').trigger('click');
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+    finish();
+    await flushPromises();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it('确认被取消：不调 onConfirm、不 emit done', async () => {
     confirmMock.mockRejectedValueOnce(new Error('cancel'));
     const onConfirm = vi.fn();

@@ -31,7 +31,7 @@ export interface UseTableOptions {
  * - reset：清空筛选条件并回到第 1 页重新拉取；
  * - immediate：控制是否在 onMounted 自动拉取首屏。
  *
- * 约定：fetchApi 接收「筛选条件 + { page, pageSize }」并返回 PageResult<T>；
+ * 约定：fetchApi 接收「筛选条件 + { page, pageSize }」并返回 PageResult<T> 或完整数组（不分页）；
  * 各页面在 fetchApi 内自行完成参数规整（空串→undefined、日期范围注入、单位换算、固定参数等），
  * 因此本函数对具体接口参数结构保持无感知、可通吃所有列表页。
  *
@@ -40,13 +40,14 @@ export interface UseTableOptions {
  * @param options immediate / defaultPageSize
  */
 export function useTable<T, Q extends object = Record<string, unknown>>(
-  fetchApi: (params: Q & { page: number; pageSize: number }) => Promise<PageResult<T>>,
+  fetchApi: (params: Q & { page: number; pageSize: number }) => Promise<PageResult<T> | T[]>,
   defaultQuery: Q,
   options: UseTableOptions = {},
 ) {
   const { immediate = true, defaultPageSize = 20 } = options;
 
   const loading = ref(false);
+  const error = shallowRef<unknown>();
   const list = ref<T[]>([]) as Ref<T[]>;
   const total = ref(0);
   const query = reactive({ ...cloneDefault(defaultQuery), page: 1, pageSize: defaultPageSize }) as Q & {
@@ -59,24 +60,44 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
 
   /** 查询列表 */
   const getList = async (): Promise<void> => {
+    searchInput.cancel();
     const mySeq = ++seq;
+    error.value = undefined;
     loading.value = true;
     try {
-      const res = await fetchApi({ ...query });
-      // 竞态保护：若已发起更新的请求（mySeq !== seq），丢弃本次滞后响应
+      const params = { ...query };
+      let res = await fetchApi(params);
       if (mySeq !== seq) return;
-      list.value = res.list ?? [];
-      total.value = res.total ?? 0;
+      // 删除末页最后一行后，最多补查一次末页。保留请求开始时的筛选条件。
+      if (!Array.isArray(res) && !res.list?.length && params.page > 1) {
+        const last = Math.max(1, Math.ceil(res.total / params.pageSize));
+        if (params.page > last) {
+          query.page = last;
+          if (res.total > 0) res = await fetchApi({ ...params, page: last });
+          if (mySeq !== seq) return;
+        }
+      }
+      list.value = Array.isArray(res) ? res : (res.list ?? []);
+      total.value = Array.isArray(res) ? res.length : (res.total ?? 0);
+    } catch (cause) {
+      if (mySeq !== seq) return;
+      error.value = cause;
+      throw cause;
     } finally {
       // 仅当本次仍是「最新请求」时才收尾 loading，否则交给更新的请求
       if (mySeq === seq) loading.value = false;
     }
   };
 
+  // 模板事件没有调用者处理拒绝。错误已由统一请求层提示，并保留在 error 供页面重试。
+  const refresh = () => {
+    void getList().catch(() => undefined);
+  };
+
   /** 条件查询（重置到第一页） */
   const search = (): void => {
     query.page = 1;
-    void getList();
+    refresh();
   };
 
   /** 查询输入防抖：用于搜索框 @input 绑定，避免逐字符触发请求（300ms）。组件卸载时自动取消。 */
@@ -89,32 +110,35 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
     // 深拷贝：每个字段（含嵌套数组）都恢复为干净的默认值，不与 defaultQuery 共享引用
     Object.assign(query, cloneDefault(defaultQuery));
     query.page = 1;
-    void getList();
+    refresh();
   };
 
   /** 页码变化 */
   const changePage = (current: number): void => {
     query.page = current;
-    void getList();
+    refresh();
   };
 
   /** 每页条数变化（回到第一页） */
   const changePageSize = (size: number): void => {
     query.pageSize = size;
     query.page = 1;
-    void getList();
+    refresh();
   };
 
   onMounted(() => {
-    if (immediate) void getList();
+    if (immediate) refresh();
   });
 
   onBeforeUnmount(() => {
+    seq++;
     searchInput.cancel();
   });
 
   return {
     loading,
+    error,
+    refresh,
     list,
     total,
     query,

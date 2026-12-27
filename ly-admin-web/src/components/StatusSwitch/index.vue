@@ -79,13 +79,19 @@ async function handleChange(raw: string | number | boolean): Promise<void> {
   const next = raw === true || raw === 'true' || raw === 1;
   return applyChange(next);
 }
+let disposed = false;
+onBeforeUnmount(() => {
+  disposed = true;
+});
+
 async function applyChange(next: boolean): Promise<void> {
-  if (pending.value || props.disabled) {
+  if (pending.value || props.disabled || props.loading) {
     return;
   }
   const previous = props.modelValue;
   const action = next ? '启用' : '禁用';
 
+  pending.value = true;
   if (!props.skipConfirm) {
     try {
       await ElMessageBox.confirm(props.confirmMessage.replace('{action}', action), props.confirmTitle, {
@@ -94,14 +100,18 @@ async function applyChange(next: boolean): Promise<void> {
     } catch {
       // 取消：恢复原状（受控组件下视觉随 props，但 el-switch 内部已翻，
       // 显式回发一次 update 保证它立刻回到原状态）
-      emit('update:modelValue', previous);
+      pending.value = false;
+      if (previous === props.modelValue) emit('update:modelValue', previous);
       return;
     }
   }
 
+  if (disposed || props.disabled || props.loading || previous !== props.modelValue) {
+    pending.value = false;
+    return;
+  }
   // 乐观更新：让用户立刻看到反馈
   emit('update:modelValue', next);
-  pending.value = true;
   try {
     await props.onChange?.(next);
   } catch (error) {

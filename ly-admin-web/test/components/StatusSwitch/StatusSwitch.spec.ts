@@ -36,6 +36,26 @@ async function clickSwitch(wrapper: ReturnType<typeof mount>): Promise<void> {
 }
 
 describe('StatusSwitch', () => {
+  it('等待确认期间连续操作仅有一个确认框', async () => {
+    let finish!: () => void;
+    confirmMock.mockClear().mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const onChange = vi.fn();
+    const wrapper = mount(StatusSwitch, {
+      props: { modelValue: true, onChange },
+      global: { stubs: STUB },
+    });
+    await clickSwitch(wrapper);
+    await clickSwitch(wrapper);
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    finish();
+    await flushPromises();
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it('确认被取消：回发原值，且不触发 change', async () => {
     confirmMock.mockRejectedValueOnce(new Error('cancel'));
     const change = vi.fn();

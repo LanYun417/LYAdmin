@@ -2,22 +2,10 @@
 /**
  * 表单弹窗组件（BasicDialog + el-form + 提交态 三合一）。
  *
- * 解决的问题：项目里 22 处弹窗大半是「表单弹窗」，每个都在重复同一套样板：
- * ```ts
- * const formRef = ref<FormInstance>();
- * async function handleSubmit() {
- *   if (!formRef.value) return;
- *   const valid = await formRef.value.validate().catch(() => false);
- *   if (!valid) return;
- *   submitting.value = true;  // 忘了这句就会连点重复提交
- *   try { await api(...) } finally { submitting.value = false; }
- * }
- * ```
- *
- * 本组件收敛为「传一个 onConfirm 回调」：校验、loading、防连点、关闭时机全内建。
+ * 使用「传一个 onConfirm 回调」：校验、loading、防连点、关闭时机全内建。
  *
  * ```vue
- * <FormDialog v-model="visible" title="编辑用户" :on-confirm="handleSubmit">
+ * <FormDialog v-model="visible" title="编辑用户" :form="form" :on-confirm="handleSubmit">
  *   <el-form-item label="昵称" prop="nickname">...</el-form-item>
  * </FormDialog>
  * ```
@@ -26,6 +14,7 @@
  * 组件拿不到调用方 Promise 的 reject，失败时无法保持弹窗打开（用户填的表会丢）。
  */
 import type { FormRules } from 'element-plus';
+import { useFormSubmit } from '@/composables/useFormSubmit';
 import BasicDialog from '@/components/BasicDialog/index.vue';
 
 defineOptions({ name: 'FormDialog' });
@@ -57,6 +46,8 @@ interface Props {
   autoClose?: boolean;
   /** 确定按钮文案 */
   confirmText?: string;
+  /** 加载详情或等待先决条件时禁止提交。 */
+  confirmDisabled?: boolean;
   /** 是否显示取消/确定 footer */
   showFooter?: boolean;
 }
@@ -80,55 +71,15 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
-/** 表单实例：经 ref 透传给调用方的 <el-form>。 */
-const formRef = ref<{ validate: () => Promise<boolean>; clearValidate: () => void } | null>(null);
-
-/** 提交中：按钮 loading + 防连点。 */
-const submitting = ref(false);
+const { formRef, submitting, handleConfirm } = useFormSubmit(props, () => emit('update:modelValue', false));
 
 watch(
   () => props.modelValue,
   (open) => {
-    if (open) {
-      emit('open');
-      // 打开时清掉上次的校验残留（红框在用户没动过的字段上会引起困惑）
-      nextTick(() => formRef.value?.clearValidate());
-    } else {
-      emit('close');
-    }
+    if (open) emit('open');
+    else emit('close');
   },
 );
-
-/**
- * 确定：统一处理「校验 → loading → 提交 → 关/不关」。
- * 校验失败或提交 reject 都不关弹窗；仅 resolve 且 autoClose 时关闭。
- */
-async function handleConfirm(): Promise<void> {
-  if (submitting.value) {
-    return;
-  }
-  if (!formRef.value) {
-    return;
-  }
-  const valid = await formRef.value.validate().catch(() => false);
-  if (!valid) {
-    return;
-  }
-  if (!props.onConfirm) {
-    return;
-  }
-  submitting.value = true;
-  try {
-    await props.onConfirm();
-    if (props.autoClose) {
-      emit('update:modelValue', false);
-    }
-  } catch {
-    // 提交失败：保持弹窗打开，错误提示由调用方处理（统一异常拦截已提示）
-  } finally {
-    submitting.value = false;
-  }
-}
 
 /**
  * 暴露表单方法给调用方：调用方的 `ref` 拿到的是 FormDialog 实例而非 el-form，
@@ -143,6 +94,7 @@ defineExpose({ validate: () => formRef.value?.validate(), clearValidate: () => f
     :title="title"
     :width="width"
     :confirm-loading="submitting"
+    :confirm-disabled="confirmDisabled"
     :confirm-text="confirmText"
     :show-footer="showFooter"
     @update:model-value="emit('update:modelValue', $event)"
@@ -152,7 +104,7 @@ defineExpose({ validate: () => formRef.value?.validate(), clearValidate: () => f
       :model 与 :rules 由 props 传入（不能放在 $attrs：调用方若再传一份 model/rules 会冲突）。
       slot 内只放 el-form-item——不要再套一层 el-form，双层表单会让校验规则失效。
     -->
-    <el-form ref="formRef" v-bind="$attrs" :model="form" :rules="rules" :label-width="labelWidth">
+    <el-form ref="formRef" v-bind="$attrs" :model="form" :rules="rules" :label-width="labelWidth" @submit.prevent>
       <slot />
     </el-form>
   </BasicDialog>

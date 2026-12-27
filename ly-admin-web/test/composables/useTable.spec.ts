@@ -18,10 +18,13 @@ const { useTable } = await import('@/composables/useTable');
 
 /** 测试载体组件：把 useTable 的状态与动作暴露给断言。 */
 /** mock 的 fetchApi：显式声明参数，否则 vi.fn 的 calls[0] 会被推断为空 tuple */
-type MockFetch = (params: Record<string, unknown> & { page: number; pageSize: number }) => Promise<{
-  list: unknown[];
-  total: number;
-}>;
+type MockFetch = (params: Record<string, unknown> & { page: number; pageSize: number }) => Promise<
+  | {
+      list: unknown[];
+      total: number;
+    }
+  | unknown[]
+>;
 
 function makeHarness(
   defaultQuery: Record<string, unknown>,
@@ -102,6 +105,47 @@ describe('useTable', () => {
     expect(q.dateRange).toEqual([]);
     // defaultQuery 自身未被 push 污染
     expect(defaultQuery.dateRange).toEqual([]);
+  });
+
+  it('末页删除后，基于最新总数补查最后一个有效页', async () => {
+    const fetchApi = vi
+      .fn<MockFetch>()
+      .mockResolvedValueOnce({ list: [{ id: 1 }], total: 41 })
+      .mockResolvedValueOnce({ list: [], total: 40 })
+      .mockResolvedValueOnce({ list: [{ id: 21 }], total: 40 });
+    const { Comp, state } = makeHarness({ name: 'a' }, fetchApi);
+    mount(Comp);
+    await flushPromises();
+    (state.changePage as (page: number) => void)(3);
+    await flushPromises();
+    expect(fetchApi).toHaveBeenCalledTimes(3);
+    expect(fetchApi.mock.calls[2]?.[0]).toMatchObject({ page: 2, name: 'a' });
+    expect(state.query).toMatchObject({ page: 2 });
+    expect(state.list).toMatchObject({ value: [{ id: 21 }] });
+  });
+
+  it('非分页数组也能使用筛选和重置', async () => {
+    const rows = [{ id: 2, children: [] }];
+    const fetch = vi.fn<MockFetch>(async () => rows);
+    const { Comp, state } = makeHarness({}, fetch);
+    mount(Comp);
+    await flushPromises();
+    expect(state.total).toMatchObject({ value: 1 });
+    expect(state.list).toMatchObject({ value: rows });
+    (state.reset as () => void)();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('自动加载失败可重试并清除错误状态', async () => {
+    const fail = new Error('offline');
+    const fetchApi = vi.fn<MockFetch>().mockRejectedValueOnce(fail).mockResolvedValue({ list: [], total: 0 });
+    const { Comp, state } = makeHarness({}, fetchApi);
+    mount(Comp);
+    await flushPromises();
+    expect(state.error).toMatchObject({ value: fail });
+    (state.refresh as () => void)();
+    await flushPromises();
+    expect(state.error).toMatchObject({ value: undefined });
   });
 
   it('竞态保护：乱序响应只有最后一次落地', async () => {

@@ -70,24 +70,22 @@ const confirmText = computed(() => {
   return props.name ? base.replace('{name}', props.name) : base;
 });
 
+let disposed = false;
+onBeforeUnmount(() => {
+  disposed = true;
+});
+
 async function handleClick(): Promise<void> {
   if (pending.value || props.disabled) {
     return;
   }
-  if (!props.skipConfirm) {
-    try {
-      await ElMessageBox.confirm(confirmText.value, props.title, { type: 'warning' });
-    } catch {
-      return; // 取消：什么都不做
-    }
-  }
-  if (!props.onConfirm) {
-    emit('done');
-    return;
-  }
   pending.value = true;
   try {
-    await props.onConfirm();
+    if (!props.skipConfirm) {
+      await ElMessageBox.confirm(confirmText.value, props.title, { type: 'warning' });
+    }
+    if (props.disabled || disposed) return;
+    await props.onConfirm?.();
     emit('done');
   } catch {
     // 失败：恢复按钮，提示由调用方或全局拦截处理
