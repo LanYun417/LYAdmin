@@ -2,16 +2,7 @@
  * 列表分页查询通用 hook：统一收口列表数据、loading、分页、条件查询与重置。
  */
 
-/** 深拷贝默认筛选条件。
- * 为什么不用展开 / Object.assign 的浅拷贝：query 与 defaultQuery 会共享
- * 嵌套对象/数组引用（如 dateRange），页面侧对 query.dateRange 的任何原地
- * 修改都会污染默认值，reset 只是把脏引用赋回去——表现为「重置后筛选条件
- * 仍残留」。structuredClone 保留 undefined 键（JSON 方案会丢键导致旧值残留）。 */
-function cloneDefault<T>(source: T): T {
-  return typeof structuredClone === 'function' ? structuredClone(source) : { ...source };
-}
-
-import { debounce } from 'lodash-es';
+import { cloneDeep, debounce } from 'lodash-es';
 import type { PageResult } from '@/types/api';
 
 export interface UseTableOptions {
@@ -46,11 +37,14 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
 ) {
   const { immediate = true, defaultPageSize = 20 } = options;
 
+  // 允许上层传入响应式默认值。快照与表单、每次请求互不共享嵌套引用。
+  const initial = cloneDeep(defaultQuery);
   const loading = ref(false);
   const error = shallowRef<unknown>();
   const list = ref<T[]>([]) as Ref<T[]>;
   const total = ref(0);
-  const query = reactive({ ...cloneDefault(defaultQuery), page: 1, pageSize: defaultPageSize }) as Q & {
+  const paginated = ref(true);
+  const query = reactive({ ...cloneDeep(initial), page: 1, pageSize: defaultPageSize }) as Q & {
     page: number;
     pageSize: number;
   };
@@ -65,7 +59,7 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
     error.value = undefined;
     loading.value = true;
     try {
-      const params = { ...query };
+      const params = cloneDeep(query);
       let res = await fetchApi(params);
       if (mySeq !== seq) return;
       // 删除末页最后一行后，最多补查一次末页。保留请求开始时的筛选条件。
@@ -78,6 +72,7 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
         }
       }
       list.value = Array.isArray(res) ? res : (res.list ?? []);
+      paginated.value = !Array.isArray(res);
       total.value = Array.isArray(res) ? res.length : (res.total ?? 0);
     } catch (cause) {
       if (mySeq !== seq) return;
@@ -108,7 +103,11 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
   /** 重置筛选条件并回到第一页重新拉取（pageSize 保持不变） */
   const reset = (): void => {
     // 深拷贝：每个字段（含嵌套数组）都恢复为干净的默认值，不与 defaultQuery 共享引用
-    Object.assign(query, cloneDefault(defaultQuery));
+    for (const field of Object.keys(query)) {
+      if (field !== 'page' && field !== 'pageSize' && !Object.hasOwn(initial, field))
+        Reflect.deleteProperty(query, field);
+    }
+    Object.assign(query, cloneDeep(initial));
     query.page = 1;
     refresh();
   };
@@ -141,6 +140,7 @@ export function useTable<T, Q extends object = Record<string, unknown>>(
     refresh,
     list,
     total,
+    paginated,
     query,
     getList,
     search,

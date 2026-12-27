@@ -4,8 +4,8 @@
  *
  * 用法：
  * ```vue
- * const { columnOptions, isVisible, visible, setVisible, reset } = useTableColumns('system-user', [...]);
- * <ColumnSettings :columns="columnOptions" :model-value="visible" @update:model-value="setVisible" @reset="reset" />
+ * const { columns: columnOptions, isVisible, visible, applyVisible, reset } = useTableColumns('system-user', [...]);
+ * <ColumnSettings :columns="columnOptions" :model-value="visible" @update:model-value="applyVisible" @reset="reset" />
  * ```
  *
  * 设计要点：

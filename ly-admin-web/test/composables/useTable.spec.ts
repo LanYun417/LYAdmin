@@ -12,7 +12,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, reactive } from 'vue';
 
 const { useTable } = await import('@/composables/useTable');
 
@@ -42,6 +42,22 @@ function makeHarness(
 }
 
 describe('useTable', () => {
+  it('支持响应式默认条件，请求快照独立，重置清理临时字段', async () => {
+    const filter = reactive({ days: ['一'] });
+    const { Comp, state, fetchApi } = makeHarness(filter);
+    const page = mount(Comp);
+    await flushPromises();
+    const query = state.query as { days: string[]; extra?: number };
+    query.days.push('二');
+    query.extra = 1;
+    filter.days[0] = '三';
+    expect(fetchApi.mock.calls[0][0].days).toEqual(['一']);
+    (state.reset as () => void)();
+    await flushPromises();
+    expect(query.days).toEqual(['一']);
+    expect(query).not.toHaveProperty('extra');
+    page.unmount();
+  });
   it('挂载即拉取首屏', async () => {
     const fetchApi = vi.fn<MockFetch>(async () => ({ list: [], total: 0 }));
     const { Comp } = makeHarness({ k: '' }, fetchApi);

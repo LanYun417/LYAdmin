@@ -49,6 +49,8 @@ const props = withDefaults(
     minHeight?: number;
     /** 表格最小高度：避免筛选栏占满后表格被压没 */
     tableMinHeight?: number;
+    /** 嵌入弹窗、标签页或示例时不接管整个内容区。 */
+    embedded?: boolean;
   }>(),
   {
     title: '',
@@ -79,7 +81,10 @@ const tableWrapRef = ref<HTMLElement>();
 const tableRef = ref<{ doLayout?: () => void; clearSelection?: () => void }>();
 
 /** 整块高度：统一由 useFillContentHeight 实测（与代码生成页共用同一套口径） */
-const { rootRef, rootHeight, measure } = useFillContentHeight({ minHeight: props.minHeight });
+const { rootRef, rootHeight, measure } = useFillContentHeight({
+  minHeight: props.minHeight,
+  enabled: () => !props.embedded,
+});
 
 const { height: wrapHeight } = useElementSize(tableWrapRef);
 
@@ -108,7 +113,7 @@ defineExpose({ tableRef, refreshLayout, measure });
   <div
     ref="rootRef"
     class="table-page flex flex-col"
-    :style="{ minHeight: rootHeight ? `${rootHeight}px` : undefined }"
+    :style="{ minHeight: embedded ? `${minHeight}px` : rootHeight ? `${rootHeight}px` : undefined }"
   >
     <!-- ① 筛选栏：有 #filter 才渲染，高度随内容自适应（窄屏换行时表格区自动让位） -->
     <div v-if="$slots.filter" class="table-page__filter shrink-0">
@@ -129,7 +134,7 @@ defineExpose({ tableRef, refreshLayout, measure });
             <span v-if="title" class="text-[15px] font-semibold text-ink">{{ title }}</span>
           </slot>
         </div>
-        <div v-if="$slots.toolbar" class="flex flex-wrap items-center gap-2">
+        <div v-if="$slots.toolbar" class="flex min-w-0 flex-wrap items-center gap-2">
           <slot name="toolbar" />
         </div>
       </div>

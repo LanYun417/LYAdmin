@@ -12,6 +12,7 @@
  * - 读取时做「与当前列定义求交集」：列定义删除/改名后陈旧配置不会残留、也不会因缺键而隐藏新列。
  */
 
+import { toValue, type MaybeRefOrGetter } from 'vue';
 import { storage } from '@/utils/storage';
 
 export interface TableColumnOption {
@@ -28,71 +29,57 @@ export interface TableColumnOption {
 /** storage 键前缀片段（最终键为 ly_admin_ + columns:<storageKey>） */
 const STORAGE_PREFIX = 'columns:';
 
-export function useTableColumns(storageKey: string, columns: TableColumnOption[]) {
-  /** 默认可见性（列定义即默认值） */
-  function defaults(): Record<string, boolean> {
-    const result: Record<string, boolean> = {};
-    columns.forEach((column) => {
-      result[column.key] = column.defaultVisible !== false;
-    });
-    return result;
+/** 不提供 storageKey 时只在当前组件实例内保存。 */
+export function useTableColumns(
+  storageKey: MaybeRefOrGetter<string | undefined>,
+  options: MaybeRefOrGetter<TableColumnOption[]>,
+) {
+  const key = computed(() => toValue(storageKey));
+  const columns = computed(() => toValue(options));
+  function normalize(saved: Record<string, unknown> | null = {}) {
+    return Object.fromEntries(
+      columns.value.map((column) => {
+        const value = saved?.[column.key];
+        return [column.key, column.fixed || (typeof value === 'boolean' ? value : column.defaultVisible !== false)];
+      }),
+    );
   }
-
-  /** 读取已保存配置：只接受当前列定义里存在的键，其余忽略 */
-  function load(): Record<string, boolean> {
-    const base = defaults();
-    // storage 已处理 JSON 解析失败 / 隐私模式降级：一律回落 fallback（此处为 {}）
-    const saved = storage.get<Record<string, unknown>>(`${STORAGE_PREFIX}${storageKey}`, {});
-    for (const [key, value] of Object.entries(saved)) {
-      if (key in base && typeof value === 'boolean') {
-        base[key] = value;
-      }
-    }
-    return base;
+  function load() {
+    return normalize(key.value ? storage.get<Record<string, unknown>>(STORAGE_PREFIX + key.value, {}) : {});
   }
-
   const visible = ref<Record<string, boolean>>(load());
-
-  /** 持久化（storage 内部已兜住写失败：隐私模式降级为内存，会话内仍生效） */
-  function persist(): void {
-    storage.set(`${STORAGE_PREFIX}${storageKey}`, visible.value);
+  watch(key, () => {
+    visible.value = load();
+  });
+  watch(
+    columns,
+    () => {
+      visible.value = normalize(visible.value);
+    },
+    { deep: true },
+  );
+  function isVisible(name: string) {
+    return visible.value[name] !== false;
   }
-
-  /** 该列当前是否显示（未声明的列默认显示，避免漏配导致列消失） */
-  function isVisible(key: string): boolean {
-    return visible.value[key] !== false;
+  function applyVisible(value: Record<string, boolean>) {
+    visible.value = normalize(value);
+    if (key.value) storage.set(STORAGE_PREFIX + key.value, visible.value);
   }
-
-  /** 设置某列显隐（固定列强制为显示） */
-  function setVisible(key: string, value: boolean): void {
-    const option = columns.find((column) => column.key === key);
-    if (option?.fixed) {
-      return;
-    }
-    visible.value = { ...visible.value, [key]: value };
-    persist();
+  function setVisible(name: string, value: boolean) {
+    applyVisible({ ...visible.value, [name]: value });
   }
-
-  /** 恢复默认（清掉持久化配置） */
-  function reset(): void {
-    visible.value = defaults();
-    storage.remove(`${STORAGE_PREFIX}${storageKey}`);
+  function reset() {
+    visible.value = normalize();
+    if (key.value) storage.remove(STORAGE_PREFIX + key.value);
   }
-
-  /**
-   * 整体替换可见性（供列设置组件的 `v-model` 使用）。
-   * 会再过滤一遍固定列：组件已禁用勾选，这里兜住"别处传进来的脏数据"。
-   */
-  function applyVisible(value: Record<string, boolean>): void {
-    const next = { ...value };
-    columns.forEach((column) => {
-      if (column.fixed) {
-        next[column.key] = true;
-      }
-    });
-    visible.value = next;
-    persist();
-  }
-
-  return { columns, visible, isVisible, setVisible, applyVisible, reset };
+  return {
+    get columns() {
+      return columns.value;
+    },
+    visible,
+    isVisible,
+    setVisible,
+    applyVisible,
+    reset,
+  };
 }

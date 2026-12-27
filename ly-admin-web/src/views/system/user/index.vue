@@ -27,7 +27,7 @@ import type { DeptNode, RoleBrief, UserDetail } from '@/types/api';
 import DictSelect from '@/components/DictSelect/index.vue';
 import DeptSelect from '@/components/DeptSelect/index.vue';
 import TablePage from '@/components/TablePage/index.vue';
-import ColumnSettings from '@/components/ColumnSettings/index.vue';
+import TableToolbar from '@/components/TableToolbar/index.vue';
 import UserForm from './components/UserForm.vue';
 import AssignRoleDialog from './components/AssignRoleDialog.vue';
 import UserPermissionDrawer from './components/UserPermissionDrawer.vue';
@@ -45,7 +45,7 @@ const deptTree = ref<DeptNode[]>([]);
 /** 状态字典（字典管理 → 通用状态 sys_common_status），驱动状态筛选与提示文案 */
 const { statusLabel } = useStatusDict();
 
-const { loading, list, total, query, search, reset, getList, changePage, changePageSize } = useTable(
+const { loading, list, total, query, search, reset, getList, refresh, changePage, changePageSize } = useTable(
   (p) =>
     getUserListApi({
       page: p.page,
@@ -260,7 +260,14 @@ onMounted(() => {
       </template>
 
       <template #toolbar>
-        <div class="flex flex-wrap items-center gap-2">
+        <TableToolbar
+          :loading="loading"
+          :columns="columnOptions"
+          :model-value="columnVisible"
+          @refresh="refresh"
+          @update:model-value="applyColumns"
+          @reset="resetColumns"
+        >
           <el-button v-permission="'system:user:add'" plain @click="handleImport">
             <template #icon><i class="bi bi-upload" /></template>
             批量导入
@@ -279,13 +286,7 @@ onMounted(() => {
             <template #icon><i class="bi bi-plus" /></template>
             新增用户
           </el-button>
-          <ColumnSettings
-            :columns="columnOptions"
-            :model-value="columnVisible"
-            @update:model-value="applyColumns"
-            @reset="resetColumns"
-          />
-        </div>
+        </TableToolbar>
       </template>
 
       <el-table-column type="selection" width="48" align="center" :selectable="selectableUser" />

@@ -19,13 +19,13 @@ function handleReset(): void {
 
 <template>
   <div class="search-form">
-    <el-form :inline="true" @submit.prevent>
+    <el-form :inline="true" @submit.prevent="handleSearch">
       <div class="search-fields flex flex-wrap items-center gap-x-2">
         <slot />
         <!-- 高级筛选（如时间范围）：直接常显，不提供折叠 -->
         <slot name="advanced" />
         <el-form-item class="search-buttons">
-          <el-button type="primary" @click="handleSearch">
+          <el-button type="primary" native-type="submit">
             <template #icon><i class="bi bi-search" /></template>查询</el-button
           >
           <el-button @click="handleReset">
