@@ -31,6 +31,7 @@
 - [关于本项目](#关于本项目)
 - [在线预览](#在线预览)
 - [界面预览](#界面预览)
+- [前端组件库](#前端组件库)
 - [功能特性](#功能特性)
 - [技术栈](#技术栈)
 - [目录结构](#目录结构)
@@ -89,6 +90,21 @@ LYAdmin 面向企业内部运营 / 管理场景，提供一套可直接二次开
 | -------------------------------------------- | ------------------------------------- |
 | ![代码生成](./screenshot/code-generator.png) | ![个人中心](./screenshot/profile.png) |
 
+## 前端组件库
+
+登录后打开侧栏的 **组件库**。内置 24 个示例，支持按组件名和中文场景搜索、在线操作、复制当前 Vue 源码和查看接口说明。通过 `/gallery?demo=ProTable` 可直接打开设备台账示例。示例使用本地模拟数据，附件预览与导入演示不会写入业务库。
+
+![组件库与设备台账示例](./screenshot/component-gallery.png)
+
+| 开发场景                         | 参考实现                                                                                                                                                                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 新建筛选、分页、列设置和编辑页面 | [配置式表格](./ly-admin-web/src/gallery/examples/ProTableExample.vue)、[自由布局列表](./ly-admin-web/src/gallery/examples/TablePageExample.vue)                                                                                                                                            |
+| 表单校验与提交、弹窗和抽屉       | [配置式表单](./ly-admin-web/src/gallery/examples/ProFormExample.vue)、[编辑容器](./ly-admin-web/src/gallery/examples/FormDialogExample.vue)                                                                                                                                                |
+| 用户、岗位、角色、字典及跨页选择 | [用户与组织](./ly-admin-web/src/gallery/examples/UserSelectExample.vue)、[字典控件](./ly-admin-web/src/gallery/examples/DictSelectExample.vue)、[跨页选择](./ly-admin-web/src/gallery/examples/TableSelectExample.vue)                                                                     |
+| 附件预览、导入反馈、权限和日志   | [上传](./ly-admin-web/src/gallery/examples/FileUploadExample.vue)、[导入](./ly-admin-web/src/gallery/examples/ImportDialogExample.vue)、[操作按钮](./ly-admin-web/src/gallery/examples/PermissionButtonExample.vue)、[变更对比](./ly-admin-web/src/gallery/examples/DiffViewerExample.vue) |
+
+[查看手机效果](./screenshot/component-gallery-mobile.png) · [阅读组件开发指南](./knowledge/前端开发规范/20-业务组件封装.md) · [浏览全部示例](./ly-admin-web/src/gallery/examples/)
+
 ## 功能特性
 
 | 模块            | 能力                                                                                                                                                                                                                                                                                                                              |
@@ -104,6 +120,7 @@ LYAdmin 面向企业内部运营 / 管理场景，提供一套可直接二次开
 | 日志管理        | 登录日志 / 操作日志 / HTTP 访问日志；条件筛选 + 导出 + 单条 / 多选删除；自动归档 + 按保留天数与条数清理、磁盘日志分片与总容量限制；敏感接口仅采集元数据；traceId 全链路贯穿（响应头 `X-Request-Id` 回带，HTTP ↔ 操作 ↔ 错误日志同号可对齐）；**异步导出中心**（大数据量导出转后台任务，完成后站内通知领取，文件按保留期自动清理） |
 | 文件管理        | 多文件上传、哈希秒传预检、按扩展名分目录存储、类型 / 大小白名单、列表多条件筛选、下载、删除、静态访问（防盗链 + 图片按需缩放）；**大文件分片上传**（5MB 切片、并发 3、失败重试、暂停 / 恢复、断点续传、合并时流式哈希秒传）与**分片下载**（Range 断点续传 + 进度）                                                                |
 | 代码生成        | 读取数据表结构 → 预览 → 生成前后端 CRUD 骨架（下载 ZIP 或写入项目目录，含 Prisma model 与 NestJS 模块接线）                                                                                                                                                                                                                       |
+| 前端组件库      | 可搜索的组件目录、交互演示、Vue 单文件源码和接口说明，支持配置式和插槽式开发                                                                                                                                                                                                                                                      |
 | 接口文档        | `GET /api/docs` 扫描控制器自动生成接口清单（方法 / 路径 / 权限码 / 说明）；前端「接口文档」页按模块检索浏览                                                                                                                                                                                                                       |
 | 通知中心        | 站内通知：导航栏未读数、列表查询、标记已读 / 全部已读、按接收人隔离；**SSE 实时推送**——发布即达，铃铛未读数即时更新（无需等下次进页面）                                                                                                                                                                                           |
 | 在线用户        | 在线会话列表（按 sid 去重，刷新令牌不会翻倍）、设备维度信息（浏览器 / 操作系统 / IP 归属地 / 登录时间 / 在线时长 / 最后活跃）、强制下线（删会话记录，携带该 sid 的令牌立即失效）                                                                                                                                                  |
@@ -175,9 +192,10 @@ ly-admin/
 ly-admin-web/src/
 ├─ api/          # axios 实例(request.ts) + 各模块接口(auth/user/role/menu/dept/dict/config/log/file/gen/dashboard/profile/docs/notice/monitor/tenants/mfa/sse/open/sso/ldap/alert/exportTask/import/ipRule/queue/task)
 ├─ assets/       # 静态资源
-├─ components/   # 通用组件：BasicDialog / ColumnSettings / ErrorPage / IconPicker / MenuTree / Pagination / SearchForm / VditorEditor
+├─ components/   # 表格、表单、选择器、附件、权限操作、图表与反馈组件
 ├─ directives/   # v-permission 按钮权限指令及注册
-├─ composables/  # 组合式复用逻辑（useTable / useTheme / useResponsiveSize / useDict）
+├─ composables/  # useTable、useFormSubmit、useDict、useChart 等
+├─ gallery/      # 组件目录、示例及按需加载入口（/gallery）
 ├─ layout/       # 主布局（AppMain / Navbar / Sidebar / TagsView）
 ├─ locales/      # 语言包（zh-CN / en-US，key 由 guard:locale 校验）
 ├─ router/       # 路由实例 / 静态路由表 / 全局守卫
@@ -185,7 +203,7 @@ ly-admin-web/src/
 ├─ styles/       # index.css（Tailwind v4 入口 + @theme 令牌）/ element.scss（EP 覆盖）
 ├─ types/        # 全局类型 / 接口 DTO / 路由 meta
 ├─ utils/        # auth / format / permission / validate / echarts(按需注册) / chartTheme(图表配色与约定) / element(命令式 API 桶) 等
-├─ views/        # 页面：home / login / system（user、role、menu、dept、dict、config、notice）/ tenants / monitor（online、server）/ log / files / profile / tool / docs / redirect
+├─ views/        # 页面：home / login / system（user、role、menu、dept、dict、config、notice）/ tenants / monitor（online、server）/ log / files / profile / tool / docs / gallery / redirect
 ├─ App.vue       # 根组件
 └─ main.ts       # 入口：样式引入顺序、注册 Pinia/Router/指令
 ```
@@ -370,15 +388,16 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 
 ### 前端 `ly-admin-web/`
 
-| 命令                    | 说明                                                                                                                                                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run dev`          | Vite 开发服务（:5173）                                                                                                                                                                               |
-| `pnpm run build`        | 类型检查 + 生产构建                                                                                                                                                                                  |
-| `pnpm run build:only`   | 跳过类型检查，直接构建                                                                                                                                                                               |
-| `pnpm run preview`      | 本地预览构建产物                                                                                                                                                                                     |
-| `pnpm run type-check`   | 仅类型检查（`vue-tsc --noEmit`）                                                                                                                                                                     |
-| `pnpm run test`         | vitest 单测（工具函数 + 组件测试：BasicDialog / Pagination / TablePage / SSE）                                                                                                                       |
-| `pnpm run test:e2e:web` | Playwright E2E（桌面 + 390px 移动端布局回归）。前置：后端以 `CAPTCHA_ENABLED=false` 起在 3100，前端 dev 在 5173（Playwright 会自动拉起，已起则复用）；首次需 `pnpm exec playwright install chromium` |
+| 命令                      | 说明                                                                                                                                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run dev`            | Vite 开发服务（:5173）                                                                                                                                                                               |
+| `pnpm run build`          | 类型检查 + 生产构建                                                                                                                                                                                  |
+| `pnpm run build:only`     | 跳过类型检查，直接构建                                                                                                                                                                               |
+| `pnpm run preview`        | 本地预览构建产物                                                                                                                                                                                     |
+| `pnpm run type-check`     | 仅类型检查（`vue-tsc --noEmit`）                                                                                                                                                                     |
+| `pnpm run test`           | Vitest 单元测试，含组件交互、目录与示例源码一致性检查                                                                                                                                                |
+| `pnpm run test:generated` | 用内存样本生成页面和请求模块，执行严格类型检查，无需连接数据库                                                                                                                                       |
+| `pnpm run test:e2e:web`   | Playwright E2E（桌面 + 390px 移动端布局回归）。前置：后端以 `CAPTCHA_ENABLED=false` 起在 3100，前端 dev 在 5173（Playwright 会自动拉起，已起则复用）；首次需 `pnpm exec playwright install chromium` |
 
 ### 后端 `ly-admin-api/`
 
@@ -558,6 +577,8 @@ pnpm run backup:db -- --list      # 查看已有备份
 > 请先阅读 `.agents/skills/ly-admin-dev/SKILL.md`，按需查看它链接的参考文件。给参数管理增加“是否内置”筛选，沿用现有分页和权限，验证筛选、重置和手机布局，说明实际运行的检查。
 
 也可以在根目录运行 `node .agents/skills/ly-admin-dev/scripts/locate.mjs config`，查找对应的控制器、菜单权限和前端调用位置。把 `config` 换成 `--list` 可查看模块名。定位脚本只读本地源码，无需安装依赖或连接数据库。
+
+开发前端时，使用 `node .agents/skills/ly-admin-dev/scripts/locate.mjs --components` 查看组件名，再运行 `node .agents/skills/ly-admin-dev/scripts/locate.mjs --component ProTable` 查找组件实现、示例、引用页面与相关测试。
 
 ## 贡献指南
 
