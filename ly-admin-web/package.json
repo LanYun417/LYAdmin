@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",
+    "test:generated": "node scripts/check-generated-views.mjs",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:e2e:web": "playwright test",

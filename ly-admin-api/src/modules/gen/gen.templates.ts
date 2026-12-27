@@ -292,7 +292,7 @@ function usedDictTypes(columns: GenColumn[]): string[] {
 /**
  * 项目 prettier 的 `printWidth`（见根目录 `.prettierrc.json`）。
  *
- * 生成 `<el-option>` / 具名导入时用它决定写单行还是多行：属性总长随变量名变化，
+ * 生成具名导入时用它决定写单行还是多行：属性总长随变量名变化，
  * 写死任何一种都会有一半情况与 prettier 的换行策略不符，导致生成物通不过 `prettier --check`。
  */
 const PRINT_WIDTH = 120;
@@ -336,28 +336,6 @@ function renderNamedImport(names: string[], from: string, indent = ''): string {
     return oneLine;
   }
   return [`${indent}import {`, ...names.map((name) => `${indent}  ${name},`), `${indent}} from '${from}';`].join('\n');
-}
-
-/**
- * 渲染 `<el-option>`：放得下写单行，超出 `printWidth` 则每个属性独占一行（与 prettier 策略一致）。
- * @param optionsVar 选项变量名
- * @param indent 该元素的缩进
- */
-function renderOption(optionsVar: string, indent: string): string {
-  const attrs = `v-for="item in ${optionsVar}" :key="item.value" :label="item.label" :value="item.value"`;
-  const oneLine = `${indent}<el-option ${attrs} />`;
-  if (oneLine.length <= PRINT_WIDTH) {
-    return oneLine;
-  }
-  const inner = `${indent}  `;
-  return [
-    `${indent}<el-option`,
-    `${inner}v-for="item in ${optionsVar}"`,
-    `${inner}:key="item.value"`,
-    `${inner}:label="item.label"`,
-    `${inner}:value="item.value"`,
-    `${indent}/>`,
-  ].join('\n');
 }
 
 /* ------------------------------ 后端模板：Prisma model ------------------------------ */
@@ -1153,7 +1131,7 @@ function renderFrontendApi(config: GenConfig, columns: GenColumn[]): string {
     `/** ${config.businessName} 记录。 */`,
     `export interface ${cls} {`,
     `  id: number;`,
-    `  [key: string]: unknown;`,
+    ...editableColumns(columns).map((c) => `  ${c.fieldName}: ${dtoTypeOf(c)}${c.isNullable ? ' | null' : ''};`),
     `}`,
     ``,
     ...(isTree
@@ -1200,125 +1178,93 @@ function renderFrontendApi(config: GenConfig, columns: GenColumn[]): string {
 
 /* ------------------------------ 前端模板：页面 ------------------------------ */
 
-/** 渲染前端页面。 */
+/** Vue 模板中的列注释和字典编码只能作为属性文本。 */
+function attrText(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/** 普通列表和树形列表使用同一套查询、表格和表单组件。 */
 function renderFrontendView(config: GenConfig, columns: GenColumn[]): string {
   const cls = toPascal(config.businessName);
   const name = toCamel(config.businessName);
   const perm = `${config.moduleName}:${name}`;
   const editable = editableColumns(columns);
   const parent = treeParentColumn(config, columns);
-  const parentField = parent?.fieldName ?? '';
-  const dictTypes = usedDictTypes(columns);
-  /** 字典类型 → 变量前缀（`article_status` → `articleStatus`；状态字典沿用 useStatusDict 的 `status`） */
-  const dictVar = (dictType: string): string =>
-    dictType === BUILTIN_STATUS_DICT ? 'status' : toCamel(dictType.replace(/[^a-zA-Z0-9]+/g, '_'));
-  const optionsVar = (c: GenColumn): string => `${dictVar(c.dictType)}Options`;
-  const labelVar = (c: GenColumn): string => `${dictVar(c.dictType)}Label`;
-  /** 树形下拉的显示字段：取第一个可编辑的字符串字段（排除父级字段本身） */
-  const treeLabelField = editable.find((c) => c.tsType === 'string' && c.fieldName !== parentField)?.fieldName || 'id';
-  const commentOf = (c: GenColumn): string => c.columnComment || c.columnName;
+  const parentField = parent?.fieldName;
+  const filters = queryColumns(columns, parentField ? [parentField] : []);
+  const visible = editable.filter((c) => c.fieldName !== parentField).slice(0, 8);
+  const treeLabel = editable.find((c) => c.tsType === 'string' && c.fieldName !== parentField)?.fieldName ?? 'id';
+  const label = (c: GenColumn) => attrText(c.columnComment || c.columnName);
+  const isDict = (c: GenColumn) => c.htmlType === 'select' && !!c.dictType && c.fieldName !== parentField;
+  const initial = (c: GenColumn) => {
+    if (c.fieldName === parentField) return '0';
+    if (dtoTypeOf(c) === 'boolean') return 'false';
+    if (dtoTypeOf(c) === 'number' || isDict(c) || toPrismaType(c).scalar === 'DateTime') return 'undefined';
+    return "''";
+  };
 
-  const tableCols = editable
-    // 树形表的层级已由表格缩进表达，再列一个上级 id 是噪音
-    .filter((c) => c.fieldName !== parentField)
-    .slice(0, 8)
-    .map((c) => {
-      // 字典字段必须显示中文标签，直接渲染会看到存储值（1 / 0）
-      if (c.htmlType === 'select') {
-        return [
-          `        <el-table-column label="${commentOf(c)}" min-width="120" show-overflow-tooltip>`,
-          `          <template #default="{ row }">{{ ${labelVar(c)}(row.${c.fieldName}) }}</template>`,
-          `        </el-table-column>`,
-        ].join('\n');
-      }
-      return `        <el-table-column prop="${c.fieldName}" label="${commentOf(c)}" min-width="120" show-overflow-tooltip />`;
-    })
-    .join('\n');
-
-  const formItems = editable
-    .map((c) => {
-      // 树形表的父级字段：用树形下拉选择
-      if (c.fieldName === parentField) {
-        return [
-          `        <el-form-item label="${commentOf(c)}" prop="${c.fieldName}">`,
-          `          <el-tree-select`,
-          `            v-model="form.${c.fieldName}"`,
-          `            :data="parentOptions"`,
-          `            :props="{ label: '${treeLabelField}', children: 'children' }"`,
-          `            node-key="id"`,
-          `            check-strictly`,
-          `            :render-after-expand="false"`,
-          `            placeholder="请选择上级"`,
-          `            style="width: 100%"`,
-          `          />`,
-          `        </el-form-item>`,
-        ].join('\n');
-      }
-      if (c.htmlType === 'select') {
-        return [
-          `        <el-form-item label="${commentOf(c)}" prop="${c.fieldName}">`,
-          `          <el-select v-model="form.${c.fieldName}" placeholder="请选择${commentOf(c)}" style="width: 100%">`,
-          renderOption(optionsVar(c), '            '),
-          `          </el-select>`,
-          `        </el-form-item>`,
-        ].join('\n');
-      }
+  function control(c: GenColumn, search: boolean): string[] {
+    const field = c.fieldName;
+    const bind = `v-model="${search ? 'query' : 'form'}.${field}"`;
+    const clear = search || c.isNullable ? ' clearable' : '';
+    if (field === parentField) {
       return [
-        `        <el-form-item label="${commentOf(c)}" prop="${c.fieldName}">`,
-        `          <el-input v-model="form.${c.fieldName}" placeholder="请输入${commentOf(c)}" />`,
-        `        </el-form-item>`,
-      ].join('\n');
-    })
-    .join('\n');
+        `<el-tree-select`,
+        `  ${bind}`,
+        `  :data="parentOptions"`,
+        `  :props="{ label: '${treeLabel}', children: 'children' }"`,
+        `  node-key="id"`,
+        `  check-strictly`,
+        `  clearable`,
+        `  :render-after-expand="false"`,
+        `  placeholder="留空为顶级"`,
+        `  class="w-full"`,
+        `/>`,
+      ];
+    }
+    if (isDict(c)) {
+      return [`<DictSelect ${bind} dict-type="${attrText(c.dictType)}" value-type="${dtoTypeOf(c)}"${clear} />`];
+    }
+    if (dtoTypeOf(c) === 'boolean') return [`<el-switch ${bind} />`];
+    if (dtoTypeOf(c) === 'number') {
+      const integer = ['Int', 'BigInt'].includes(toPrismaType(c).scalar) ? ' :precision="0"' : '';
+      return [`<el-input-number ${bind} :controls="false"${integer} placeholder="请输入${label(c)}" />`];
+    }
+    if (toPrismaType(c).scalar === 'DateTime') {
+      return [`<el-date-picker ${bind} type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" />`];
+    }
+    return [`<el-input ${bind} placeholder="请输入${label(c)}"${clear}${search ? ' @keyup.enter="search"' : ''} />`];
+  }
 
-  const searchItems = queryColumns(columns, parentField ? [parentField] : [])
-    .map((c) => {
-      if (c.htmlType === 'select') {
-        return [
-          `        <el-form-item label="${commentOf(c)}">`,
-          `          <el-select v-model="query.${c.fieldName}" placeholder="请选择${commentOf(c)}" clearable style="width: 160px">`,
-          renderOption(optionsVar(c), '            '),
-          `          </el-select>`,
-          `        </el-form-item>`,
-        ].join('\n');
-      }
-      return [
-        `        <el-form-item label="${commentOf(c)}">`,
-        `          <el-input v-model="query.${c.fieldName}" placeholder="请输入${commentOf(c)}" clearable />`,
-        `        </el-form-item>`,
-      ].join('\n');
-    })
-    .join('\n');
+  function fieldItem(c: GenColumn, search: boolean): string[] {
+    const indent = search ? '        ' : '      ';
+    const required = !c.isNullable && c.fieldName !== parentField ? ' required' : '';
+    const binding = search ? '' : ` prop="${c.fieldName}"${required}`;
+    return [
+      `${indent}<el-form-item label="${label(c)}"${binding}>`,
+      ...control(c, search).map((line) => `${indent}  ${line}`),
+      `${indent}</el-form-item>`,
+    ];
+  }
 
-  const formInit = editable.map((c) => `  ${c.fieldName}: ${c.tsType === 'number' ? '0' : "''"},`).join('\n');
-  // 查询字段必须先在 reactive 中声明，否则模板绑定 query.xxx 会产生类型错误
-  const queryInit = queryColumns(columns, parentField ? [parentField] : [])
-    .map((c) => `  ${c.fieldName}: '',`)
-    .join('\n');
-
-  // 字典引入与声明：状态类走项目封装的 useStatusDict（值为数字，与库中一致），其余走 useDict
-  const usesStatusDict = dictTypes.includes(BUILTIN_STATUS_DICT);
-  const usesCustomDict = dictTypes.some((t) => t !== BUILTIN_STATUS_DICT);
-  const dictImportLines =
-    dictTypes.length > 0
-      ? [
-          `import { ${[...(usesStatusDict ? ['useStatusDict'] : []), ...(usesCustomDict ? ['useDict'] : [])].sort().join(', ')} } from '@/composables/useDict';`,
-        ]
-      : [];
-  const dictDecls = dictTypes.map((dictType) =>
-    dictType === BUILTIN_STATUS_DICT
-      ? `const { statusOptions, statusLabel } = useStatusDict();`
-      : `const { options: ${dictVar(dictType)}Options, labelOf: ${dictVar(dictType)}Label } = useDict('${dictType}');`,
-  );
-
+  const rowType = parent ? `${cls}TreeNode` : cls;
+  const defaults = filters.map((c) => `  ${c.fieldName}: undefined as ${dtoTypeOf(c)} | undefined,`);
+  const queryLines = filters.map((c) => {
+    const field = c.fieldName;
+    return `      ${field}: p.${field}${dtoTypeOf(c) === 'string' ? '?.trim() || undefined' : ''},`;
+  });
   return [
     `<script setup lang="ts">`,
-    `/**`,
-    ` * ${config.businessName} 列表页（由代码生成器生成）。`,
-    ` */`,
-    `import { ${parent ? 'computed, ' : ''}onMounted, reactive, ref } from 'vue';`,
-    `import { ElMessage, ElMessageBox, type FormInstance } from 'element-plus';`,
-    ...dictImportLines,
+    `/** ${config.businessName} 列表页（由代码生成器生成）。 */`,
+    `import { ${parent ? 'computed, ' : ''}ref } from 'vue';`,
+    `import { ElMessage } from '@/utils/element';`,
+    `import { useTable } from '@/composables/useTable';`,
+    `import { useWideActionColumn } from '@/composables/useWideActionColumn';`,
+    `import TablePage from '@/components/TablePage/index.vue';`,
+    `import FormDialog from '@/components/FormDialog/index.vue';`,
+    `import ConfirmButton from '@/components/ConfirmButton/index.vue';`,
+    ...(editable.some(isDict) ? [`import DictSelect from '@/components/DictSelect/index.vue';`] : []),
+    ...(visible.some(isDict) ? [`import DictTag from '@/components/DictTag/index.vue';`] : []),
     renderNamedImport(
       [
         `create${cls}`,
@@ -1326,145 +1272,141 @@ function renderFrontendView(config: GenConfig, columns: GenColumn[]): string {
         `get${cls}List`,
         `update${cls}`,
         `type ${cls}`,
-        ...(parent ? [`type ${cls}TreeNode`] : []),
+        ...(parent ? [`type ${rowType}`] : []),
       ],
       `@/api/${name}`,
     ),
-    ``,
-    ...(parent
-      ? [`const list = ref<${cls}TreeNode[]>([]);`, `const loading = ref(false);`]
-      : [`const list = ref<${cls}[]>([]);`, `const loading = ref(false);`, `const total = ref(0);`]),
+    '',
+    `defineOptions({ name: '${toPascal(config.moduleName)}${cls}' });`,
+    '',
+    `const actionFixed = useWideActionColumn();`,
+    `const filters = {`,
+    ...defaults,
+    `};`,
+    `const { loading, list,${parent ? '' : ' total,'} query, search, reset, refresh${parent ? '' : ', changePage, changePageSize'} } = useTable(`,
+    `  (${parent && !filters.length ? '' : 'p'}) =>`,
+    `    get${cls}List({`,
+    ...(parent ? [] : ['      page: p.page,', '      pageSize: p.pageSize,']),
+    ...queryLines,
+    `    }),`,
+    `  filters,`,
+    `);`,
+    '',
     `const dialogVisible = ref(false);`,
-    `const editingId = ref<number | null>(null);`,
-    `const formRef = ref<FormInstance>();`,
-    ``,
-    `const query = reactive({`,
-    ...(parent ? [] : [`  page: 1,`, `  pageSize: 10,`]),
-    queryInit || `  // 无可用查询字段`,
-    `});`,
-    `const form = reactive({`,
-    formInit || `  // 无可用字段`,
-    `});`,
-    ``,
-    ...(dictDecls.length > 0 ? [`/** 字典选项与取值标签。 */`, ...dictDecls, ``] : []),
+    `const editingId = ref<number>();`,
+    `const form = ref(initialForm());`,
+    '',
+    `/** 只读写可编辑字段，避免把主键、时间戳和子节点带入请求。 */`,
+    `function initialForm(${editable.length ? `row?: ${cls}` : ''}) {`,
+    `  return {`,
+    ...editable.map((c) => `    ${c.fieldName}: row?.${c.fieldName} ?? ${initial(c)},`),
+    `  };`,
+    `}`,
+    '',
     ...(parent
       ? [
-          `/** 上级候选：整棵树剔除自身及其后代，避免把自己挂到自己下面。 */`,
-          `function filterSelf(nodes: ${cls}TreeNode[], selfId: number | null): ${cls}TreeNode[] {`,
+          `/** 编辑时剔除自身和后代。 */`,
+          `function filterSelf(nodes: ${rowType}[], selfId: number | undefined): ${rowType}[] {`,
           `  return nodes`,
           `    .filter((node) => node.id !== selfId)`,
           `    .map((node) => ({ ...node, children: node.children ? filterSelf(node.children, selfId) : [] }));`,
           `}`,
-          ``,
-          `/** 可选的上级节点（编辑时需排除自身及其子树）。 */`,
+          '',
           `const parentOptions = computed(() => filterSelf(list.value, editingId.value));`,
-          ``,
+          '',
         ]
       : []),
-    `/** 加载列表。 */`,
-    `async function loadList() {`,
-    `  loading.value = true;`,
-    `  try {`,
-    ...(parent
-      ? [`    // 树形表返回整棵树，无分页`, `    list.value = await get${cls}List(query);`]
-      : [`    const res = await get${cls}List(query);`, `    list.value = res.list;`, `    total.value = res.total;`]),
-    `  } finally {`,
-    `    loading.value = false;`,
-    `  }`,
-    `}`,
-    ``,
-    `/** 打开新增。 */`,
-    `function handleAdd() {`,
-    `  editingId.value = null;`,
+    `function openForm(row?: ${cls}) {`,
+    `  editingId.value = row?.id;`,
+    `  form.value = initialForm(${editable.length ? 'row' : ''});`,
     `  dialogVisible.value = true;`,
     `}`,
-    ``,
-    `/** 打开编辑。 */`,
-    `function handleEdit(row: ${cls}) {`,
-    `  editingId.value = row.id;`,
-    `  Object.assign(form, row);`,
-    `  dialogVisible.value = true;`,
-    `}`,
-    ``,
-    `/** 提交表单。 */`,
+    '',
     `async function handleSubmit() {`,
-    `  await formRef.value?.validate();`,
-    `  if (editingId.value) {`,
-    `    await update${cls}(editingId.value, form);`,
+    `  const data = { ...form.value${parentField ? `, ${parentField}: form.value.${parentField} ?? 0` : ''} };`,
+    `  if (editingId.value !== undefined) {`,
+    `    await update${cls}(editingId.value, data);`,
     `    ElMessage.success('修改成功');`,
+    `    refresh();`,
     `  } else {`,
-    `    await create${cls}(form);`,
+    `    await create${cls}(data);`,
     `    ElMessage.success('新增成功');`,
+    `    search();`,
     `  }`,
-    `  dialogVisible.value = false;`,
-    `  loadList();`,
     `}`,
-    ``,
-    `/** 删除。 */`,
-    `async function handleDelete(row: ${cls}) {`,
-    `  await ElMessageBox.confirm('确定删除该记录吗？', '删除确认', { type: 'warning' });`,
-    `  await delete${cls}(row.id);`,
+    '',
+    `async function handleDelete(id: number) {`,
+    `  await delete${cls}(id);`,
     `  ElMessage.success('删除成功');`,
-    `  loadList();`,
+    `  refresh();`,
     `}`,
-    ``,
-    `onMounted(loadList);`,
     `</script>`,
-    ``,
+    '',
     `<template>`,
     `  <div>`,
-    `    <el-card shadow="never" class="mb-3">`,
-    `      <el-form :model="query" inline>`,
-    searchItems || `        <!-- 无可用查询条件 -->`,
-    `        <el-form-item>`,
-    `          <el-button type="primary" @click="loadList">`,
-    `            <template #icon><i class="bi bi-search" /></template>`,
-    `            查询`,
-    `          </el-button>`,
-    `        </el-form-item>`,
-    `      </el-form>`,
-    `    </el-card>`,
-    ``,
-    `    <el-card shadow="never">`,
-    `      <div class="flex items-center justify-between mb-3">`,
-    `        <span class="table-title">${config.businessName} 列表</span>`,
-    `        <el-button v-permission="'${perm}:add'" type="primary" @click="handleAdd">`,
+    `    <TablePage`,
+    ...(parent
+      ? [`      :show-pagination="false"`, `      :tree-props="{ children: 'children' }"`, `      default-expand-all`]
+      : [
+          `      v-model:current-page="query.page"`,
+          `      v-model:page-size="query.pageSize"`,
+          `      :total="total"`,
+          `      @size-change="changePageSize"`,
+          `      @current-change="changePage"`,
+        ]),
+    `      title="${config.businessName} 列表"`,
+    `      row-key="id"`,
+    `      :loading="loading"`,
+    `      :data="list"`,
+    `      @search="search"`,
+    `      @reset="reset"`,
+    `    >`,
+    ...(filters.length
+      ? [`      <template #filter>`, ...filters.flatMap((c) => fieldItem(c, true)), `      </template>`, '']
+      : []),
+    `      <template #toolbar>`,
+    `        <el-button v-permission="'${perm}:add'" type="primary" @click="openForm()">`,
     `          <template #icon><i class="bi bi-plus" /></template>`,
     `          新增`,
     `        </el-button>`,
-    `      </div>`,
-    ``,
-    parent
-      ? `      <el-table v-loading="loading" :data="list" row-key="id" :tree-props="{ children: 'children' }" default-expand-all>`
-      : `      <el-table v-loading="loading" :data="list">`,
-    tableCols || `        <el-table-column prop="id" label="ID" width="80" />`,
-    `        <el-table-column label="操作" width="160" fixed="right">`,
-    `          <template #default="{ row }">`,
-    `            <el-button v-permission="'${perm}:edit'" type="primary" link @click="handleEdit(row as ${cls})">`,
-    `              <template #icon><i class="bi bi-pencil-square" /></template>`,
-    `              编辑`,
-    `            </el-button>`,
-    `            <el-button v-permission="'${perm}:remove'" type="danger" link @click="handleDelete(row as ${cls})">`,
-    `              <template #icon><i class="bi bi-trash" /></template>`,
-    `              删除`,
-    `            </el-button>`,
-    `          </template>`,
-    `        </el-table-column>`,
-    `      </el-table>`,
-    `    </el-card>`,
-    ``,
-    `    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑' : '新增'" width="520">`,
-    `      <el-form ref="formRef" :model="form" label-width="100px">`,
-    formItems,
-    `      </el-form>`,
-    `      <template #footer>`,
-    `        <el-button @click="dialogVisible = false">取消</el-button>`,
-    `        <el-button type="primary" @click="handleSubmit">确定</el-button>`,
     `      </template>`,
-    `    </el-dialog>`,
+    '',
+    ...(visible.length
+      ? visible.flatMap((c) => {
+          if (isDict(c)) {
+            return [
+              `      <el-table-column label="${label(c)}" min-width="120">`,
+              `        <template #default="{ row }">`,
+              `          <DictTag dict-type="${attrText(c.dictType)}" :value="row.${c.fieldName}" />`,
+              `        </template>`,
+              `      </el-table-column>`,
+            ];
+          }
+          return [
+            `      <el-table-column prop="${c.fieldName}" label="${label(c)}" min-width="120" show-overflow-tooltip />`,
+          ];
+        })
+      : ['      <el-table-column prop="id" label="ID" width="80" />']),
+    `      <el-table-column label="操作" width="160" :fixed="actionFixed">`,
+    `        <template #default="{ row }">`,
+    `          <el-button v-permission="'${perm}:edit'" type="primary" link @click="openForm(row as ${cls})">编辑</el-button>`,
+    `          <ConfirmButton v-permission="'${perm}:remove'" :on-confirm="() => handleDelete(row.id)" />`,
+    `        </template>`,
+    `      </el-table-column>`,
+    `    </TablePage>`,
+    '',
+    `    <FormDialog`,
+    `      v-model="dialogVisible"`,
+    `      :title="editingId !== undefined ? '编辑' : '新增'"`,
+    `      :form="form"`,
+    `      :on-confirm="handleSubmit"`,
+    `      label-width="100px"`,
+    `    >`,
+    ...editable.flatMap((c) => fieldItem(c, false)),
+    `    </FormDialog>`,
     `  </div>`,
     `</template>`,
-    ``,
+    '',
   ].join('\n');
 }
 

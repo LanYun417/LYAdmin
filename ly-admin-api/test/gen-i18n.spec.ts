@@ -58,6 +58,45 @@ describe('generateFiles 增强产物', () => {
     },
   ] as unknown as GenColumn[];
 
+  it('分页页使用统一列表、表单和权限，编辑字段不会污染下一次新增', () => {
+    const files = generateFiles(config, columns, '文章表');
+    const page = files.find((f) => f.path.endsWith('index.vue'))!.content;
+    const api = files.find((f) => f.path.endsWith('/article.ts'))!.content;
+    expect(page).toContain('useTable(');
+    expect(page).toContain('<TablePage');
+    expect(page).toContain('v-model:current-page="query.page"');
+    expect(page).toContain('@size-change="changePageSize"');
+    expect(page).toContain('@current-change="changePage"');
+    expect(page).toContain('<FormDialog');
+    expect(page).toContain(':on-confirm="handleSubmit"');
+    expect(page).toContain('form.value = initialForm(row)');
+    expect(page).not.toContain('Object.assign(form, row)');
+    expect(page).not.toContain('id: row?.id');
+    expect(page).toContain('dict-type="sys_article_status" value-type="number"');
+    expect(page).toContain('<DictTag');
+    expect(api).toContain('status: number;');
+    expect(page).toContain('<ConfirmButton');
+    expect(page).toContain('content:article:remove');
+    expect(page).not.toMatch(/<el-dialog|<el-table |from 'element-plus'/);
+  });
+
+  it('树形表使用树数据，查询不带分页参数，编辑排除自身及后代', () => {
+    const parent = {
+      ...columns[2],
+      columnName: 'parent_id',
+      fieldName: 'parentId',
+      htmlType: 'treeSelect' as const,
+      dictType: '',
+    };
+    const files = generateFiles({ ...config, isTree: true }, [...columns, parent], '文章表');
+    const page = files.find((f) => f.path.endsWith('index.vue'))!.content;
+    expect(page).toContain(':show-pagination="false"');
+    expect(page).toContain('row-key="id"');
+    expect(page).toContain('filterSelf(list.value, editingId.value)');
+    expect(page).toContain('parentId: form.value.parentId ?? 0');
+    expect(page).not.toMatch(/p\.page|pageSize|changePage|p\.parentId/);
+  });
+
   it('附带 i18n 片段（key 含 title 与各可编辑字段）', () => {
     const files = generateFiles(config, columns, '文章表');
     const snippet = files.find((file) => file.path === 'frontend/i18n/locale.snippet.ts');
