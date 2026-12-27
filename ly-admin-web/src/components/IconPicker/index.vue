@@ -18,7 +18,9 @@ function select(value: string) {
       <el-input :model-value="model" placeholder="点击选择图标" readonly>
         <template #prefix><i v-if="model" :class="'bi bi-' + model" /></template>
         <template v-if="model" #suffix>
-          <button aria-label="清空图标" type="button" @click.stop="select('')"><i class="bi bi-x-circle" /></button>
+          <button class="cursor-pointer bg-transparent" aria-label="清空图标" type="button" @click.stop="select('')">
+            <i class="bi bi-x-circle" />
+          </button>
         </template>
       </el-input>
     </template>

@@ -125,7 +125,8 @@ defineExpose({ query, list, total, loading, error, reload: getList, refresh, sea
 </template>
 <style scoped>
 .pro-table-filter {
-  width: min(190px, 100%);
+  width: 190px;
+  max-width: 100%;
 }
 
 .pro-table-filter :deep(:is(.el-input-number, .el-date-editor, .el-select)) {

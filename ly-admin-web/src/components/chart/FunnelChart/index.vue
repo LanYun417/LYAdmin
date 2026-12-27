@@ -25,6 +25,7 @@ function buildOption(): EChartsOption {
   return {
     tooltip: {
       trigger: 'item',
+      renderMode: 'richText',
       backgroundColor: palette.tooltipBg,
       borderColor: palette.tooltipBorder,
       textStyle: { color: palette.tooltipText },

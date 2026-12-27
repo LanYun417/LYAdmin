@@ -128,7 +128,10 @@ defineExpose({ tableRef, refreshLayout, measure });
 
     <!-- ②③④ 卡片：撑满剩余高度，内部再切成「头 / 表 / 分页」三段 -->
     <el-card class="table-page__card" shadow="never">
-      <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2">
+      <div
+        v-if="title || $slots.title || $slots.toolbar"
+        class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-y-2"
+      >
         <div class="flex min-w-0 items-center gap-2">
           <slot name="title">
             <span v-if="title" class="text-[15px] font-semibold text-ink">{{ title }}</span>

@@ -73,7 +73,7 @@ function endOfDay(offsetDays: number): Date {
     :end-placeholder="placeholder"
     :shortcuts="rangeShortcuts"
     value-format="YYYY-MM-DDTHH:mm:ss"
-    style="width: 340px"
+    style="width: min(340px, 100%); max-width: 100%"
     v-bind="$attrs"
   />
 </template>

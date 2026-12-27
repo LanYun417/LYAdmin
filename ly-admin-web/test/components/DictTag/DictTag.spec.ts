@@ -43,6 +43,17 @@ describe('DictTag', () => {
     clearDictCache();
   });
 
+  it('本地选项和表单一致处理布尔值，无需读取接口', () => {
+    const tag = mountTag({
+      dictType: 'flag',
+      options: [{ label: '关闭', value: '0' }],
+      valueType: 'boolean',
+      value: false,
+    });
+    expect(tag.text()).toBe('关闭');
+    expect(getDictDataApi).not.toHaveBeenCalled();
+  });
+
   it('有字典：用字典标签渲染，不显示原始值', async () => {
     getDictDataApi.mockResolvedValue([
       { label: '男', value: '1' },

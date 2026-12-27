@@ -82,7 +82,7 @@ function selectIcon(name: string): void {
           :class="
             name === modelValue
               ? 'text-primary border-primary bg-[var(--el-color-primary-light-9)]'
-              : 'hover:text-primary hover:border-primary'
+              : 'bg-transparent hover:text-primary hover:border-primary'
           "
           type="button"
           :title="name"
