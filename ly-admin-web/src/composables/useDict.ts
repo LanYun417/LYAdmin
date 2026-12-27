@@ -15,20 +15,22 @@
  * // <span>{{ labelOf(row.sex) }}</span>
  * ```
  *
- * 注意：字典在「字典管理」页被修改后，请调用 `clearDictCache(dictType)` 使缓存失效。
+ * 字典管理修改后调用 refreshDictCache，登出或切换会话时只调用 clearDictCache。
  */
 
+import { shallowReactive, toValue, type MaybeRefOrGetter } from 'vue';
 import { getDictDataApi } from '@/api/dict';
 import type { DictDataItem } from '@/types/api';
 
 /** 模块级缓存：dictType → 字典数据（同一会话内跨页面/组件复用） */
-const cache = new Map<string, DictDataItem[]>();
+const cache = shallowReactive(new Map<string, DictDataItem[]>());
 
 /** 进行中的请求：同一类型的并发请求合并为一次 */
-const inflight = new Map<string, Promise<DictDataItem[]>>();
+const inflight = shallowReactive(new Map<string, Promise<DictDataItem[]>>());
 
 /** 拉取字典（命中缓存直接返回；并发合并；异常时回退空数组，不阻断页面） */
 async function loadDict(dictType: string): Promise<DictDataItem[]> {
+  if (!dictType) return [];
   const cached = cache.get(dictType);
   if (cached) {
     return cached;
@@ -65,6 +67,13 @@ export function clearDictCache(dictType?: string): void {
   }
 }
 
+/** 修改字典后更新本会话已经使用的选项。清理会话时不要重新请求。 */
+export function refreshDictCache(dictType?: string): void {
+  const types = dictType ? [dictType] : new Set([...cache.keys(), ...inflight.keys()]);
+  clearDictCache(dictType);
+  for (const type of types) void loadDict(type);
+}
+
 /** useDict 返回值。 */
 export interface UseDictResult {
   /** 字典项（标签 + 值），可直接用于 el-select */
@@ -81,18 +90,23 @@ export interface UseDictResult {
  * 使用字典。
  * @param dictType 字典类型编码
  */
-export function useDict(dictType: string): UseDictResult {
-  const options = ref<DictDataItem[]>(cache.get(dictType) ?? []);
-  const loading = ref(false);
+export function useDict(source: MaybeRefOrGetter<string>): UseDictResult {
+  const key = computed(() => toValue(source).trim());
+  // 直接读取当前字典，切换类型或登出时不保留组件内的旧数据副本。
+  const options = computed(() => cache.get(key.value) ?? []);
+  const loading = computed(() => inflight.has(key.value));
+  watch(
+    key,
+    (type) => {
+      void loadDict(type);
+    },
+    { immediate: true },
+  );
 
   async function reload(): Promise<void> {
-    loading.value = true;
-    try {
-      clearDictCache(dictType);
-      options.value = await loadDict(dictType);
-    } finally {
-      loading.value = false;
-    }
+    if (!key.value) return;
+    clearDictCache(key.value);
+    await loadDict(key.value);
   }
 
   /** 值 → 标签 */
@@ -101,11 +115,6 @@ export function useDict(dictType: string): UseDictResult {
     const hit = options.value.find((item) => item.value === key);
     return hit ? hit.label : key;
   }
-
-  // 首次使用即异步拉取（命中缓存时同步返回，不产生请求）
-  void loadDict(dictType).then((list) => {
-    options.value = list;
-  });
 
   return { options, loading, labelOf, reload };
 }
@@ -129,6 +138,10 @@ const STATUS_DICT_TYPE = 'sys_common_status';
  */
 export function useStatusDict(): UseStatusDictResult {
   const { options, labelOf } = useDict(STATUS_DICT_TYPE);
-  const statusOptions = computed(() => options.value.map((item) => ({ label: item.label, value: Number(item.value) })));
+  const statusOptions = computed(() =>
+    options.value
+      .filter((item) => item.value.trim() !== '' && Number.isFinite(Number(item.value)))
+      .map((item) => ({ label: item.label, value: Number(item.value) })),
+  );
   return { statusOptions, statusLabel: labelOf };
 }

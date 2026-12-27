@@ -4,7 +4,7 @@
 import { ElMessage } from '@/utils/element';
 import type { FormRules } from 'element-plus';
 import { createDictTypeApi, updateDictTypeApi } from '@/api/dict';
-import { clearDictCache, useStatusDict } from '@/composables/useDict';
+import { refreshDictCache, useStatusDict } from '@/composables/useDict';
 import FormDialog from '@/components/FormDialog/index.vue';
 import type { DictType, DictTypeUpsert } from '@/types/api';
 
@@ -90,7 +90,7 @@ async function handleSubmit(): Promise<void> {
     ElMessage.success('新增成功');
   }
   // 类型的启停会直接影响业务取数结果，清空字典缓存
-  clearDictCache();
+  refreshDictCache();
   emit('success');
 }
 </script>

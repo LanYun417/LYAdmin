@@ -24,6 +24,8 @@ import { PASSWORD_MESSAGE, PASSWORD_REGEX } from '@/utils/validate';
 import { useUserStore } from '@/store/modules/user';
 import { useAppStore } from '@/store/modules/app';
 import type { DeptNode, RoleBrief, UserDetail } from '@/types/api';
+import DictSelect from '@/components/DictSelect/index.vue';
+import DeptSelect from '@/components/DeptSelect/index.vue';
 import TablePage from '@/components/TablePage/index.vue';
 import ColumnSettings from '@/components/ColumnSettings/index.vue';
 import UserForm from './components/UserForm.vue';
@@ -41,7 +43,7 @@ const roleOptions = ref<RoleBrief[]>([]);
 const deptTree = ref<DeptNode[]>([]);
 
 /** 状态字典（字典管理 → 通用状态 sys_common_status），驱动状态筛选与提示文案 */
-const { statusOptions, statusLabel } = useStatusDict();
+const { statusLabel } = useStatusDict();
 
 const { loading, list, total, query, search, reset, getList, changePage, changePageSize } = useTable(
   (p) =>
@@ -244,22 +246,16 @@ onMounted(() => {
           <el-input v-model="query.username" placeholder="请输入用户名" clearable @keyup.enter="search" />
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="query.status" placeholder="全部" clearable style="width: 140px">
-            <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="部门">
-          <el-tree-select
-            v-model="query.deptId"
-            :data="deptTree"
-            :props="{ label: 'deptName', children: 'children' }"
-            node-key="id"
-            check-strictly
-            :render-after-expand="false"
+          <DictSelect
+            v-model="query.status"
+            dict-type="sys_common_status"
             placeholder="全部"
             clearable
-            style="width: 180px"
+            style="width: 140px"
           />
+        </el-form-item>
+        <el-form-item label="部门">
+          <DeptSelect v-model="query.deptId" :data="deptTree" allow-disabled placeholder="全部" style="width: 180px" />
         </el-form-item>
       </template>
 
@@ -434,7 +430,13 @@ onMounted(() => {
     </TablePage>
 
     <UserImportDialog v-model="importVisible" :dept-tree="deptTree" :role-options="roleOptions" @imported="getList" />
-    <UserForm v-model="formVisible" :user-id="editId" :role-options="roleOptions" @success="handleFormSuccess" />
+    <UserForm
+      v-model="formVisible"
+      :dept-tree="deptTree"
+      :user-id="editId"
+      :role-options="roleOptions"
+      @success="handleFormSuccess"
+    />
 
     <AssignRoleDialog
       v-model="assignVisible"

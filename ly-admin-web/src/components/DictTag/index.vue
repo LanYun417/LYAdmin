@@ -46,7 +46,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 /** 仅当传了 dictType 才拉字典（避免给纯着色场景多发一次请求）。 */
-const { labelOf, options } = props.dictType ? useDict(props.dictType) : { labelOf: undefined, options: undefined };
+const { labelOf, options } = useDict(() => props.dictType);
 
 /** 展示文本：字典命中用标签，否则原样显示值（排查未维护字典的依据）。 */
 const text = computed(() => {
@@ -54,7 +54,7 @@ const text = computed(() => {
   if (!raw) {
     return '-';
   }
-  return labelOf ? labelOf(props.value) : raw;
+  return labelOf(props.value);
 });
 
 /** 稳定配色：按字符串哈希取色，保证同一值在任何页面/刷新后颜色一致。 */
@@ -69,10 +69,17 @@ const autoType = computed(() => {
   return AUTO_TYPES[Math.abs(hash) % AUTO_TYPES.length];
 });
 
-const tagType = computed(() => props.type ?? (props.dictType ? autoType.value : 'primary'));
+const tagType = computed(() => {
+  if (props.type) return props.type;
+  if (props.dictType === 'sys_common_status') {
+    if (String(props.value) === '1') return 'success';
+    if (String(props.value) === '0') return 'info';
+  }
+  return props.dictType ? autoType.value : 'primary';
+});
 
 /** 字典尚未加载完成时不闪烁：有值但字典为空时先按原文展示。 */
-const isEmptyDict = computed(() => props.dictType && options && options.value.length === 0);
+const isEmptyDict = computed(() => props.dictType && options.value.length === 0);
 </script>
 
 <template>

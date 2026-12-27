@@ -4,9 +4,11 @@
 import { ElMessage } from '@/utils/element';
 import type { FormRules } from 'element-plus';
 import { createUserApi, getUserDetailApi, updateUserApi } from '@/api/user';
-import { getDeptTreeApi } from '@/api/dept';
+import DeptSelect from '@/components/DeptSelect/index.vue';
+import RoleSelect from '@/components/RoleSelect/index.vue';
+import DictSelect from '@/components/DictSelect/index.vue';
+import DictRadio from '@/components/DictRadio/index.vue';
 import FormDialog from '@/components/FormDialog/index.vue';
-import { useDict, useStatusDict } from '@/composables/useDict';
 import { emailRule, passwordRule, phoneRule, usernameRule } from '@/utils/validate';
 import type { DeptNode, RoleBrief, UserUpsert } from '@/types/api';
 
@@ -19,6 +21,7 @@ const props = defineProps<{
   userId?: number;
   /** 可选角色 */
   roleOptions: RoleBrief[];
+  deptTree: DeptNode[];
 }>();
 
 const emit = defineEmits<{
@@ -26,7 +29,8 @@ const emit = defineEmits<{
   (e: 'success'): void;
 }>();
 
-const deptTree = ref<DeptNode[]>([]);
+const loadingDetail = ref(false);
+const loadFailed = ref(false);
 
 /**
  * 表单内部数据模型。
@@ -59,12 +63,6 @@ const isEdit = ref(false);
 /** 是否正在编辑超级管理员（编辑超管时禁止改状态，与后端双重校验） */
 const editingSuperAdmin = ref(false);
 
-/** 性别下拉：数据来自字典管理中的「用户性别」（sys_user_sex），不再硬编码选项 */
-const { options: genderOptions } = useDict('sys_user_sex');
-
-/** 状态选项：数据来自字典管理中的「通用状态」（sys_common_status） */
-const { statusOptions } = useStatusDict();
-
 const rules: FormRules = {
   username: [{ required: true, message: '请输入账号', trigger: 'blur' }, usernameRule],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }, passwordRule],
@@ -77,7 +75,7 @@ const rules: FormRules = {
  * 是否展示「部门」字段：与部门表单保持一致的交互 —— 无部门可选时不展示该项，
  * 此时用户即为「未分配」状态。
  */
-const showDeptField = computed<boolean>(() => deptTree.value.length > 0);
+const showDeptField = computed<boolean>(() => props.deptTree.length > 0);
 
 /** 重置表单（校验残留由 FormDialog 在打开时统一清理） */
 function resetForm(): void {
@@ -86,8 +84,9 @@ function resetForm(): void {
 }
 
 /** 加载用户详情 */
-async function loadDetail(id: number): Promise<void> {
+async function loadDetail(id: number, active: () => boolean): Promise<void> {
   const detail = await getUserDetailApi(id);
+  if (!active()) return;
   Object.assign(form, {
     username: detail.username,
     password: '',
@@ -106,18 +105,27 @@ async function loadDetail(id: number): Promise<void> {
 }
 
 watch(
-  () => props.modelValue,
-  async (visible) => {
-    if (!visible) {
-      return;
-    }
+  [() => props.modelValue, () => props.userId],
+  async ([visible, id], _, onCleanup) => {
+    if (!visible) return;
     resetForm();
-    isEdit.value = Boolean(props.userId);
-    deptTree.value = (await getDeptTreeApi()) ?? [];
-    if (props.userId) {
-      await loadDetail(props.userId);
+    isEdit.value = id !== undefined;
+    loadingDetail.value = isEdit.value;
+    loadFailed.value = false;
+    if (id === undefined) return;
+    let active = true;
+    onCleanup(() => {
+      active = false;
+    });
+    try {
+      await loadDetail(id, () => active);
+    } catch {
+      if (active) loadFailed.value = true;
+    } finally {
+      if (active) loadingDetail.value = false;
     }
   },
+  { immediate: true },
 );
 
 /**
@@ -148,8 +156,11 @@ async function handleSubmit(): Promise<void> {
     :form="form"
     :rules="rules"
     :on-confirm="handleSubmit"
+    :confirm-disabled="loadingDetail || loadFailed"
+    :disabled="loadingDetail || loadFailed"
     @update:model-value="emit('update:modelValue', $event)"
   >
+    <el-alert v-if="loadFailed" type="error" title="用户详情加载失败，请关闭后重新打开" :closable="false" />
     <!-- 编辑时账号只读，姓名导入的账号无需套用手动新增的规则。 -->
     <el-form-item label="账号" :prop="isEdit ? undefined : 'username'">
       <el-input v-model="form.username" :disabled="isEdit" placeholder="请输入账号" />
@@ -167,38 +178,16 @@ async function handleSubmit(): Promise<void> {
       <el-input v-model="form.phone" placeholder="请输入手机号" />
     </el-form-item>
     <el-form-item label="性别">
-      <el-select v-model="form.gender" placeholder="请选择性别" clearable style="width: 100%">
-        <el-option v-for="item in genderOptions" :key="item.value" :label="item.label" :value="item.value" />
-      </el-select>
+      <DictSelect v-model="form.gender" dict-type="sys_user_sex" placeholder="请选择性别" clearable />
     </el-form-item>
     <el-form-item v-if="showDeptField" label="部门 / 岗位">
-      <el-tree-select
-        v-model="form.deptId"
-        :data="deptTree"
-        :props="{ label: 'deptName', children: 'children' }"
-        node-key="id"
-        check-strictly
-        :render-after-expand="false"
-        clearable
-        placeholder="未分配"
-        style="width: 100%"
-      />
+      <DeptSelect v-model="form.deptId" :data="deptTree" placeholder="未分配" />
     </el-form-item>
     <el-form-item label="角色">
-      <el-select v-model="form.roleIds" multiple placeholder="请选择角色" style="width: 100%">
-        <el-option
-          v-for="role in roleOptions"
-          :key="role.id"
-          :disabled="role.roleCode === 'tenant_admin'"
-          :label="role.roleName"
-          :value="role.id"
-        />
-      </el-select>
+      <RoleSelect v-model="form.roleIds" :options="roleOptions" multiple />
     </el-form-item>
     <el-form-item label="状态">
-      <el-radio-group v-model="form.status" :disabled="editingSuperAdmin">
-        <el-radio v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</el-radio>
-      </el-radio-group>
+      <DictRadio v-model="form.status" dict-type="sys_common_status" :disabled="editingSuperAdmin" />
       <span v-if="editingSuperAdmin" class="ml-2 text-[12px] text-muted">超级管理员不可禁用</span>
     </el-form-item>
     <el-form-item label="设备上限">

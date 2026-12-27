@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import UserListImport from '@/views/system/user/components/UserListImport.vue';
 
 const { submit, validate } = vi.hoisted(() => ({ submit: vi.fn(), validate: vi.fn() }));
+// 组件接收页面提供的候选项，不应重复加载。
+vi.mock('@/api/dept', () => ({ getDeptTreeApi: vi.fn() }));
+vi.mock('@/api/role', () => ({ getAllRolesApi: vi.fn() }));
 vi.mock('@/api/user', () => ({ importUserListApi: submit }));
 vi.mock('@/utils/permission', () => ({ hasRole: () => false }));
 

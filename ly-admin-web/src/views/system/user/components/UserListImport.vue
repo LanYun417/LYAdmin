@@ -3,6 +3,8 @@ import type { FormInstance, FormRules } from 'element-plus';
 import { importUserListApi } from '@/api/user';
 import type { DeptNode, RoleBrief, UserImportResult } from '@/types/api';
 import { hasRole } from '@/utils/permission';
+import DeptSelect from '@/components/DeptSelect/index.vue';
+import RoleSelect from '@/components/RoleSelect/index.vue';
 import { passwordRule } from '@/utils/validate';
 
 const props = defineProps<{ deptTree: DeptNode[]; roleOptions: RoleBrief[] }>();
@@ -91,31 +93,18 @@ function editSkipped(): void {
     </el-form-item>
     <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
       <el-form-item label="部门 / 岗位">
-        <el-tree-select
-          v-model="form.deptId"
-          :data="deptTree"
-          :props="{ label: 'deptName', children: 'children', disabled: (node) => node.status === 0 }"
-          node-key="id"
-          check-strictly
-          filterable
-          clearable
-          placeholder="未分配"
-          class="w-full"
-        />
+        <DeptSelect v-model="form.deptId" :data="deptTree" placeholder="未分配" />
       </el-form-item>
       <el-form-item label="角色" prop="roleIds">
-        <el-select
+        <RoleSelect
           v-model="form.roleIds"
+          :options="roles"
           multiple
-          filterable
           collapse-tags
           collapse-tags-tooltip
           :multiple-limit="100"
           placeholder="可多选，权限随角色生效"
-          class="w-full"
-        >
-          <el-option v-for="role in roles" :key="role.id" :label="role.roleName" :value="role.id" />
-        </el-select>
+        />
       </el-form-item>
     </div>
     <el-form-item label="统一初始密码" prop="password">

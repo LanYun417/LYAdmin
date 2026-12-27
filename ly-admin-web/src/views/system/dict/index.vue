@@ -5,7 +5,7 @@ import { ElMessage } from '@/utils/element';
 import { batchDeleteDictTypesApi, deleteDictTypeApi, getDictTypeListApi, setDictTypeStatusApi } from '@/api/dict';
 import { useTable } from '@/composables/useTable';
 import { useBatchDelete } from '@/composables/useBatchDelete';
-import { clearDictCache, useStatusDict } from '@/composables/useDict';
+import { refreshDictCache, useStatusDict } from '@/composables/useDict';
 import { formatDateTime } from '@/utils/format';
 import { hasPermission } from '@/utils/permission';
 import { useAppStore } from '@/store/modules/app';
@@ -50,7 +50,7 @@ const { selected, deleting, handleSelectionChange, removeSelected } = useBatchDe
   batchApi: async (ids) => {
     const result = await batchDeleteDictTypesApi(ids);
     if (result.deleted > 0) {
-      clearDictCache();
+      refreshDictCache();
     }
     return result;
   },
@@ -88,7 +88,7 @@ async function handleToggleStatus(row: DictType): Promise<void> {
   const next = row.status === 1 ? 0 : 1;
   await setDictTypeStatusApi(row.id, next);
   ElMessage.success(`已${statusLabel(next)}`);
-  clearDictCache(row.dictType);
+  refreshDictCache(row.dictType);
   await getList();
 }
 
@@ -96,7 +96,7 @@ async function handleToggleStatus(row: DictType): Promise<void> {
 async function handleDelete(row: DictType): Promise<void> {
   await deleteDictTypeApi(row.id);
   ElMessage.success('删除成功');
-  clearDictCache(row.dictType);
+  refreshDictCache(row.dictType);
   await getList();
 }
 </script>

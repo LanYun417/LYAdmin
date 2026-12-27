@@ -13,12 +13,12 @@ import {
   markNoticeReadApi,
   publishNoticeApi,
 } from '@/api/notice';
-import { searchUsersApi } from '@/api/user';
-import { getDeptTreeApi } from '@/api/dept';
+import UserSelect from '@/components/UserSelect/index.vue';
+import DeptSelect from '@/components/DeptSelect/index.vue';
 import { useNoticeStore } from '@/store/modules/notice';
 import { useTable } from '@/composables/useTable';
 import { formatDateTime } from '@/utils/format';
-import type { DeptNode, NoticeItem, NoticePublishPayload, UserOption } from '@/types/api';
+import type { NoticeItem, NoticePublishPayload } from '@/types/api';
 import TablePage from '@/components/TablePage/index.vue';
 import BasicDialog from '@/components/BasicDialog/index.vue';
 
@@ -115,38 +115,12 @@ const publishForm = reactive<NoticePublishPayload>({
 /** true = 发给全部启用用户；false = 发给指定对象（用户 / 部门） */
 const sendToAll = ref(true);
 
-/** 「指定用户」远程搜索选项（累积维护，保证已选项能正常显示 label） */
-const userOptions = ref<UserOption[]>([]);
-const userSearching = ref(false);
-/** 部门树（指定部门多选） */
-const deptTree = ref<DeptNode[]>([]);
-
-/** 打开发布弹窗：加载部门树并重置选择状态 */
-async function openPublish(): Promise<void> {
+/** 指定接收人时才加载候选项。 */
+function openPublish(): void {
   publishVisible.value = true;
-  userOptions.value = [];
   publishForm.userIds = undefined;
   publishForm.deptIds = undefined;
   sendToAll.value = true;
-  const tree = await getDeptTreeApi();
-  deptTree.value = tree ?? [];
-}
-
-/** 按用户名 / 昵称 / id 远程搜索用户 */
-async function remoteSearchUsers(keyword: string): Promise<void> {
-  const kw = keyword.trim();
-  if (!kw) {
-    return;
-  }
-  userSearching.value = true;
-  try {
-    const res = await searchUsersApi(kw);
-    const map = new Map(userOptions.value.map((o) => [o.id, o]));
-    res.forEach((o) => map.set(o.id, o));
-    userOptions.value = [...map.values()];
-  } finally {
-    userSearching.value = false;
-  }
 }
 
 /** 提交发布 */
@@ -279,33 +253,16 @@ async function handlePublish(): Promise<void> {
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="!sendToAll" label="指定用户">
-          <el-select
-            v-model="publishForm.userIds"
-            multiple
-            filterable
-            remote
-            :remote-method="remoteSearchUsers"
-            :loading="userSearching"
-            clearable
-            placeholder="输入用户名或昵称搜索，可多选"
-            style="width: 100%"
-          >
-            <el-option v-for="o in userOptions" :key="o.id" :label="`${o.username}（${o.nickname}）`" :value="o.id" />
-          </el-select>
+          <UserSelect v-model="publishForm.userIds" multiple placeholder="输入用户名或昵称搜索，可多选" />
         </el-form-item>
         <el-form-item v-if="!sendToAll" label="指定部门">
-          <el-tree-select
+          <DeptSelect
             v-model="publishForm.deptIds"
-            :data="deptTree"
-            :props="{ label: 'deptName', children: 'children' }"
-            node-key="id"
             multiple
-            :render-after-expand="false"
-            clearable
+            :check-strictly="false"
             collapse-tags
             collapse-tags-tooltip
             placeholder="可多选，选中父级将包含其子部门"
-            style="width: 100%"
           />
         </el-form-item>
         <el-form-item label="类型">

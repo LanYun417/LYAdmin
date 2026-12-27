@@ -10,7 +10,7 @@ import {
   setDictItemStatusApi,
   updateDictItemApi,
 } from '@/api/dict';
-import { clearDictCache, useStatusDict } from '@/composables/useDict';
+import { refreshDictCache, useStatusDict } from '@/composables/useDict';
 import { useTable } from '@/composables/useTable';
 import { formatDateTime } from '@/utils/format';
 import { hasPermission } from '@/utils/permission';
@@ -68,7 +68,7 @@ async function handleDelete(row: DictItem): Promise<void> {
   }
   await deleteDictItemApi(row.id);
   ElMessage.success('删除成功');
-  clearDictCache(props.dictType);
+  refreshDictCache(props.dictType);
   await getList();
 }
 
@@ -80,7 +80,7 @@ async function handleToggleStatus(row: DictItem): Promise<void> {
   const next = row.status === 1 ? 0 : 1;
   await setDictItemStatusApi(row.id, next);
   ElMessage.success(next === 1 ? '已启用' : '已禁用');
-  clearDictCache(props.dictType);
+  refreshDictCache(props.dictType);
   await getList();
 }
 
@@ -152,7 +152,7 @@ async function handleItemSubmit(): Promise<void> {
       await createDictItemApi({ ...itemForm, dictType: props.dictType });
       ElMessage.success('新增成功');
     }
-    clearDictCache(props.dictType);
+    refreshDictCache(props.dictType);
     itemFormVisible.value = false;
     await getList();
   } finally {
