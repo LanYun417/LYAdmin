@@ -61,8 +61,13 @@ async function send(picked: File[]) {
       // 顺序预检，避免同时把十个大文件载入内存。
       const seen = new Set<string>();
       for (const file of picked) {
-        const hash = await sha256Hex(file);
+        // 部分浏览器环境没有 Web Crypto。仅本地计算失败时交由上传接口校验和去重。
+        const hash = await sha256Hex(file).catch(() => null);
         if (current !== seq) return;
+        if (!hash) {
+          queue.push(file);
+          continue;
+        }
         if (seen.has(hash)) continue;
         seen.add(hash);
         const check = await checkFileApi(hash);

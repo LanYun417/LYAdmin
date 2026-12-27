@@ -1,5 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FileUpload from '@/components/FileUpload/index.vue';
 import ImageUpload from '@/components/ImageUpload/index.vue';
 import { validateFiles } from '@/components/FileUpload/types';
@@ -8,9 +8,13 @@ import ImportDialog from '@/components/ImportDialog/index.vue';
 import { setSessionKey } from '@/utils/auth';
 import type { FileItem } from '@/types/api';
 
-const { check, upload } = vi.hoisted(() => ({ check: vi.fn(), upload: vi.fn() }));
+const { check, upload, hash } = vi.hoisted(() => ({
+  check: vi.fn(),
+  upload: vi.fn(),
+  hash: vi.fn((file: File) => Promise.resolve(file.name)),
+}));
 vi.mock('@/api/file', () => ({ checkFileApi: check, uploadFilesApi: upload }));
-vi.mock('@/utils/hash', () => ({ sha256Hex: (file: File) => Promise.resolve(file.name) }));
+vi.mock('@/utils/hash', () => ({ sha256Hex: hash }));
 const global = {
   stubs: {
     BasicDialog: { template: '<section><slot/></section>' },
@@ -30,6 +34,9 @@ function pick(input: HTMLInputElement, ...files: File[]) {
 }
 
 describe('附件上传', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
   it('按整个批次校验后缀、大小、空文件和剩余名额', () => {
     expect(validateFiles([a], ['.txt'], 4, 1)).toBe('');
     expect(validateFiles([a, csv], ['.txt'], 4, 2)).toContain(csv.name);
@@ -48,6 +55,28 @@ describe('附件上传', () => {
     expect(upload.mock.calls[0][0]).toEqual([other]);
     expect(page.emitted('uploaded')?.[0][0]).toEqual([item, { id: 8 }]);
     expect(page.emitted('update:modelValue')).toBeUndefined();
+    page.unmount();
+  });
+  it('本地不支持内容摘要时仍可走普通上传，由服务端校验文件', async () => {
+    hash.mockRejectedValueOnce(new Error('Web Crypto unavailable'));
+    upload.mockResolvedValueOnce([item]);
+    const page = mount(FileUpload, { global, props: { checkDuplicate: true } });
+    pick(page.get('input').element, a);
+    await flushPromises();
+    expect(check).not.toHaveBeenCalled();
+    expect(upload).toHaveBeenCalledExactlyOnceWith([a], { bizType: undefined, bizId: undefined });
+    expect(page.emitted('update:modelValue')).toEqual([[[item]]]);
+    page.unmount();
+  });
+  it('服务端预检失败时停止本次上传，不再发送文件内容', async () => {
+    check.mockRejectedValueOnce(new Error('precheck failed'));
+    const page = mount(FileUpload, { global, props: { checkDuplicate: true } });
+    pick(page.get('input').element, a);
+    await flushPromises();
+    expect(check).toHaveBeenCalledOnce();
+    expect(upload).not.toHaveBeenCalled();
+    expect(page.emitted('error')).toHaveLength(1);
+    expect(page.attributes('aria-busy')).toBe('false');
     page.unmount();
   });
   it('业务归属变化时丢弃旧回包，连点不会重复上传', async () => {

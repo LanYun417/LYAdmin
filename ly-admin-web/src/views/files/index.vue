@@ -28,7 +28,6 @@ const BYTES_PER_KB = 1024;
 const typeOptions = ref<string[]>([]);
 /** 上传人选项：库内 uploader_id 去重后关联用户表，动态生成 */
 const uploaderOptions = ref<FileUploaderOption[]>([]);
-/** 上传时间范围（与日志模块一致：value-format 直接产出字符串） */
 /** 当前用户的上传配额（null = 尚未取到，不渲染，避免闪出 0/0） */
 const quota = ref<FileQuota | null>(null);
 
@@ -122,7 +121,6 @@ async function handleDownload(row: FileItem): Promise<void> {
   }
 }
 
-/** 删除文件 */
 /** 删除文件（确认与防连点由 ConfirmButton 负责） */
 async function handleDelete(row: FileItem): Promise<void> {
   await deleteFileApi(row.id);
