@@ -1,0 +1,28 @@
+// use prisma-next
+// 功能开关：按 key 控制业务功能的启停，运营可后台调整。
+// 公共约定见 base.prisma。
+
+/// 功能开关表
+model FeatureFlag {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
+  /// 主键
+  id       BigInt @id @default(autoincrement()) @db.BigInt
+  /// 开关标识（英文唯一，如 order-export）
+  flagKey  String @map("flag_key") @db.VarChar(64)
+  /// 开关名称（展示用）
+  name     String @db.VarChar(100)
+  /// 说明
+  description String? @db.VarChar(500)
+  /// 是否启用：0 关闭 / 1 开启
+  enabled  Int @default(0) @db.TinyInt
+  /// 最后修改人
+  updatedBy String? @map("updated_by") @db.VarChar(50)
+  /// 创建时间
+  createdAt DateTime @default(now()) @map("created_at")
+  /// 更新时间
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([tenantId, flagKey])
+  @@map("sys_feature_flag")
+}

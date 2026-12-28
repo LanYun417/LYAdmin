@@ -37,6 +37,8 @@ export interface TaskItem {
   cron: string;
   /** 是否启用（false = 已停用，不参与调度） */
   enabled: boolean;
+  /** 失败后重试次数（0 表示不重试） */
+  maxRetries: number;
   /** 下次执行时间；已停用为 null */
   nextRunAt: Date | null;
   /** 是否正在执行中 */
@@ -143,14 +145,27 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
     };
 
     const registry = buildTaskRegistry();
+    // 数据库任务配置覆盖代码默认值（cron / 启停 / 重试次数）；无配置回退到代码默认
+    let configRows: Array<{ taskName: string; cron: string; enabled: number; maxRetries: number }>;
+    try {
+      configRows = await this.prisma.taskConfig.findMany({
+        select: { taskName: true, cron: true, enabled: true, maxRetries: true },
+      });
+    } catch {
+      configRows = [];
+    }
+    const configMap = new Map(configRows.map((row) => [row.taskName, row]));
+
     for (const item of registry) {
+      const override = configMap.get(item.name);
       const definition: TaskDefinition = {
         name: item.name,
         title: item.title,
         description: item.description,
         schedule: item.schedule,
-        cron: cronOf(item.schedule),
-        enabled: item.enabled,
+        cron: override?.cron ?? cronOf(item.schedule),
+        enabled: override ? override.enabled === 1 : item.enabled,
+        maxRetries: override?.maxRetries ?? item.maxRetries ?? 0,
         handler: item.create(this.deps),
       };
       this.definitions.set(definition.name, definition);
@@ -160,24 +175,83 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
         continue;
       }
 
-      // 动态注册：cron 表达式来自配置（运行时才知道），故不能用 @Cron 装饰器
-      const job = CronJob.from({
-        cronTime: definition.cron,
-        onTick: () => {
-          void this.runTask(definition.name, TaskTrigger.AUTO, null);
-        },
-        start: true,
-        name: definition.name,
-        // 任务执行完才允许下一次触发：慢任务（如大批量删日志）不会因时间点密集而叠加
-        waitForCompletion: true,
-      });
-      this.schedulerRegistry.addCronJob(definition.name, job);
-      this.logger.log(
-        `[Task] 已注册定时任务「${definition.title}」(cron: ${definition.cron})，下次执行 ${job.nextDate().toISO()}`,
-      );
+      this.registerJob(definition);
     }
 
     await this.catchUpMissedTasks();
+  }
+
+  /** 为任务登记 cron 调度（若已存在则先移除，用于配置变更后重建）。 */
+  private registerJob(definition: TaskDefinition): void {
+    if (this.schedulerRegistry.doesExist('cron', definition.name)) {
+      this.schedulerRegistry.deleteCronJob(definition.name);
+    }
+    // 动态注册：cron 表达式来自配置（运行时才知道），故不能用 @Cron 装饰器
+    const job = CronJob.from({
+      cronTime: definition.cron,
+      onTick: () => {
+        void this.runTask(definition.name, TaskTrigger.AUTO, null);
+      },
+      start: true,
+      name: definition.name,
+      // 任务执行完才允许下一次触发：慢任务（如大批量删日志）不会因时间点密集而叠加
+      waitForCompletion: true,
+    });
+    this.schedulerRegistry.addCronJob(definition.name, job);
+    this.logger.log(
+      `[Task] 已注册定时任务「${definition.title}」(cron: ${definition.cron})，下次执行 ${job.nextDate().toISO()}`,
+    );
+  }
+
+  /**
+   * 修改任务配置并持久化（cron / 启停 / 重试次数），立即重建调度。
+   * 任务执行体仍在代码中，此处只调整调度参数。
+   */
+  async updateTaskConfig(
+    name: string,
+    input: { cron: string; enabled: boolean; maxRetries: number },
+    operator: string,
+  ): Promise<TaskItem> {
+    const definition = this.definitions.get(name);
+    if (!definition) {
+      throw AppException.notFound('定时任务不存在');
+    }
+    // 校验 cron 表达式：构造一次 CronJob 但不启动
+    try {
+      CronJob.from({ cronTime: input.cron, onTick: () => undefined, start: false, name: `validate-${name}` });
+    } catch {
+      throw AppException.badRequest('cron 表达式无效');
+    }
+
+    const existing = await this.prisma.taskConfig.findFirst({ where: { taskName: name } });
+    const data = {
+      cron: input.cron,
+      enabled: input.enabled ? 1 : 0,
+      maxRetries: input.maxRetries,
+      updatedBy: operator,
+    };
+    if (existing) {
+      await this.prisma.taskConfig.update({ where: { id: existing.id }, data });
+    } else {
+      await this.prisma.taskConfig.create({ data: { taskName: name, ...data } });
+    }
+
+    definition.cron = input.cron;
+    definition.enabled = input.enabled;
+    definition.maxRetries = input.maxRetries;
+
+    if (definition.enabled) {
+      this.registerJob(definition);
+    } else if (this.schedulerRegistry.doesExist('cron', definition.name)) {
+      this.schedulerRegistry.deleteCronJob(definition.name);
+    }
+
+    const list = await this.listTasks();
+    const item = list.find((entry) => entry.name === name);
+    if (!item) {
+      throw AppException.notFound('定时任务不存在');
+    }
+    return item;
   }
 
   onModuleDestroy(): void {
@@ -300,7 +374,25 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
     });
 
     try {
-      await definition.handler(ctx);
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt <= definition.maxRetries; attempt += 1) {
+        try {
+          await definition.handler(ctx);
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt < definition.maxRetries) {
+            this.logger.warn(
+              `[Task] 任务「${definition.title}」执行失败，${attempt + 1} 次重试剩余: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+        }
+      }
+      if (lastError) {
+        throw lastError;
+      }
       const finishedAt = new Date();
       const durationMs = finishedAt.getTime() - startedAt.getTime();
       await this.finishLog(logId.id, TaskRunStatus.SUCCESS, finishedAt, durationMs, null);
@@ -380,6 +472,7 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
         description: definition.description,
         cron: definition.cron,
         enabled: definition.enabled,
+        maxRetries: definition.maxRetries,
         nextRunAt,
         running: this.running.has(definition.name),
         lastRun,

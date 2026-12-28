@@ -60,7 +60,9 @@ export const ModelName = {
   DictType: 'DictType',
   DictItem: 'DictItem',
   SysConfig: 'SysConfig',
+  EntityHistory: 'EntityHistory',
   ExportTask: 'ExportTask',
+  FeatureFlag: 'FeatureFlag',
   File: 'File',
   ImportRecord: 'ImportRecord',
   IpRule: 'IpRule',
@@ -82,6 +84,7 @@ export const ModelName = {
   RoleDept: 'RoleDept',
   UserMenu: 'UserMenu',
   TaskLog: 'TaskLog',
+  TaskConfig: 'TaskConfig',
   TenantSetting: 'TenantSetting',
   Tenant: 'Tenant',
   UserProfile: 'UserProfile'
@@ -250,6 +253,21 @@ export const SysConfigScalarFieldEnum = {
 export type SysConfigScalarFieldEnum = (typeof SysConfigScalarFieldEnum)[keyof typeof SysConfigScalarFieldEnum]
 
 
+export const EntityHistoryScalarFieldEnum = {
+  tenantId: 'tenantId',
+  id: 'id',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  action: 'action',
+  changes: 'changes',
+  operator: 'operator',
+  traceId: 'traceId',
+  createdAt: 'createdAt'
+} as const
+
+export type EntityHistoryScalarFieldEnum = (typeof EntityHistoryScalarFieldEnum)[keyof typeof EntityHistoryScalarFieldEnum]
+
+
 export const ExportTaskScalarFieldEnum = {
   tenantId: 'tenantId',
   id: 'id',
@@ -270,6 +288,21 @@ export const ExportTaskScalarFieldEnum = {
 } as const
 
 export type ExportTaskScalarFieldEnum = (typeof ExportTaskScalarFieldEnum)[keyof typeof ExportTaskScalarFieldEnum]
+
+
+export const FeatureFlagScalarFieldEnum = {
+  tenantId: 'tenantId',
+  id: 'id',
+  flagKey: 'flagKey',
+  name: 'name',
+  description: 'description',
+  enabled: 'enabled',
+  updatedBy: 'updatedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type FeatureFlagScalarFieldEnum = (typeof FeatureFlagScalarFieldEnum)[keyof typeof FeatureFlagScalarFieldEnum]
 
 
 export const FileScalarFieldEnum = {
@@ -636,6 +669,21 @@ export const TaskLogScalarFieldEnum = {
 export type TaskLogScalarFieldEnum = (typeof TaskLogScalarFieldEnum)[keyof typeof TaskLogScalarFieldEnum]
 
 
+export const TaskConfigScalarFieldEnum = {
+  tenantId: 'tenantId',
+  id: 'id',
+  taskName: 'taskName',
+  cron: 'cron',
+  enabled: 'enabled',
+  maxRetries: 'maxRetries',
+  updatedBy: 'updatedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TaskConfigScalarFieldEnum = (typeof TaskConfigScalarFieldEnum)[keyof typeof TaskConfigScalarFieldEnum]
+
+
 export const TenantSettingScalarFieldEnum = {
   id: 'id',
   enabled: 'enabled',
@@ -819,6 +867,17 @@ export const QueryMode = {
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
 
 
+export const EntityHistoryOrderByRelevanceFieldEnum = {
+  entityType: 'entityType',
+  entityId: 'entityId',
+  action: 'action',
+  operator: 'operator',
+  traceId: 'traceId'
+} as const
+
+export type EntityHistoryOrderByRelevanceFieldEnum = (typeof EntityHistoryOrderByRelevanceFieldEnum)[keyof typeof EntityHistoryOrderByRelevanceFieldEnum]
+
+
 export const ExportTaskOrderByRelevanceFieldEnum = {
   username: 'username',
   module: 'module',
@@ -828,6 +887,16 @@ export const ExportTaskOrderByRelevanceFieldEnum = {
 } as const
 
 export type ExportTaskOrderByRelevanceFieldEnum = (typeof ExportTaskOrderByRelevanceFieldEnum)[keyof typeof ExportTaskOrderByRelevanceFieldEnum]
+
+
+export const FeatureFlagOrderByRelevanceFieldEnum = {
+  flagKey: 'flagKey',
+  name: 'name',
+  description: 'description',
+  updatedBy: 'updatedBy'
+} as const
+
+export type FeatureFlagOrderByRelevanceFieldEnum = (typeof FeatureFlagOrderByRelevanceFieldEnum)[keyof typeof FeatureFlagOrderByRelevanceFieldEnum]
 
 
 export const FileOrderByRelevanceFieldEnum = {
@@ -1034,6 +1103,15 @@ export const TaskLogOrderByRelevanceFieldEnum = {
 } as const
 
 export type TaskLogOrderByRelevanceFieldEnum = (typeof TaskLogOrderByRelevanceFieldEnum)[keyof typeof TaskLogOrderByRelevanceFieldEnum]
+
+
+export const TaskConfigOrderByRelevanceFieldEnum = {
+  taskName: 'taskName',
+  cron: 'cron',
+  updatedBy: 'updatedBy'
+} as const
+
+export type TaskConfigOrderByRelevanceFieldEnum = (typeof TaskConfigOrderByRelevanceFieldEnum)[keyof typeof TaskConfigOrderByRelevanceFieldEnum]
 
 
 export const TenantOrderByRelevanceFieldEnum = {

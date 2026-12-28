@@ -933,6 +933,8 @@ export interface TaskItem {
   cron: string;
   /** 是否启用 */
   enabled: boolean;
+  /** 失败后重试次数（0 表示不重试） */
+  maxRetries: number;
   /** 下次执行时间（已停用为 null） */
   nextRunAt: string | null;
   /** 是否正在执行中 */
@@ -1312,4 +1314,82 @@ export interface DateRangeShortcut {
   text: string;
   /** 取值的函数：返回 [开始, 结束]（组件在点击该选项时调用） */
   value: () => [Date, Date];
+}
+
+/* ------------------------------ 实体变更历史 ------------------------------ */
+
+/** 实体变更历史列表项 */
+export interface EntityHistoryItem {
+  id: number;
+  entityType: string;
+  entityId: string;
+  action: string;
+  changes: Record<string, unknown> | null;
+  operator: string | null;
+  traceId: string | null;
+  createdAt: string;
+}
+
+/** 实体变更历史查询参数 */
+export interface EntityHistoryQuery extends PageQuery {
+  entityType?: string;
+  entityId?: string;
+  action?: string;
+  operator?: string;
+}
+
+/* ------------------------------ 功能开关 ------------------------------ */
+
+/** 功能开关列表项 */
+export interface FeatureFlagItem {
+  id: number;
+  flagKey: string;
+  name: string;
+  description: string | null;
+  enabled: number;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 新建功能开关载荷 */
+export interface FeatureFlagCreatePayload {
+  flagKey: string;
+  name: string;
+  description?: string;
+  enabled?: number;
+}
+
+/** 编辑功能开关载荷 */
+export interface FeatureFlagUpdatePayload {
+  name?: string;
+  description?: string;
+}
+
+/* ------------------------------ 数据库备份 ------------------------------ */
+
+/** 数据库备份列表项 */
+export interface BackupItem {
+  name: string;
+  bytes: number;
+  createdAt: string;
+}
+
+/** 创建备份结果 */
+export interface BackupCreateResult {
+  name: string;
+  output: string;
+}
+
+/** 恢复校验结果 */
+export interface BackupVerifyResult {
+  ok: boolean;
+  output: string;
+}
+
+/** 定时任务配置更新载荷 */
+export interface TaskConfigPayload {
+  cron: string;
+  enabled: boolean;
+  maxRetries: number;
 }

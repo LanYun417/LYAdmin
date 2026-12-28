@@ -43,6 +43,10 @@ import { ApiKeyModule } from './modules/api-key/api-key.module.js';
 import { QueueModule } from './common/queue/queue.module.js';
 import { ImportModule } from './common/queue/import/import.module.js';
 import { SecurityModule } from './modules/security/security.module.js';
+import { EntityHistoryModule } from './modules/entity-history/entity-history.module.js';
+import { FeatureFlagModule } from './modules/feature-flag/feature-flag.module.js';
+import { McpModule } from './modules/mcp/mcp.module.js';
+import { BackupModule } from './modules/backup/backup.module.js';
 
 @Module({
   imports: [
@@ -78,6 +82,10 @@ import { SecurityModule } from './modules/security/security.module.js';
     QueueModule,
     ImportModule,
     SecurityModule,
+    EntityHistoryModule,
+    FeatureFlagModule,
+    McpModule,
+    BackupModule,
   ],
   controllers: [TenantsController],
   providers: [

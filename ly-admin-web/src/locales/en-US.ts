@@ -33,6 +33,7 @@ export default {
     theme: 'Theme',
     fullscreen: 'Full screen',
     exitFullscreen: 'Exit full screen',
+    commandPalette: 'Command palette (Ctrl / ⌘ + K)',
   },
   login: {
     title: 'Admin Console',

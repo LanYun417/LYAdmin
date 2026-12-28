@@ -15,6 +15,7 @@
  *   此处再做 resolve 后前缀校验，双重防御路径穿越与任意写。
  */
 import { Injectable } from '@nestjs/common';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { isAbsolute, join, resolve, sep } from 'path';
 import { AppException } from '../../common/exception/app.exception.js';
@@ -372,6 +373,18 @@ export class GenWriter {
       manualSteps.push(
         `以下列的 MySQL 类型无法可靠映射为 Prisma 类型，已兜底为 String @db.VarChar(255)，请人工确认：${unknownTypes.join('、')}；`,
       );
+    }
+
+    // 一键闭环：接线完成后自动重新生成 Prisma Client 与接口文档，避免手工再跑两步
+    for (const args of [
+      ['--dir', 'ly-admin-api', 'run', 'prisma:generate'],
+      ['--dir', 'ly-admin-api', 'run', 'docs:gen'],
+    ]) {
+      try {
+        execFileSync('pnpm', args, { cwd: resolveProjectRoot(), stdio: 'ignore', timeout: 180_000 });
+      } catch {
+        manualSteps.push(`自动执行 \`pnpm ${args.join(' ')}\` 失败，请手工执行。`);
+      }
     }
 
     return { written, injected, manualSteps };

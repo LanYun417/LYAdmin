@@ -91,10 +91,22 @@ export type DictItem = Prisma.DictItemModel
  */
 export type SysConfig = Prisma.SysConfigModel
 /**
+ * Model EntityHistory
+ * 实体变更历史表
+ * 每条记录代表一次写操作对某个业务实体的字段级改动（新增/修改/删除）。
+ * changes 存 [{ field, before, after }] 结构，由拦截器根据操作快照自动生成。
+ */
+export type EntityHistory = Prisma.EntityHistoryModel
+/**
  * Model ExportTask
  * 导出任务表（异步导出中心：大数据量导出不再占用请求线程）
  */
 export type ExportTask = Prisma.ExportTaskModel
+/**
+ * Model FeatureFlag
+ * 功能开关表
+ */
+export type FeatureFlag = Prisma.FeatureFlagModel
 /**
  * Model File
  * 文件表
@@ -217,6 +229,13 @@ export type UserMenu = Prisma.UserMenuModel
  * 改动其中一处就会漂移——这正是本项目在角色授权上踩过的坑。
  */
 export type TaskLog = Prisma.TaskLogModel
+/**
+ * Model TaskConfig
+ * 定时任务配置表
+ * 任务执行体仍在代码里，但 cron / 启停 / 失败重试次数可由后台调整并持久化；
+ * 无记录时回退到代码里的默认配置。
+ */
+export type TaskConfig = Prisma.TaskConfigModel
 /**
  * Model TenantSetting
  * 平台级多租户开关，关闭不删除企业数据

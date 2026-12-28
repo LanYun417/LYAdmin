@@ -50,6 +50,8 @@ export interface TaskDefinition {
    * 但仍会出现在管理端列表里并标记为「已停用」——运维需要看到「有这个任务但它没跑」。
    */
   enabled: boolean;
+  /** 失败后重试次数（0 表示不重试；可由数据库 TaskConfig 覆盖） */
+  maxRetries: number;
   /** 执行体：抛异常即视为执行失败（错误信息会记入 sys_task_log） */
   handler: (ctx: TaskContext) => Promise<void>;
 }
@@ -95,6 +97,8 @@ export interface TaskRegistryItem {
   description: string;
   schedule: TaskSchedule;
   enabled: boolean;
+  /** 默认重试次数（0 表示不重试） */
+  maxRetries?: number;
   /** 执行体工厂：由 TaskService 注入真实服务后调用 */
   create: (deps: TaskDeps) => (ctx: TaskContext) => Promise<void>;
 }

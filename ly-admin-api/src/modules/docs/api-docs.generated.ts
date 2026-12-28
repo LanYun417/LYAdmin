@@ -2986,6 +2986,32 @@ export const API_DOCS: ApiDocGroup[] = [
             "name": "log-archive"
           }
         }
+      },
+      {
+        "method": "PUT",
+        "path": "/api/tasks/:name/config",
+        "summary": "修改任务配置（cron / 启停 / 失败重试次数），立即重建调度",
+        "permission": [
+          "system:task:edit"
+        ],
+        "isPublic": false,
+        "action": "定时任务 · 修改配置",
+        "params": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "log-archive"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X PUT \"http://localhost:3100/api/tasks/log-archive/config\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "pathParams": {
+            "name": "log-archive"
+          }
+        }
       }
     ]
   },
@@ -5572,6 +5598,100 @@ export const API_DOCS: ApiDocGroup[] = [
     ]
   },
   {
+    "group": "EntityHistory",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/api/entity-histories",
+        "summary": "变更历史分页列表",
+        "permission": [
+          "system:history:list"
+        ],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
+          },
+          {
+            "name": "operator",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "动态查询条件（运行时从 query 对象读取，类型依实现）"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/entity-histories?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "path": "/api/entity-histories/:id",
+        "summary": "单条变更历史详情",
+        "permission": [
+          "system:history:list"
+        ],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/entity-histories/1\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "pathParams": {
+            "id": "1"
+          }
+        }
+      }
+    ]
+  },
+  {
     "group": "IP 访问控制",
     "endpoints": [
       {
@@ -6107,6 +6227,25 @@ export const API_DOCS: ApiDocGroup[] = [
     ]
   },
   {
+    "group": "MCP",
+    "endpoints": [
+      {
+        "method": "POST",
+        "path": "/api/mcp",
+        "summary": "MCP JSON-RPC 端点（POST /api/mcp）。 支持的 method：initialize / ping / notifications/* / tools/list / tools/call",
+        "permission": [
+          "system:mcp:use"
+        ],
+        "isPublic": false,
+        "action": "MCP · 调用工具",
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3100/api/mcp\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "isRawResponse": true
+        }
+      }
+    ]
+  },
+  {
     "group": "Sse",
     "endpoints": [
       {
@@ -6467,6 +6606,208 @@ export const API_DOCS: ApiDocGroup[] = [
         ],
         "examples": {
           "curl": "curl -X PUT \"http://localhost:3100/api/queue/jobs/1/replay\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "pathParams": {
+            "id": "1"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "group": "功能开关",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/api/feature-flags",
+        "summary": "功能开关列表",
+        "permission": [
+          "system:feature:list"
+        ],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/feature-flags?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/feature-flags",
+        "summary": "新建功能开关",
+        "permission": [
+          "system:feature:edit"
+        ],
+        "isPublic": false,
+        "action": "功能开关 · 新增",
+        "params": [
+          {
+            "name": "flagKey",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "示例值"
+          },
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "log-archive"
+          },
+          {
+            "name": "description",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "",
+            "example": "示例值"
+          },
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "number",
+            "required": false,
+            "description": "",
+            "example": 1
+          }
+        ],
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3100/api/feature-flags\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"flagKey\": \"示例值\",\n      \"name\": \"log-archive\",\n      \"description\": \"示例值\",\n      \"enabled\": 1\n    }'",
+          "requestBody": {
+            "flagKey": "示例值",
+            "name": "log-archive",
+            "description": "示例值",
+            "enabled": 1
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/api/feature-flags/:id",
+        "summary": "编辑功能开关",
+        "permission": [
+          "system:feature:edit"
+        ],
+        "isPublic": false,
+        "action": "功能开关 · 编辑",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          },
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "",
+            "example": "log-archive"
+          },
+          {
+            "name": "description",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "",
+            "example": "示例值"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X PUT \"http://localhost:3100/api/feature-flags/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"name\": \"log-archive\",\n      \"description\": \"示例值\"\n    }'",
+          "pathParams": {
+            "id": "1"
+          },
+          "requestBody": {
+            "name": "log-archive",
+            "description": "示例值"
+          }
+        }
+      },
+      {
+        "method": "PUT",
+        "path": "/api/feature-flags/:id/status",
+        "summary": "切换启用状态",
+        "permission": [
+          "system:feature:edit"
+        ],
+        "isPublic": false,
+        "action": "功能开关 · 切换状态",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          },
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "number",
+            "required": true,
+            "description": "",
+            "example": 1
+          }
+        ],
+        "examples": {
+          "curl": "curl -X PUT \"http://localhost:3100/api/feature-flags/1/status\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"enabled\": 1\n    }'",
+          "pathParams": {
+            "id": "1"
+          },
+          "requestBody": {
+            "enabled": 1
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/feature-flags/:id",
+        "summary": "删除功能开关",
+        "permission": [
+          "system:feature:remove"
+        ],
+        "isPublic": false,
+        "action": "功能开关 · 删除",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X DELETE \"http://localhost:3100/api/feature-flags/1\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
           "pathParams": {
             "id": "1"
           }
@@ -7051,6 +7392,111 @@ export const API_DOCS: ApiDocGroup[] = [
           "curl": "curl -X DELETE \"http://localhost:3100/api/alert/rules/1\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
           "pathParams": {
             "id": "1"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "group": "备份管理",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/api/backups",
+        "summary": "备份列表",
+        "permission": [
+          "monitor:backup:list"
+        ],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3100/api/backups?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/backups",
+        "summary": "立即创建备份",
+        "permission": [
+          "monitor:backup:create"
+        ],
+        "isPublic": false,
+        "action": "备份管理 · 创建备份",
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3100/api/backups\" \\\n  -H \"Authorization: Bearer <accessToken>\""
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/backups/:name/verify",
+        "summary": "恢复校验",
+        "permission": [
+          "monitor:backup:verify"
+        ],
+        "isPublic": false,
+        "action": "备份管理 · 恢复校验",
+        "params": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "log-archive"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3100/api/backups/log-archive/verify\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "pathParams": {
+            "name": "log-archive"
+          }
+        }
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/backups/:name",
+        "summary": "删除备份",
+        "permission": [
+          "monitor:backup:remove"
+        ],
+        "isPublic": false,
+        "action": "备份管理 · 删除备份",
+        "params": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "log-archive"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X DELETE \"http://localhost:3100/api/backups/log-archive\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "pathParams": {
+            "name": "log-archive"
           }
         }
       }

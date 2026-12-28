@@ -32,6 +32,7 @@ export default {
     theme: '主题',
     fullscreen: '全屏',
     exitFullscreen: '退出全屏',
+    commandPalette: '命令面板（Ctrl / ⌘ + K）',
   },
   login: {
     title: '后台管理系统',

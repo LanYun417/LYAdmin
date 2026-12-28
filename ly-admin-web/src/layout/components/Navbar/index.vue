@@ -37,6 +37,11 @@ function handleToggle(): void {
     appStore.toggleSidebar();
   }
 }
+
+/** 通过全局事件唤出命令面板（面板自己监听 Ctrl / ⌘ + K） */
+function openCommandPalette(): void {
+  window.dispatchEvent(new CustomEvent('ly:open-command-palette'));
+}
 </script>
 
 <template>
@@ -61,6 +66,18 @@ function handleToggle(): void {
     </div>
     <!-- 右侧控件组固定尺寸：不参与 flex 收缩，避免头像等被挤扁 -->
     <div class="flex shrink-0 items-center gap-3">
+      <el-tooltip :content="t('nav.commandPalette')" placement="bottom">
+        <el-icon
+          class="shrink-0 text-lg text-ink cursor-pointer"
+          role="button"
+          tabindex="0"
+          :aria-label="t('nav.commandPalette')"
+          @click="openCommandPalette"
+          @keydown.enter="openCommandPalette"
+        >
+          <i class="bi bi-search" />
+        </el-icon>
+      </el-tooltip>
       <LocaleSwitcher />
       <NoticeBell v-if="!userStore.needsMfa" />
       <Avatar />

@@ -42,3 +42,30 @@ model TaskLog {
   @@index([tenantId, startedAt, id])
   @@map("sys_task_log")
 }
+
+/// 定时任务配置表
+/// 任务执行体仍在代码里，但 cron / 启停 / 失败重试次数可由后台调整并持久化；
+/// 无记录时回退到代码里的默认配置。
+model TaskConfig {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
+  /// 主键
+  id          BigInt @id @default(autoincrement()) @db.BigInt
+  /// 任务标识（对应 sys_task_log.task_name）
+  taskName    String @map("task_name") @db.VarChar(64)
+  /// cron 表达式（6 位：秒 分 时 日 月 周）
+  cron        String @db.VarChar(64)
+  /// 是否启用：0 停用 / 1 启用
+  enabled     Int @default(1) @db.TinyInt
+  /// 失败后重试次数（0 表示不重试）
+  maxRetries  Int @default(0) @map("max_retries") @db.Int
+  /// 最后修改人
+  updatedBy   String? @map("updated_by") @db.VarChar(50)
+  /// 创建时间
+  createdAt   DateTime @default(now()) @map("created_at")
+  /// 更新时间
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([tenantId, taskName])
+  @@map("sys_task_config")
+}

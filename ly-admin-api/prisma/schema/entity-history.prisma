@@ -1,0 +1,31 @@
+// use prisma-next
+// 实体变更历史：按「某条记录」维度记录字段级变化，供审计追溯。
+// 公共约定见 base.prisma。
+
+/// 实体变更历史表
+/// 每条记录代表一次写操作对某个业务实体的字段级改动（新增/修改/删除）。
+/// changes 存 [{ field, before, after }] 结构，由拦截器根据操作快照自动生成。
+model EntityHistory {
+  /// 企业 ID，0 为原有平台空间
+  tenantId BigInt @default(0) @map("tenant_id") @db.BigInt
+  /// 主键
+  id     BigInt @id @default(autoincrement()) @db.BigInt
+  /// 实体类型（接口路径首段，如 users / roles / configs）
+  entityType String @map("entity_type") @db.VarChar(64)
+  /// 实体标识（主键或业务编号）
+  entityId   String @map("entity_id") @db.VarChar(64)
+  /// 动作（操作描述，如「编辑」「删除」）
+  action String @db.VarChar(64)
+  /// 字段级变化（JSON 数组，含 field / before / after）
+  changes Json?
+  /// 操作人账号
+  operator String? @db.VarChar(50)
+  /// 全链路追踪号
+  traceId String? @map("trace_id") @db.VarChar(64)
+  /// 记录时间
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, entityType, entityId, createdAt])
+  @@index([tenantId, createdAt, id])
+  @@map("sys_entity_history")
+}

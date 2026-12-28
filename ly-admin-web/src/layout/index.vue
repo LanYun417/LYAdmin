@@ -6,6 +6,7 @@ import Sidebar from './components/Sidebar/index.vue';
 import Navbar from './components/Navbar/index.vue';
 import TagsView from './components/TagsView/index.vue';
 import AppMain from './components/AppMain.vue';
+import CommandPalette from './components/CommandPalette.vue';
 
 defineOptions({ name: 'Layout' });
 
@@ -64,6 +65,9 @@ function closeDrawer(): void {
         </el-backtop>
       </main>
     </div>
+
+    <!-- 全局命令面板：Ctrl / ⌘ + K 唤出，按菜单权限过滤 -->
+    <CommandPalette />
   </div>
 </template>
 

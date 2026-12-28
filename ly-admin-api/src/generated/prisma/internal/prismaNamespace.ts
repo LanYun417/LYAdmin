@@ -406,7 +406,9 @@ export const ModelName = {
   DictType: 'DictType',
   DictItem: 'DictItem',
   SysConfig: 'SysConfig',
+  EntityHistory: 'EntityHistory',
   ExportTask: 'ExportTask',
+  FeatureFlag: 'FeatureFlag',
   File: 'File',
   ImportRecord: 'ImportRecord',
   IpRule: 'IpRule',
@@ -428,6 +430,7 @@ export const ModelName = {
   RoleDept: 'RoleDept',
   UserMenu: 'UserMenu',
   TaskLog: 'TaskLog',
+  TaskConfig: 'TaskConfig',
   TenantSetting: 'TenantSetting',
   Tenant: 'Tenant',
   UserProfile: 'UserProfile'
@@ -446,7 +449,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "alertChannel" | "alertRule" | "alertRecord" | "apiKey" | "webhook" | "webhookDelivery" | "dictType" | "dictItem" | "sysConfig" | "exportTask" | "file" | "importRecord" | "ipRule" | "ldapConfig" | "loginLog" | "operationLog" | "httpLog" | "notice" | "userMfa" | "queueJob" | "ssoProvider" | "userSso" | "user" | "role" | "menu" | "dept" | "userRole" | "roleMenu" | "roleDept" | "userMenu" | "taskLog" | "tenantSetting" | "tenant" | "userProfile"
+    modelProps: "alertChannel" | "alertRule" | "alertRecord" | "apiKey" | "webhook" | "webhookDelivery" | "dictType" | "dictItem" | "sysConfig" | "entityHistory" | "exportTask" | "featureFlag" | "file" | "importRecord" | "ipRule" | "ldapConfig" | "loginLog" | "operationLog" | "httpLog" | "notice" | "userMfa" | "queueJob" | "ssoProvider" | "userSso" | "user" | "role" | "menu" | "dept" | "userRole" | "roleMenu" | "roleDept" | "userMenu" | "taskLog" | "taskConfig" | "tenantSetting" | "tenant" | "userProfile"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1044,6 +1047,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    EntityHistory: {
+      payload: Prisma.$EntityHistoryPayload<ExtArgs>
+      fields: Prisma.EntityHistoryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EntityHistoryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EntityHistoryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload>
+        }
+        findFirst: {
+          args: Prisma.EntityHistoryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EntityHistoryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload>
+        }
+        findMany: {
+          args: Prisma.EntityHistoryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload>[]
+        }
+        create: {
+          args: Prisma.EntityHistoryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload>
+        }
+        createMany: {
+          args: Prisma.EntityHistoryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.EntityHistoryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload>
+        }
+        update: {
+          args: Prisma.EntityHistoryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload>
+        }
+        deleteMany: {
+          args: Prisma.EntityHistoryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EntityHistoryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.EntityHistoryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityHistoryPayload>
+        }
+        aggregate: {
+          args: Prisma.EntityHistoryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEntityHistory>
+        }
+        groupBy: {
+          args: Prisma.EntityHistoryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EntityHistoryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EntityHistoryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EntityHistoryCountAggregateOutputType> | number
+        }
+      }
+    }
     ExportTask: {
       payload: Prisma.$ExportTaskPayload<ExtArgs>
       fields: Prisma.ExportTaskFieldRefs
@@ -1107,6 +1176,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.ExportTaskCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.ExportTaskCountAggregateOutputType> | number
+        }
+      }
+    }
+    FeatureFlag: {
+      payload: Prisma.$FeatureFlagPayload<ExtArgs>
+      fields: Prisma.FeatureFlagFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.FeatureFlagFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.FeatureFlagFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload>
+        }
+        findFirst: {
+          args: Prisma.FeatureFlagFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.FeatureFlagFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload>
+        }
+        findMany: {
+          args: Prisma.FeatureFlagFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload>[]
+        }
+        create: {
+          args: Prisma.FeatureFlagCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload>
+        }
+        createMany: {
+          args: Prisma.FeatureFlagCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.FeatureFlagDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload>
+        }
+        update: {
+          args: Prisma.FeatureFlagUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload>
+        }
+        deleteMany: {
+          args: Prisma.FeatureFlagDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.FeatureFlagUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.FeatureFlagUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FeatureFlagPayload>
+        }
+        aggregate: {
+          args: Prisma.FeatureFlagAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateFeatureFlag>
+        }
+        groupBy: {
+          args: Prisma.FeatureFlagGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FeatureFlagGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.FeatureFlagCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FeatureFlagCountAggregateOutputType> | number
         }
       }
     }
@@ -2496,6 +2631,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    TaskConfig: {
+      payload: Prisma.$TaskConfigPayload<ExtArgs>
+      fields: Prisma.TaskConfigFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TaskConfigFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TaskConfigFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload>
+        }
+        findFirst: {
+          args: Prisma.TaskConfigFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TaskConfigFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload>
+        }
+        findMany: {
+          args: Prisma.TaskConfigFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload>[]
+        }
+        create: {
+          args: Prisma.TaskConfigCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload>
+        }
+        createMany: {
+          args: Prisma.TaskConfigCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.TaskConfigDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload>
+        }
+        update: {
+          args: Prisma.TaskConfigUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload>
+        }
+        deleteMany: {
+          args: Prisma.TaskConfigDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TaskConfigUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.TaskConfigUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TaskConfigPayload>
+        }
+        aggregate: {
+          args: Prisma.TaskConfigAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTaskConfig>
+        }
+        groupBy: {
+          args: Prisma.TaskConfigGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TaskConfigGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TaskConfigCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TaskConfigCountAggregateOutputType> | number
+        }
+      }
+    }
     TenantSetting: {
       payload: Prisma.$TenantSettingPayload<ExtArgs>
       fields: Prisma.TenantSettingFieldRefs
@@ -2880,6 +3081,21 @@ export const SysConfigScalarFieldEnum = {
 export type SysConfigScalarFieldEnum = (typeof SysConfigScalarFieldEnum)[keyof typeof SysConfigScalarFieldEnum]
 
 
+export const EntityHistoryScalarFieldEnum = {
+  tenantId: 'tenantId',
+  id: 'id',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  action: 'action',
+  changes: 'changes',
+  operator: 'operator',
+  traceId: 'traceId',
+  createdAt: 'createdAt'
+} as const
+
+export type EntityHistoryScalarFieldEnum = (typeof EntityHistoryScalarFieldEnum)[keyof typeof EntityHistoryScalarFieldEnum]
+
+
 export const ExportTaskScalarFieldEnum = {
   tenantId: 'tenantId',
   id: 'id',
@@ -2900,6 +3116,21 @@ export const ExportTaskScalarFieldEnum = {
 } as const
 
 export type ExportTaskScalarFieldEnum = (typeof ExportTaskScalarFieldEnum)[keyof typeof ExportTaskScalarFieldEnum]
+
+
+export const FeatureFlagScalarFieldEnum = {
+  tenantId: 'tenantId',
+  id: 'id',
+  flagKey: 'flagKey',
+  name: 'name',
+  description: 'description',
+  enabled: 'enabled',
+  updatedBy: 'updatedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type FeatureFlagScalarFieldEnum = (typeof FeatureFlagScalarFieldEnum)[keyof typeof FeatureFlagScalarFieldEnum]
 
 
 export const FileScalarFieldEnum = {
@@ -3266,6 +3497,21 @@ export const TaskLogScalarFieldEnum = {
 export type TaskLogScalarFieldEnum = (typeof TaskLogScalarFieldEnum)[keyof typeof TaskLogScalarFieldEnum]
 
 
+export const TaskConfigScalarFieldEnum = {
+  tenantId: 'tenantId',
+  id: 'id',
+  taskName: 'taskName',
+  cron: 'cron',
+  enabled: 'enabled',
+  maxRetries: 'maxRetries',
+  updatedBy: 'updatedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TaskConfigScalarFieldEnum = (typeof TaskConfigScalarFieldEnum)[keyof typeof TaskConfigScalarFieldEnum]
+
+
 export const TenantSettingScalarFieldEnum = {
   id: 'id',
   enabled: 'enabled',
@@ -3449,6 +3695,17 @@ export const QueryMode = {
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
 
 
+export const EntityHistoryOrderByRelevanceFieldEnum = {
+  entityType: 'entityType',
+  entityId: 'entityId',
+  action: 'action',
+  operator: 'operator',
+  traceId: 'traceId'
+} as const
+
+export type EntityHistoryOrderByRelevanceFieldEnum = (typeof EntityHistoryOrderByRelevanceFieldEnum)[keyof typeof EntityHistoryOrderByRelevanceFieldEnum]
+
+
 export const ExportTaskOrderByRelevanceFieldEnum = {
   username: 'username',
   module: 'module',
@@ -3458,6 +3715,16 @@ export const ExportTaskOrderByRelevanceFieldEnum = {
 } as const
 
 export type ExportTaskOrderByRelevanceFieldEnum = (typeof ExportTaskOrderByRelevanceFieldEnum)[keyof typeof ExportTaskOrderByRelevanceFieldEnum]
+
+
+export const FeatureFlagOrderByRelevanceFieldEnum = {
+  flagKey: 'flagKey',
+  name: 'name',
+  description: 'description',
+  updatedBy: 'updatedBy'
+} as const
+
+export type FeatureFlagOrderByRelevanceFieldEnum = (typeof FeatureFlagOrderByRelevanceFieldEnum)[keyof typeof FeatureFlagOrderByRelevanceFieldEnum]
 
 
 export const FileOrderByRelevanceFieldEnum = {
@@ -3664,6 +3931,15 @@ export const TaskLogOrderByRelevanceFieldEnum = {
 } as const
 
 export type TaskLogOrderByRelevanceFieldEnum = (typeof TaskLogOrderByRelevanceFieldEnum)[keyof typeof TaskLogOrderByRelevanceFieldEnum]
+
+
+export const TaskConfigOrderByRelevanceFieldEnum = {
+  taskName: 'taskName',
+  cron: 'cron',
+  updatedBy: 'updatedBy'
+} as const
+
+export type TaskConfigOrderByRelevanceFieldEnum = (typeof TaskConfigOrderByRelevanceFieldEnum)[keyof typeof TaskConfigOrderByRelevanceFieldEnum]
 
 
 export const TenantOrderByRelevanceFieldEnum = {
@@ -3907,7 +4183,9 @@ export type GlobalOmitConfig = {
   dictType?: Prisma.DictTypeOmit
   dictItem?: Prisma.DictItemOmit
   sysConfig?: Prisma.SysConfigOmit
+  entityHistory?: Prisma.EntityHistoryOmit
   exportTask?: Prisma.ExportTaskOmit
+  featureFlag?: Prisma.FeatureFlagOmit
   file?: Prisma.FileOmit
   importRecord?: Prisma.ImportRecordOmit
   ipRule?: Prisma.IpRuleOmit
@@ -3929,6 +4207,7 @@ export type GlobalOmitConfig = {
   roleDept?: Prisma.RoleDeptOmit
   userMenu?: Prisma.UserMenuOmit
   taskLog?: Prisma.TaskLogOmit
+  taskConfig?: Prisma.TaskConfigOmit
   tenantSetting?: Prisma.TenantSettingOmit
   tenant?: Prisma.TenantOmit
   userProfile?: Prisma.UserProfileOmit
