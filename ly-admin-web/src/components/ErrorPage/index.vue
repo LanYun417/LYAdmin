@@ -37,7 +37,7 @@ function goHome(): void {
     <div class="text-center">
       <h1 class="text-[96px] font-bold" :class="codeColorClass">{{ code }}</h1>
       <p class="mt-3 mb-6 text-base text-muted">{{ message }}</p>
-      <el-button type="primary" @click="goHome">返回首页</el-button>
+      <slot name="action"><el-button type="primary" @click="goHome">返回首页</el-button></slot>
     </div>
   </div>
 </template>

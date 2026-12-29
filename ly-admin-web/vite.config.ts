@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd());
 
   return {
+    // 全站使用 createI18n({ legacy: false }) 的组合式 API。
+    define: { __VUE_I18N_LEGACY_API__: false },
     plugins: [
       vue(),
       tailwindcss(),
@@ -98,12 +100,26 @@ export default defineConfig(({ mode }) => {
               {
                 debugName: 'dependencies',
                 name(id: string) {
+                  // 动态菜单的 glob 会为每个子组件建入口，首页小组件按页面合并以减少弱网请求。
+                  if (/[\\/]src[\\/]views[\\/]home[\\/]/.test(id)) return 'home';
                   if (!id.includes('node_modules')) return undefined;
                   if (id.includes('bootstrap-icons'))
                     return id.endsWith('.json') ? 'icon-picker-data' : 'bootstrap-icons';
                   if (id.replaceAll('\\', '/').includes('/node_modules/@vue/')) return 'vue-runtime';
                   if (/[\\/]node_modules[\\/](echarts|zrender)[\\/]/.test(id)) return 'echarts';
                   if (/[\\/]node_modules[\\/]vditor[\\/]/.test(id)) return 'vditor';
+                  const modulePath = id.replaceAll('\\', '/');
+                  if (
+                    modulePath.includes('/element-plus/es/hooks/use-popper/') ||
+                    modulePath.includes('/element-plus/es/directives/mousewheel/')
+                  )
+                    return 'element-plus-workspace';
+                  if (
+                    modulePath.includes('/node_modules/@sxzz/popperjs-es/') ||
+                    modulePath.includes('/node_modules/normalize-wheel-es/')
+                  )
+                    return 'element-plus-workspace';
+                  if (modulePath.includes('/node_modules/dayjs/plugin/')) return 'element-plus-data';
                   // 工作台也使用 dayjs。将入口单独打包，避免通知时间格式化提前加载日期选择器。
                   if (/[\\/]node_modules[\\/]dayjs[\\/]dayjs\.min\.js/.test(id)) return 'dayjs';
                   if (/[\\/]node_modules[\\/]element-plus[\\/]/.test(id)) {
@@ -115,9 +131,23 @@ export default defineConfig(({ mode }) => {
                       )
                     )
                       return 'element-plus-data';
+                    // 常用页框组件与表单专用组件分开，避免首页连带下载颜色、图片预览和编辑器。
+                    if (
+                      /^(collapse-transition|collection|col$|popper|roving-focus-group|row$|scrollbar|text$|tooltip)/.test(
+                        component,
+                      )
+                    )
+                      return 'element-plus-workspace';
+                    if (/^color-/.test(component)) return 'element-plus-color';
+                    if (
+                      /^(checkbox|collapse|drawer|image|input-number|option|popconfirm|progress|rate|result|segmented|select|skeleton|slider|switch|tab-|tabs|timeline|tour|watermark)/.test(
+                        component,
+                      )
+                    )
+                      return 'element-plus-form';
                     // 登录表单不依赖工作台的菜单、弹窗和复杂输入控件，等对应路由访问时再加载。
                     if (
-                      /^(affix|alert|anchor|avatar|backtop|breadcrumb|card|carousel|checkbox|collapse|color-|dialog|divider|drawer|dropdown|empty|image|input-number|link|menu|option|page-header|popover|popconfirm|progress|radio|rate|result|segmented|select|skeleton|slider|space|statistic|step|switch|tab-|tabs|tag|timeline|tour|watermark)/.test(
+                      /^(affix|alert|anchor|avatar|backtop|breadcrumb|card|carousel|dialog|divider|dropdown|empty|link|menu|page-header|popover|radio|space|statistic|step|tag)/.test(
                         component,
                       )
                     )

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// 登录页使用内联图标，工作台和菜单才需要完整的图标字体。
+// 保留全量字体作为自定义图标的后备，内置菜单优先用小图标。
 import 'bootstrap-icons/font/bootstrap-icons.css';
+import '@/styles/workspace-icons.scss';
 import { useAppStore } from '@/store/modules/app';
 import Sidebar from './components/Sidebar/index.vue';
 import Navbar from './components/Navbar/index.vue';

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
+import { i18n } from '@/locales';
 import Home from '@/views/home/index.vue';
 import * as dashboard from '@/api/dashboard';
 
@@ -34,6 +35,7 @@ it('切换范围只请求一次趋势，迟到的 7 日数据不会覆盖 30 日
   const box = { template: '<div><slot /></div>' };
   const page = mount(Home, {
     global: {
+      plugins: [i18n],
       directives: { loading: () => {} },
       stubs: {
         ElCard: box,

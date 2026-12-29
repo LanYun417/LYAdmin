@@ -4,7 +4,7 @@
  *
  * 背景：`chunkSizeWarningLimit` 只是 **warning**（Build 输出不阻塞 CI），
  * 大依赖被误引全量打包时没人看 warning 就等于没有门禁。本脚本把预算变成
- * 硬失败，并同时给出「单文件上限 / 命名 vendor 块上限 / assets 总量」三道线。
+ * 硬失败，并同时给出「单文件 / 命名 vendor 块 / assets 总量 / 入口传输量」四道线。
  *
  * 用法：
  *   node scripts/bundle-budget.mjs            # 校验 ly-admin-web/dist/assets（失败退出码 1）
@@ -37,6 +37,26 @@ function loadBudget() {
 
 function formatKb(bytes) {
   return `${Math.round(bytes / 1024)}KB`;
+}
+
+/** 只计算 HTML 直接加载的 JS/CSS（包括 modulepreload），按部署实际存在的副本计费。 */
+function entrySize() {
+  const root = path.dirname(DIST_ASSETS);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const paths = new Set();
+  for (const match of html.matchAll(/(?:src|href)=["']\/([^"'?#]+?\.(?:m?js|css))(?:[?#][^"']*)?["']/gi)) {
+    const file = path.resolve(root, match[1]);
+    if (!file.startsWith(root + path.sep)) throw new Error('入口资源路径无效');
+    paths.add(file);
+  }
+  if (!paths.size) throw new Error('未找到入口 JS/CSS，请核对构建路径');
+  const size = (suffix) =>
+    [...paths].reduce((total, file) => {
+      const source = fs.statSync(file);
+      const compressed = file + '.' + suffix;
+      return total + (fs.existsSync(compressed) ? fs.statSync(compressed).size : source.size);
+    }, 0);
+  return { br: size('br'), gz: size('gz') };
 }
 
 function main() {
@@ -88,7 +108,17 @@ function main() {
     });
   }
 
+  // 4) 限制登录和所有深链接都会下载的入口。动态路由的增量由浏览器回归覆盖。
+  const entry = entrySize();
+  for (const [encoding, bytes] of Object.entries(entry)) {
+    const limit = budget.entryKb?.[encoding];
+    if (!Number.isFinite(limit) || limit <= 0) throw new Error(`缺少有效预算 entryKb.${encoding}`);
+    if (bytes > limit * 1024)
+      breaches.push({ kind: '入口传输量', target: encoding, actual: formatKb(bytes), limit: `${limit}KB` });
+  }
+
   const report = {
+    entryBytes: entry,
     ok: breaches.length === 0,
     total: `${(totalBytes / 1024 / 1024).toFixed(2)}MB`,
     top: files.slice(0, 8).map((file) => `${formatKb(file.bytes)} ${file.name}`),
@@ -99,6 +129,7 @@ function main() {
     console.log(JSON.stringify(report, null, 2));
   } else if (report.ok) {
     console.log(`[bundle-budget] ✅ 产物 ${report.total}，预算内（最大的 8 个文件）`);
+    console.log(`  入口 Brotli ${formatKb(entry.br)}，gzip ${formatKb(entry.gz)}`);
     for (const line of report.top) {
       console.log(`  ${line}`);
     }

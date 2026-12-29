@@ -21,7 +21,8 @@ test.describe('移动端布局回归', () => {
       ['/system/user', '.table-page'],
       ['/log/http', '.table-page'],
       ['/tool/gen', '.gen-page'],
-      ['/gallery', '.gallery-page'],
+      ['/gallery', '.gallery'],
+      ['/home', '.home-page'],
     ]) {
       await page.goto(path);
       await expect(page.locator(root).first()).toBeVisible();
@@ -34,6 +35,26 @@ test.describe('移动端布局回归', () => {
       const pager = page.locator('.pagination-container .el-pagination');
       await expect.poll(() => pager.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
     }
+  });
+
+  test('节省流量下手机首页的图表、主题与日期切换', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+    await page.goto('/home');
+    const mode = page.getByRole('button', { name: '轻量图表' });
+    await expect(mode).toHaveAttribute('aria-pressed', 'true');
+    const input = page.locator('.home-page input[type=range]').first();
+    await expect(input).toHaveAttribute('max', '6');
+    await page.getByText('近 30 日', { exact: true }).tap();
+    await expect(input).toHaveAttribute('max', '29');
+    await page.getByRole('button', { name: '切换暗黑' }).tap();
+    await expect(page.getByRole('button', { name: '切换亮色' })).toBeVisible();
+    await expect
+      .poll(() => page.locator('.app-main').evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(2);
+    await mode.tap();
+    await expect(page.locator('.home-page canvas').first()).toBeVisible();
+    await mode.tap();
+    await expect(input).toHaveAttribute('max', '29');
   });
 
   test('汉堡菜单可见，侧边栏收为抽屉', async ({ page }) => {

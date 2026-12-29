@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T14:44:48.505Z",
+  "generatedAt": "2026-12-29T13:59:11.949Z",
   "packages": {
     "package.json": {
       "dependencies": {},
@@ -19,6 +19,7 @@
         "husky": "^9.1.7",
         "lint-staged": "^17.5.1",
         "postcss-html": "^2.0.0",
+        "postcss-scss": "^4.0.9",
         "prettier": "^3.9.8",
         "stylelint": "^17.15.0",
         "stylelint-config-recess-order": "^7.8.0",

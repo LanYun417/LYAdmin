@@ -9,6 +9,8 @@ import type { Router } from 'vue-router';
 import { useUserStore } from '@/store/modules/user';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useTagsViewStore } from '@/store/modules/tagsView';
+import { temporaryLoadFailure } from '@/api/request';
+import { getSessionKey } from '@/utils/auth';
 import { hasPermission } from '@/utils/permission';
 
 /** 免登录白名单 */
@@ -65,6 +67,8 @@ export function setupRouterGuard(router: Router): void {
     }
 
     if (userStore.needsMfa && !PASSWORD_CHANGE_ALLOWED.includes(to.path)) return '/profile';
+    // 错误页本身不依赖动态菜单，避免服务未恢复时反复请求。
+    if (to.path === '/500') return true;
     // 动态路由已注入 → 校验路由级权限后放行
     if (permissionStore.added) {
       // 路由 meta.permission 来自菜单节点权限码（见 permission store 的 buildRoutes）。
@@ -83,8 +87,13 @@ export function setupRouterGuard(router: Router): void {
     }
 
     // 首次进入：加载用户信息 + 生成动态路由
+    const session = getSessionKey();
     try {
+      // 有会话才加载布局。与身份、菜单并行取静态资源，权限校验通过前不挂载业务页。
+      void import('@/layout/index.vue').catch(() => undefined);
+      if (to.path === '/home') void import('@/views/home/index.vue').catch(() => undefined);
       await userStore.loadUserInfo();
+      if (session !== getSessionKey()) return false;
       const routes = permissionStore.generateRoutes(userStore.menus);
       routes.forEach((route) => router.addRoute('Layout', route));
       permissionStore.added = true;
@@ -93,6 +102,10 @@ export function setupRouterGuard(router: Router): void {
       // 重新解析目标路由
       return { path: to.path, query: to.query, hash: to.hash, replace: true };
     } catch (error) {
+      if (getSessionKey() && session !== getSessionKey()) return false;
+      if (getSessionKey() && temporaryLoadFailure(error)) {
+        return { path: '/500', replace: true, state: { retryPath: to.fullPath } };
+      }
       userStore.resetState();
       permissionStore.resetRoutes();
       console.error('[router-guard] 加载用户信息失败', error);

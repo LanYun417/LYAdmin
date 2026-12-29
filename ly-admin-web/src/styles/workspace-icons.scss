@@ -1,0 +1,24 @@
+/* 内置菜单和工作台的常用图标直接使用原包 SVG。未列出的动态菜单图标仍按需下载完整字体。 */
+$icons:
+  'activity', 'alarm', 'arrow-bar-left', 'arrow-bar-right', 'arrow-clockwise', 'arrow-left', 'arrow-repeat',
+  'arrow-right-short', 'bell', 'box-arrow-right', 'box-arrow-up-right', 'buildings', 'check-circle', 'chevron-down',
+  'chevron-right', 'clock-history', 'cloud-arrow-up', 'code-slash', 'cpu', 'database-down', 'diagram-3', 'display',
+  'download', 'exclamation-triangle', 'eye', 'eye-slash', 'file-earmark', 'file-earmark-arrow-up', 'file-earmark-text',
+  'folder', 'folder2-open', 'fullscreen', 'fullscreen-exit', 'gear', 'graph-up', 'grid', 'grid-1x2', 'grid-1x2-fill',
+  'info-circle', 'journal', 'journal-text', 'key', 'layers', 'layout-sidebar', 'layout-sidebar-reverse', 'list',
+  'list-task', 'moon', 'pencil', 'people', 'person', 'person-badge', 'person-circle', 'person-plus', 'plugin', 'plus',
+  'plus-lg', 'rocket-fill', 'search', 'shield-check', 'shield-lock', 'sliders', 'speedometer2', 'sun', 'tags',
+  'three-dots', 'toggles', 'tools', 'translate', 'trash', 'x-circle', 'x-lg', 'x-octagon', 'x-square';
+
+@supports (mask-image: linear-gradient(black, black)) {
+  @each $icon in $icons {
+    [class].bi-#{$icon}::before {
+      width: 1em;
+      height: 1em;
+      font-family: inherit !important;
+      content: '';
+      background-color: currentcolor;
+      mask: url('bootstrap-icons/icons/#{$icon}.svg?inline') center / contain no-repeat;
+    }
+  }
+}

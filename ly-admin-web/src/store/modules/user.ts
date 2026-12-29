@@ -4,7 +4,7 @@
 
 import { clearDictCache } from '@/composables/useDict';
 import { getMenusApi, getProfileApi, loginApi, logoutApi, verifyMfaApi } from '@/api/auth';
-import type { LoginParams, MenuNode, UserDetail } from '@/types/api';
+import type { LoginParams, MenuNode, ProfileResult, UserDetail } from '@/types/api';
 import { getSessionKey, clearSession, setSessionKey } from '@/utils/auth';
 import { clearMenuCache, getMenuCache, setMenuCache } from '@/utils/menuCache';
 
@@ -84,9 +84,7 @@ export const useUserStore = defineStore('user', () => {
     clearMenuCache();
   }
 
-  /** 拉取当前用户信息（含角色、权限码） */
-  async function fetchProfile(): Promise<void> {
-    const res = await getProfileApi();
+  function applyProfile(res: ProfileResult): void {
     adminMfaRequired.value = !!res.adminMfaRequired;
     needsMfa.value = !!res.needsMfa;
     tenant.value = res.tenant ?? null;
@@ -95,6 +93,12 @@ export const useUserStore = defineStore('user', () => {
     permissions.value = res.permissions ?? [];
     // 强制改密标记以服务端为准：管理员刚重置过口令时，这里要及时把拦截恢复出来
     mustChangePassword.value = res.mustChangePassword ?? false;
+  }
+
+  async function fetchProfile(): Promise<void> {
+    const key = getSessionKey();
+    const res = await getProfileApi();
+    if (key && key === getSessionKey()) applyProfile(res);
   }
 
   /** 拉取当前用户菜单树（命中短 TTL 缓存则跳过网络请求） */
@@ -106,17 +110,34 @@ export const useUserStore = defineStore('user', () => {
         return cached;
       }
     }
+    const key = getSessionKey();
     const menuTree = await getMenusApi();
+    if (!key || key !== getSessionKey()) return [];
     const list = Array.isArray(menuTree) ? menuTree : [];
     menus.value = list;
     setMenuCache(list);
     return list;
   }
 
-  /** 加载用户信息 + 菜单树（路由守卫调用）。profile 与 menus 互不依赖，并行拉取减少首屏 RTT。 */
-  async function loadUserInfo(): Promise<void> {
-    await Promise.all([fetchProfile(), fetchMenus()]);
-    loaded.value = true;
+  let loading: { key: string; task: Promise<void> } | undefined;
+  /** 同一会话并行读取且只发一组请求。两份数据都成功后一起应用，避免失败或换号时留下半份权限。 */
+  function loadUserInfo(): Promise<void> {
+    const key = getSessionKey();
+    if (loading?.key === key) return loading.task;
+    const cached = getMenuCache();
+    const task = Promise.all([getProfileApi(), cached ?? getMenusApi()])
+      .then(([profile, tree]) => {
+        if (!key || key !== getSessionKey()) return;
+        applyProfile(profile);
+        menus.value = Array.isArray(tree) ? tree : [];
+        if (!cached) setMenuCache(menus.value);
+        loaded.value = true;
+      })
+      .finally(() => {
+        if (loading?.task === task) loading = undefined;
+      });
+    loading = { key, task };
+    return task;
   }
 
   /** 覆盖设置权限码 */

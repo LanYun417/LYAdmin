@@ -8,6 +8,10 @@
 import { getDashboardOverviewApi, getDashboardTrendsApi } from '@/api/dashboard';
 import type { DashboardStats, LoginTrend, NameValue, RequestTrend, RoleUserCount } from '@/types/api';
 import { useUserStore } from '@/store/modules/user';
+import { useI18n } from 'vue-i18n';
+import { preferLiteCharts } from './connection';
+import LiteTrend from './components/LiteTrend.vue';
+import LiteRanking from './components/LiteRanking.vue';
 import StatCard from './components/StatCard.vue';
 import TrendChart from './components/TrendChart.vue';
 import RequestTrendChart from './components/RequestTrendChart.vue';
@@ -17,6 +21,8 @@ import BarChart from '@/components/chart/BarChart/index.vue';
 defineOptions({ name: 'HomePage' });
 
 const userStore = useUserStore();
+const { t } = useI18n();
+const lite = ref(preferLiteCharts());
 
 const loadingOverview = ref(true);
 const loadingTrends = ref(true);
@@ -103,7 +109,16 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
         <h2 class="text-xl font-bold text-ink wrap-anywhere">{{ greeting }}，{{ userStore.nickname }}</h2>
         <p class="mt-1.5 text-[13px] text-muted">今天是 {{ todayText }}，欢迎回来</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <el-button
+          size="small"
+          :type="lite ? 'primary' : 'default'"
+          plain
+          :aria-pressed="lite"
+          :title="t('dashboard.modeTip')"
+          @click="lite = !lite"
+          >{{ t('dashboard.lite') }}</el-button
+        >
         <span class="text-[13px] text-muted">趋势范围</span>
         <el-radio-group v-model="range" size="small" @change="loadTrends">
           <el-radio-button :value="7">近 7 日</el-radio-button>
@@ -148,13 +163,26 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
       <el-col :xs="24" :md="12">
         <el-card shadow="never">
           <template #header>近 {{ range }} 日登录趋势</template>
-          <TrendChart :data="loginTrend" />
+          <LiteTrend
+            v-if="lite"
+            :dates="loginTrend.dates"
+            :series="[{ name: t('dashboard.logins'), values: loginTrend.counts }]"
+          />
+          <TrendChart v-else :data="loginTrend" />
         </el-card>
       </el-col>
       <el-col :xs="24" :md="12">
         <el-card shadow="never">
           <template #header>近 {{ range }} 日请求与错误趋势</template>
-          <RequestTrendChart :data="requestTrend" />
+          <LiteTrend
+            v-if="lite"
+            :dates="requestTrend.dates"
+            :series="[
+              { name: t('dashboard.requests'), values: requestTrend.requests },
+              { name: t('dashboard.errors'), values: requestTrend.errors },
+            ]"
+          />
+          <RequestTrendChart v-else :data="requestTrend" />
         </el-card>
       </el-col>
     </el-row>
@@ -164,7 +192,12 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
       <el-col :xs="24" :md="12">
         <el-card v-loading="loadingTrends" shadow="never">
           <template #header>近 {{ range }} 日活跃用户趋势</template>
-          <TrendChart :data="activeUserTrend" name="活跃用户" />
+          <LiteTrend
+            v-if="lite"
+            :dates="activeUserTrend.dates"
+            :series="[{ name: t('dashboard.active'), values: activeUserTrend.counts }]"
+          />
+          <TrendChart v-else :data="activeUserTrend" name="活跃用户" />
         </el-card>
       </el-col>
       <el-col :xs="24" :md="12">
@@ -173,7 +206,10 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
           <template #header>
             <span>操作类型分布{{ distribution.length > 0 ? `（共 ${distribution.length} 种）` : '' }}</span>
           </template>
-          <div class="h-75"><PieChart :data="distribution" :top-n="5" center-label="操作总数" unit="次" rose /></div>
+          <LiteRanking v-if="lite" :data="distribution" :top="5" />
+          <div v-else class="h-75">
+            <PieChart :data="distribution" :top-n="5" center-label="操作总数" unit="次" rose />
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -182,7 +218,11 @@ const todayText = new Intl.DateTimeFormat('zh-CN', {
       <el-col :span="24">
         <el-card shadow="never">
           <template #header>各角色用户数</template>
-          <div class="h-75">
+          <LiteRanking
+            v-if="lite"
+            :data="roleUserCount.names.map((name, i) => ({ name, value: roleUserCount.counts[i] ?? 0 }))"
+          />
+          <div v-else class="h-75">
             <BarChart
               :x-data="roleUserCount.names"
               :series="[{ name: '用户数', data: roleUserCount.counts }]"

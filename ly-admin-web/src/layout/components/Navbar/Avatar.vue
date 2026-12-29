@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ElMessageBox } from '@/utils/element';
+import { ElMessage, ElMessageBox } from '@/utils/element';
 // 注意：bi-layout-sidebar / bi-layout-sidebar-reverse 是「侧边栏折叠」的方向图标，
 // 已被 Navbar 的侧边栏开关使用。全屏切换使用 bi-fullscreen（进入全屏）与
 // bi-fullscreen-exit（退出全屏），避免与侧边栏开关图标混淆。
+import { useI18n } from 'vue-i18n';
 import { useUserStore } from '@/store/modules/user';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useAppStore } from '@/store/modules/app';
@@ -34,6 +35,29 @@ const primaryColor = computed({
   get: () => appStore.primaryColor,
   set: (value: string) => appStore.setPrimaryColor(value),
 });
+
+// 用户点选色块之后再加载调色面板与颜色转换工具。
+type Picker = typeof import('./colorPicker').default;
+const picker = shallowRef<Picker>();
+const pickerRef = ref<InstanceType<Picker>>();
+const picking = ref(false);
+const { t } = useI18n();
+
+async function openColorPicker() {
+  if (picking.value) return;
+  picking.value = true;
+  try {
+    const module = await import('./colorPicker');
+    picker.value = module.default;
+    await nextTick();
+    pickerRef.value?.focus();
+    pickerRef.value?.show();
+  } catch {
+    ElMessage.error(t('nav.colorLoadFailed'));
+  } finally {
+    picking.value = false;
+  }
+}
 
 /** 跳转个人中心 */
 function goProfile(): void {
@@ -107,12 +131,34 @@ function handlePrimaryColorChange(color: string | null): void {
       </el-icon>
     </el-tooltip>
 
-    <el-tooltip content="主题色" placement="bottom">
+    <el-tooltip :content="t('nav.themeColor')" placement="bottom">
       <!-- el-color-picker 根节点是组件（内部 ElTooltip），直接作为
            el-tooltip 的触发子节点会触发 Vue 的“运行时指令挂到
            非元素根”警告；包一层普通元素承载 forwardRef 指令。 -->
       <span class="inline-flex items-center">
-        <el-color-picker v-model="primaryColor" size="small" class="align-middle" @change="handlePrimaryColorChange" />
+        <component
+          :is="picker"
+          v-if="picker"
+          ref="pickerRef"
+          v-model="primaryColor"
+          size="small"
+          class="align-middle"
+          @change="handlePrimaryColorChange"
+        />
+        <button
+          v-else
+          type="button"
+          class="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-line p-0.5"
+          :aria-label="t('nav.themeColor')"
+          :aria-busy="picking"
+          @click="openColorPicker"
+        >
+          <span
+            class="flex h-full w-full items-center justify-center rounded-xs text-[11px] text-white"
+            :style="{ backgroundColor: primaryColor }"
+            ><i class="bi" :class="picking ? 'bi-arrow-repeat animate-spin' : 'bi-chevron-down'"
+          /></span>
+        </button>
       </span>
     </el-tooltip>
 
