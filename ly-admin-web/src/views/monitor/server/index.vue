@@ -17,7 +17,7 @@ import { getChartPalette, hexToRgba, GRID_AXIS_LABEL_FIT, verticalGradient } fro
 import { ElMessage } from '@/utils/element';
 import { getServerMetricsApi } from '@/api/monitor';
 import { setSseTopicApi } from '@/api/sse';
-import { SseEventName, onSseEvent, onSseStatusChange } from '@/utils/sse';
+import { SseEventName, onSseEvent, getSseStreamId } from '@/utils/sse';
 import { useAppStore } from '@/store/modules/app';
 import { useI18n } from 'vue-i18n';
 import type { ServerMetrics } from '@/types/api';
@@ -33,7 +33,8 @@ const REFRESH_INTERVAL_MS = 5000;
 const CHART_POINTS = 60;
 
 const loading = ref(false);
-const metrics = ref<ServerMetrics | null>(null);
+const metrics = shallowRef<ServerMetrics | null>(null);
+let revision = 0;
 /** 是否自动刷新 */
 const autoRefresh = ref(true);
 const visibility = useDocumentVisibility();
@@ -125,7 +126,9 @@ async function fetchMetrics(): Promise<void> {
   }
   loading.value = true;
   try {
-    metrics.value = await getServerMetricsApi();
+    const current = revision;
+    const snapshot = await getServerMetricsApi();
+    if (current === revision) metrics.value = snapshot;
   } catch {
     // 失败提示由请求层统一处理；这里保持上一次数据，不清空页面
   } finally {
@@ -443,7 +446,7 @@ watch(
     drawResource();
     drawNetwork();
   },
-  { deep: true, flush: 'post' },
+  { flush: 'post' },
 );
 watch(
   [() => appStore.dark, () => appStore.primaryColor],
@@ -456,69 +459,60 @@ watch(
 
 /* ------------------------------ 自动刷新 ------------------------------ */
 
-let timer: ReturnType<typeof setInterval> | null = null;
-
-/** SSE 是否在推送指标（连接正常且已订阅 metrics 主题）。 */
+// KeepAlive 隐藏页、后台标签与暂停刷新时同时停止推送和轮询。
+const active = ref(false);
+const watching = computed(() => active.value && autoRefresh.value && visibility.value === 'visible');
 const sseLive = ref(false);
-
-/**
- * 按「是否自动刷新 + 页面是否可见 + SSE 是否在推」决定轮询的启停。
- * SSE 连接时推送即实时数据，轮询纯属重复请求，自动停；断线时轮询兜底。
- */
-function syncTimer(): void {
-  const shouldRun = autoRefresh.value && visibility.value === 'visible' && !sseLive.value;
-  if (shouldRun && timer === null) {
-    timer = setInterval(() => void fetchMetrics(), REFRESH_INTERVAL_MS);
-    return;
-  }
-  if (!shouldRun && timer !== null) {
-    clearInterval(timer);
-    timer = null;
-  }
+let lastFrame = 0;
+let updating = Promise.resolve();
+function topic(stream: string, enable: boolean) {
+  // 串行切换订阅，避免较慢的开启请求在关闭后才抵达。旧连接已经由服务端清理。
+  updating = updating
+    .then(async () => {
+      if (stream !== getSseStreamId()) return;
+      await setSseTopicApi('metrics', enable, stream);
+    })
+    .catch(() => undefined);
 }
 
-watch([autoRefresh, visibility, sseLive], syncTimer, { immediate: true });
-
-/* ------------------------------ SSE 实时推送 ------------------------------ */
-
-/** 订阅 / 退订 metrics 主题（失败静默：页面仍可依赖轮询兜底）。 */
-async function setMetricsTopic(enabled: boolean): Promise<void> {
-  try {
-    await setSseTopicApi('metrics', enabled);
-  } catch {
-    // 忽略：SSE 不可用时轮询兜底
-  }
-}
-
-/** SSE 指标帧 → 直接更新响应式数据（复用 watch(metrics) 触发重绘）。 */
-const applyMetrics = (snapshot: unknown): void => {
-  metrics.value = snapshot as ServerMetrics;
-};
-
-let offMetrics: (() => void) | null = null;
-let offStatus: (() => void) | null = null;
-
+watch(
+  [watching, getSseStreamId],
+  ([enabled, id], _, onCleanup) => {
+    if (!enabled) return;
+    let stopped = false;
+    lastFrame = 0;
+    if (id) topic(id, true);
+    const off = onSseEvent(SseEventName.METRICS, (snapshot) => {
+      if (!id || id !== getSseStreamId() || stopped) return;
+      revision++;
+      lastFrame = Date.now();
+      sseLive.value = true;
+      metrics.value = snapshot as ServerMetrics;
+    });
+    // 收到指标帧才算实时推送。首次订阅失败、重连中或超过两个推送周期未更新时恢复轮询。
+    const timer = setInterval(() => {
+      if (lastFrame && Date.now() - lastFrame < 8000) return;
+      sseLive.value = false;
+      void fetchMetrics();
+    }, REFRESH_INTERVAL_MS);
+    onCleanup(() => {
+      stopped = true;
+      off();
+      clearInterval(timer);
+      sseLive.value = false;
+      if (id) topic(id, false);
+    });
+  },
+  { flush: 'sync' },
+);
 onMounted(() => {
-  // 首帧前先拉一次，避免白屏干等推送
-  void fetchMetrics();
-  void setMetricsTopic(true);
-  offMetrics = onSseEvent(SseEventName.METRICS, applyMetrics);
-  offStatus = onSseStatusChange((status) => {
-    sseLive.value = status === 'open';
-  });
+  active.value = true;
 });
-
-onBeforeUnmount(() => {
-  offMetrics?.();
-  offStatus?.();
-  offMetrics = null;
-  offStatus = null;
-  void setMetricsTopic(false);
-  if (timer !== null) {
-    clearInterval(timer);
-    timer = null;
-  }
-  sseLive.value = false;
+onActivated(() => {
+  active.value = true;
+});
+onDeactivated(() => {
+  active.value = false;
 });
 
 /** 手动刷新 */
@@ -546,8 +540,14 @@ async function handleRefresh(): Promise<void> {
         <div class="flex flex-wrap items-center gap-3">
           <!-- 实时推送指示：SSE 在线时数据为推送驱动（3s 一帧）；离线回退轮询 -->
           <el-tag :type="sseLive ? 'success' : 'info'" size="small" effect="plain">
-            <i class="bi" :class="sseLive ? 'bi-broadcast-pin' : 'bi-arrow-repeat'" />
-            {{ sseLive ? '实时推送' : `轮询（${REFRESH_INTERVAL_MS / 1000}s）` }}
+            <i v-if="autoRefresh" class="bi" :class="sseLive ? 'bi-broadcast-pin' : 'bi-arrow-repeat'" />
+            {{
+              !autoRefresh
+                ? t('monitor.paused')
+                : sseLive
+                  ? t('monitor.streaming')
+                  : t('monitor.polling', { seconds: REFRESH_INTERVAL_MS / 1000 })
+            }}
           </el-tag>
           <el-checkbox v-model="autoRefresh">
             {{ t('monitor.autoRefresh') }}（{{ REFRESH_INTERVAL_MS / 1000 }}s）

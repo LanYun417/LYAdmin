@@ -48,7 +48,7 @@ describe('SseService', () => {
     service.subscribe(2, res);
 
     const connected = framesOf(res, SseEvents.CONNECTED);
-    expect(connected).toEqual([{ onlineUsers: 1 }, { onlineUsers: 2 }]);
+    expect(connected).toMatchObject([{ onlineUsers: 1 }, { onlineUsers: 2 }]);
     expect(service.onlineUserCount()).toBe(2);
   });
 
@@ -148,6 +148,44 @@ describe('SseService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('仅向指定连接推送指标，同一用户其他标签页也不接收', async () => {
+    const service = createService();
+    const a = fakeResponse(),
+      b = fakeResponse(),
+      c = fakeResponse();
+    service.subscribe(1, a);
+    service.subscribe(1, b);
+    service.subscribe(2, c);
+    const { streamId } = framesOf(a, SseEvents.CONNECTED)[0] as { streamId: string };
+    expect(service.setTopic(2, 'metrics', true, streamId)).toBe(false);
+    expect(service.setTopic(1, 'metrics', true, streamId)).toBe(true);
+    await Promise.resolve();
+    expect(framesOf(a, SseEvents.METRICS)).toHaveLength(1);
+    for (const res of [b, c]) expect(framesOf(res, SseEvents.METRICS)).toHaveLength(0);
+    service.onModuleDestroy();
+  });
+
+  it('慢连接只保留最新一帧，新连接不受影响', () => {
+    const service = createService();
+    const slow = fakeResponse(),
+      fast = fakeResponse();
+    service.subscribe(3, slow);
+    service.subscribe(4, fast);
+    let drain!: () => void;
+    Object.assign(slow, {
+      once: (_event: string, handler: () => void) => {
+        drain = handler;
+      },
+    });
+    vi.spyOn(slow, 'write').mockReturnValueOnce(false);
+    for (let i = 0; i < 100; i++) service.broadcast(SseEvents.ONLINE, { i });
+    expect(framesOf(slow, SseEvents.ONLINE)).toHaveLength(0);
+    expect(framesOf(fast, SseEvents.ONLINE)).toHaveLength(100);
+    drain();
+    expect(framesOf(slow, SseEvents.ONLINE)).toEqual([{ i: 99 }]);
+    service.onModuleDestroy();
   });
 
   it('onModuleDestroy：清理监听与定时器，写帧不再抛错', () => {

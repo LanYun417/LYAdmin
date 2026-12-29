@@ -13,6 +13,7 @@ import {
   onSseStatusChange,
   SseEventName,
   sseStatus,
+  getSseStreamId,
 } from '@/utils/sse';
 import { setSessionKey, clearSession } from '@/utils/auth';
 
@@ -169,6 +170,31 @@ describe('SSE 连接管理', () => {
   it('token 变更但无连接时是 no-op（不建连接）', () => {
     notifyTokenChanged();
     expect(FakeEventSource.instances).toHaveLength(0);
+  });
+
+  it('空闲时 ping 保活，重建后旧连接的事件不会再触发订阅', async () => {
+    vi.useFakeTimers();
+    const receive = vi.fn();
+    const off = onSseEvent(SseEventName.METRICS, receive);
+    await connectSse();
+    const first = FakeEventSource.last;
+    first.onopen?.();
+    first.emit('connected', { streamId: 'first' });
+    for (let i = 0; i < 8; i++) {
+      await vi.advanceTimersByTimeAsync(25000);
+      first.emit('ping', 1);
+    }
+    expect(first.closed).toBe(false);
+    expect(getSseStreamId()).toBe('first');
+    notifyTokenChanged();
+    expect(getSseStreamId()).toBeUndefined();
+    FakeEventSource.last.emit('connected', { streamId: 'latest' });
+    first.emit('connected', { streamId: 'stale' });
+    first.emit('metrics', { old: true });
+    first.onerror?.();
+    expect(getSseStreamId()).toBe('latest');
+    expect(receive).not.toHaveBeenCalled();
+    off();
   });
 
   it('假死重连：超过阈值无任何字节 → 关闭并重建', async () => {

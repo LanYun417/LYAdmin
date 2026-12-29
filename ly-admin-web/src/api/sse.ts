@@ -5,8 +5,12 @@
 import { get, post } from './request';
 
 /** 订阅 / 退订一个推送主题（当前后端仅支持 metrics）。 */
-export function setSseTopicApi(topic: 'metrics', enabled: boolean): Promise<{ topic: string; enabled: boolean }> {
-  return post<{ topic: string; enabled: boolean }>('/sse/topics', { topic, enabled });
+export function setSseTopicApi(
+  topic: 'metrics',
+  enabled: boolean,
+  streamId?: string,
+): Promise<{ topic: string; enabled: boolean }> {
+  return post<{ topic: string; enabled: boolean }>('/sse/topics', { topic, enabled, streamId }, { silent: true });
 }
 
 /** 当前在线连接数（健康检查：与本地 SSE 状态对照，可判断是否假死）。 */

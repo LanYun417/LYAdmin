@@ -6,13 +6,14 @@
  * - 事件推送：通知（notice:published）、在线上下线（session:created/destroyed）；
  * - 主题订阅：监控指标（metrics）按需推送——只有监控页打开的用户才收，
  *   避免给全体在线用户每 3s 推一份系统采样；
- * - 心跳：25s 注释帧保活（SSE 标准做法，代理/网关不会因空闲断链）；
+ * - 心跳：25s 具名事件保活（SSE 标准做法，代理/网关不会因空闲断链）；
  * - 断线清理：res.on('close') 反注册，无连接时停掉 metrics 定时器。
  *
  * 多实例边界：连接表是进程内 Map。单实例部署（当前形态）下行为正确；
  * 水平扩展多实例时需把事件源换成 Redis pub/sub（event-bus 已为此分层，
  * 只需替换其实现，本服务与生产者代码不动）。
  */
+import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import type { Response } from 'express';
 import { AppEvents, on } from '../../common/event/event-bus.js';
@@ -29,7 +30,9 @@ import { tenantId } from '../../common/tenant/tenant-context.js';
 interface SseConnection {
   tenantId: bigint;
   res: Response;
-  topics: Set<'metrics'>;
+  streamId: string;
+  blocked: boolean;
+  deferred: Map<string, string>;
 }
 
 /** 推送事件名常量（前端 switch 用）。 */
@@ -48,6 +51,10 @@ export const SseEvents = {
 export class SseService implements OnModuleDestroy {
   /** userId → 该用户的全部连接（多标签页 / 多设备）。 */
   private readonly connections = new Map<number, Set<SseConnection>>();
+
+  private readonly platformUsers = new Map<number, number>();
+  private readonly watching = new Set<SseConnection>();
+  private sampling = false;
 
   /** 心跳定时器（有连接才存在）。 */
   private heartbeat: ReturnType<typeof setInterval> | null = null;
@@ -84,48 +91,70 @@ export class SseService implements OnModuleDestroy {
       bucket = new Set();
       this.connections.set(userId, bucket);
     }
-    const connection: SseConnection = { tenantId: tenantId(), res, topics: new Set() };
+    const connection: SseConnection = {
+      tenantId: tenantId(),
+      res,
+      streamId: randomUUID(),
+      blocked: false,
+      deferred: new Map(),
+    };
+    if (!connection.tenantId) this.platformUsers.set(userId, (this.platformUsers.get(userId) ?? 0) + 1);
     bucket.add(connection);
     this.startHeartbeat();
 
     res.on('close', () => {
-      bucket?.delete(connection);
+      if (!bucket?.delete(connection)) return;
+      connection.deferred.clear();
+      if (!connection.tenantId) {
+        const left = (this.platformUsers.get(userId) ?? 1) - 1;
+        if (left) this.platformUsers.set(userId, left);
+        else this.platformUsers.delete(userId);
+      }
+      this.watching.delete(connection);
       if (bucket && bucket.size === 0) {
         this.connections.delete(userId);
       }
       // 所有用户都不再订阅 metrics 时停掉定时器
-      if (!this.hasTopicSubscribers('metrics')) {
-        this.stopMetricsTimer();
+      if (!this.watching.size) this.stopMetricsTimer();
+      if (!this.connections.size && this.heartbeat) {
+        clearInterval(this.heartbeat);
+        this.heartbeat = null;
       }
     });
 
     // 首帧：告知连接成功与当前在线连接数（前端可据此判断链路健康）
-    this.write(res, SseEvents.CONNECTED, tenantId() ? {} : { onlineUsers: this.onlineUserCount() });
+    this.write(
+      connection,
+      SseEvents.CONNECTED,
+      this.frame(SseEvents.CONNECTED, {
+        streamId: connection.streamId,
+        ...(!connection.tenantId ? { onlineUsers: this.onlineUserCount() } : {}),
+      }),
+    );
   }
 
   /** 切换主题订阅（前端监控页挂载/卸载时调用）。 */
-  setTopic(userId: number, topic: 'metrics', enabled: boolean): void {
+  setTopic(userId: number, topic: 'metrics', enabled: boolean, streamId?: string): boolean {
     const bucket = this.connections.get(userId);
-    if (!bucket) {
-      return;
-    }
+    if (!bucket || tenantId()) return false;
+    let found = false;
     for (const connection of bucket) {
-      if (enabled) {
-        connection.topics.add(topic);
-      } else {
-        connection.topics.delete(topic);
+      // 旧客户端未传 streamId 时兼容用户级订阅，新客户端只切换目标标签页。
+      if (connection.tenantId || (streamId && streamId !== connection.streamId)) continue;
+      found = true;
+      if (enabled) this.watching.add(connection);
+      else {
+        this.watching.delete(connection);
+        connection.deferred.delete(topic);
       }
     }
-    if (enabled) {
-      this.startMetricsTimer();
-    } else if (!this.hasTopicSubscribers(topic)) {
-      this.stopMetricsTimer();
-    }
+    if (this.watching.size) this.startMetricsTimer();
+    else this.stopMetricsTimer();
+    return found;
   }
 
-  /** 当前在线连接用户数（用户维度，不是连接维度）。 */
   onlineUserCount(): number {
-    return [...this.connections.values()].filter((bucket) => [...bucket].some((c) => !c.tenantId)).length;
+    return this.platformUsers.size;
   }
 
   /** 推给单个用户的全部连接。 */
@@ -134,8 +163,9 @@ export class SseService implements OnModuleDestroy {
     if (!bucket) {
       return;
     }
+    const frame = this.frame(event, data);
     for (const connection of bucket) {
-      if (connection.tenantId === tenantId()) this.write(connection.res, event, data);
+      if (connection.tenantId === tenantId()) this.write(connection, event, frame);
     }
   }
 
@@ -149,9 +179,14 @@ export class SseService implements OnModuleDestroy {
 
   /** 系统指标、在线统计只推送至平台。 */
   broadcast(event: string, data: unknown): void {
+    const frame = this.frame(event, data);
+    if (event === SseEvents.METRICS) {
+      for (const connection of this.watching) this.write(connection, event, frame);
+      return;
+    }
     for (const bucket of this.connections.values()) {
       for (const connection of bucket) {
-        if (!connection.tenantId) this.write(connection.res, event, data);
+        if (!connection.tenantId) this.write(connection, event, frame);
       }
     }
   }
@@ -161,28 +196,33 @@ export class SseService implements OnModuleDestroy {
     this.broadcast(SseEvents.ONLINE, { onlineUsers: this.onlineUserCount() });
   }
 
-  /** 向一条连接写一帧事件（event + data + 空行一次写出，保证分帧原子性）。 */
-  private write(res: Response, event: string, data: unknown): void {
-    try {
-      if (res.writableEnded || res.destroyed) {
-        return;
-      }
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    } catch {
-      // 连接已断：write 抛错时静默（close 事件会完成清理），绝不影响其他连接
-    }
+  /** 每次广播只序列化一次。 */
+  private frame(event: string, data: unknown): string {
+    return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   }
 
-  /** 有连接的用户里是否存在订阅某主题的连接。 */
-  private hasTopicSubscribers(topic: 'metrics'): boolean {
-    for (const bucket of this.connections.values()) {
-      for (const connection of bucket) {
-        if (connection.topics.has(topic)) {
-          return true;
-        }
-      }
+  /** 慢连接暂停写入，每类刷新提示或快照只保留最新一份，正常后再推送。 */
+  private write(connection: SseConnection, event: string, frame: string): void {
+    const { res, deferred } = connection;
+    if (res.writableEnded || res.destroyed) return;
+    if (connection.blocked) {
+      if (event !== 'ping') deferred.set(event, frame);
+      return;
     }
-    return false;
+    try {
+      if (res.write(frame) !== false) return;
+      connection.blocked = true;
+      res.once('drain', () => {
+        connection.blocked = false;
+        for (const [type, payload] of deferred) {
+          deferred.delete(type);
+          this.write(connection, type, payload);
+          if (connection.blocked) break;
+        }
+      });
+    } catch {
+      // 断开的连接由 close 清理。
+    }
   }
 
   private startHeartbeat(): void {
@@ -192,12 +232,7 @@ export class SseService implements OnModuleDestroy {
     this.heartbeat = setInterval(() => {
       for (const bucket of this.connections.values()) {
         for (const connection of bucket) {
-          try {
-            // 注释帧：不触发前端 onmessage，仅保活（SSE 标准心跳形式）
-            connection.res.write(': ping\n\n');
-          } catch {
-            // 同上：清理交给 close
-          }
+          this.write(connection, 'ping', 'event: ping\ndata: 1\n\n');
         }
       }
     }, HEARTBEAT_MS);
@@ -221,14 +256,15 @@ export class SseService implements OnModuleDestroy {
 
   /** 采样系统指标推给订阅者（采样失败只跳过，不中断定时器）。 */
   private async pushMetrics(): Promise<void> {
-    if (!this.hasTopicSubscribers('metrics')) {
-      return;
-    }
+    if (!this.watching.size || this.sampling) return;
+    this.sampling = true;
     try {
       const snapshot = await this.metricsService.getSnapshot();
       this.broadcast(SseEvents.METRICS, snapshot);
     } catch {
       // 采样失败：本周期跳过（下一周期自然重试）
+    } finally {
+      this.sampling = false;
     }
   }
 
@@ -243,5 +279,7 @@ export class SseService implements OnModuleDestroy {
     }
     this.stopMetricsTimer();
     this.connections.clear();
+    this.platformUsers.clear();
+    this.watching.clear();
   }
 }

@@ -8,12 +8,12 @@
  *
  * 鉴权使用同源 HttpOnly Cookie 或显式的 Bearer 请求头。
  */
-import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { IsBoolean, IsIn } from 'class-validator';
 import { Public } from '../../common/auth/auth.guard.js';
+import { releaseRequestSlot } from '../../common/http/request-capacity.js';
 import { RawResponse } from '../../common/http/response.interceptor.js';
-import { AuthGuard } from '../../common/auth/auth.guard.js';
+import { RequirePermissions } from '../../common/auth/permission.guard.js';
 import { JwtService } from '../../common/auth/jwt.service.js';
 import { TokenBlacklistService } from '../../common/auth/token-blacklist.service.js';
 import { AuthUserService } from '../../common/auth/auth-user.service.js';
@@ -21,16 +21,8 @@ import { SessionService } from '../../common/auth/session.service.js';
 import { RedisService } from '../../common/redis/redis.service.js';
 import { authenticateRequest } from '../../common/auth/auth.guard.js';
 import { withinTenant } from '../../common/tenant/tenant-context.js';
+import { SseTopicDto } from './dto/sse.dto.js';
 import { SseService } from './sse.service.js';
-
-/** 主题订阅开关入参。 */
-export class SseTopicDto {
-  @IsIn(['metrics'], { message: '仅支持订阅 metrics 主题' })
-  topic!: 'metrics';
-
-  @IsBoolean({ message: 'enabled 必须为布尔值' })
-  enabled!: boolean;
-}
 
 @Controller('sse')
 export class SseController {
@@ -61,6 +53,9 @@ export class SseController {
       this.redis,
     );
 
+    if (res.destroyed || req.aborted) return;
+    releaseRequestSlot(res);
+
     // 标准 SSE 响应头：不做缓冲、不压缩（压缩会缓冲打破实时性）
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'private, no-store, no-transform');
@@ -71,7 +66,10 @@ export class SseController {
 
     this.sseService.subscribe(Number(user.userId), res);
     // 多实例部署时，其他节点的停用、到期或用户登出也能结束现有推送。
+    let checking = false;
     const recheck = setInterval(() => {
+      if (checking) return;
+      checking = true;
       void withinTenant(undefined, () =>
         authenticateRequest(
           req,
@@ -81,7 +79,16 @@ export class SseController {
           this.sessionService,
           this.redis,
         ),
-      ).catch(() => res.end());
+      )
+        .then(({ user: current }) => {
+          if (!current.permissions.includes('*') && !current.permissions.includes('monitor:server:list')) {
+            this.sseService.setTopic(current.userId, 'metrics', false);
+          }
+        })
+        .catch(() => res.end())
+        .finally(() => {
+          checking = false;
+        });
     }, 30000);
     recheck.unref();
     res.once('close', () => clearInterval(recheck));
@@ -89,15 +96,14 @@ export class SseController {
   }
 
   /** 订阅 / 退订主题（当前仅 metrics；前端监控页挂载/卸载时调用）。 */
-  @UseGuards(AuthGuard)
+  @RequirePermissions('monitor:server:list')
   @Post('topics')
   setTopic(@Body() dto: SseTopicDto, @Req() req: { user?: { userId: number } }): { topic: string; enabled: boolean } {
-    this.sseService.setTopic(Number(req.user?.userId ?? 0), dto.topic, dto.enabled);
-    return { topic: dto.topic, enabled: dto.enabled };
+    const found = this.sseService.setTopic(Number(req.user?.userId ?? 0), dto.topic, dto.enabled, dto.streamId);
+    return { topic: dto.topic, enabled: found && dto.enabled };
   }
 
   /** 当前在线连接数（健康检查用：前端可对比判断 SSE 是否已断）。 */
-  @UseGuards(AuthGuard)
   @Get('online-count')
   onlineCount(): { onlineUsers: number } {
     return { onlineUsers: this.sseService.onlineUserCount() };

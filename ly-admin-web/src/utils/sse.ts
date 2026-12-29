@@ -5,11 +5,12 @@
  * - 使用同源 HttpOnly Cookie，URL 中不传递任何凭据。
  * - 断线自愈：EventSource 原生自动重连；另外监听 `sse-token-changed`
  *   自定义事件（无感刷新换 token 时派发）主动重连，避免旧 token 连上被 401；
- * - 心跳兜底：后端 25s 一个注释帧，前端 90s 没有**任何**字节即视为假死，
- *   手动 close 让浏览器重连（注释帧不走 onmessage，靠原始流监听）；
+ * - 心跳兜底：后端 25s 一个 ping 事件，前端 90s 没有**任何**字节即视为假死，
+ *   手动 close 让浏览器重连；
  * - 降级：连接失败（后端未起 / 网关拦 SSE）不抛错，页面功能退回轮询，
  *   由各使用方自行回退（监控页保留 autoRefresh 轮询兜底）。
  */
+import { shallowRef } from 'vue';
 import { getSessionKey } from '@/utils/auth';
 
 /** SSE 事件名（与后端 SseEvents 对齐）。 */
@@ -32,6 +33,11 @@ export type SseStatus = 'connecting' | 'open' | 'closed';
 type Handlers = Partial<Record<string, (data: unknown) => void>>;
 
 let source: EventSource | null = null;
+// 只在当前标签页内存中保存。每次连接返回新标识，订阅时服务端还会校验登录身份和权限。
+const streamId = shallowRef<string>();
+export function getSseStreamId() {
+  return streamId.value;
+}
 let handlers: Handlers = {};
 let statusListeners: Array<(status: SseStatus) => void> = [];
 let staleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -87,19 +93,36 @@ export async function connectSse(): Promise<void> {
   subscribed = true;
   source = new EventSource('/api/sse/stream', { withCredentials: true });
 
+  const active = source;
+  active.addEventListener('ping', () => {
+    if (source === active) resetStaleTimer();
+  });
+  active.addEventListener(SseEventName.CONNECTED, (event: MessageEvent) => {
+    if (source !== active) return;
+    resetStaleTimer();
+    try {
+      const data = JSON.parse(event.data);
+      streamId.value = typeof data?.streamId === 'string' ? data.streamId : undefined;
+    } catch {
+      streamId.value = undefined;
+    }
+  });
   source.onopen = () => {
+    if (source !== active) return;
     connected = true;
     resetStaleTimer();
     notifyStatus();
   };
 
   source.onerror = () => {
+    if (source !== active) return;
+    streamId.value = undefined;
     connected = false;
     // EventSource 会自动重连；这里只同步状态（真正放弃由 readyState 判定）
     if (source?.readyState === EventSource.CLOSED) {
       source = null;
-      notifyStatus();
     }
+    notifyStatus();
   };
 
   // 已注册的事件逐个绑定
@@ -120,7 +143,9 @@ function bindEvent(event: string, handler: (data: unknown) => void): void {
   if (existing) {
     source?.removeEventListener(event, existing);
   }
+  const bound = source;
   const wrapper = (raw: MessageEvent): void => {
+    if (!bound || bound !== source) return;
     // 任何事件帧都算「有字节」，重置假死计时
     resetStaleTimer();
     let data: unknown = raw.data;
@@ -140,6 +165,7 @@ function bindEvent(event: string, handler: (data: unknown) => void): void {
 /** 关闭连接（登出 / token 失效时调用）。 */
 export function closeSse(): void {
   subscribed = false;
+  streamId.value = undefined;
   boundListeners.clear();
   if (staleTimer) {
     clearTimeout(staleTimer);
@@ -161,6 +187,7 @@ export function onSseEvent(event: string, handler: (data: unknown) => void): () 
   handlers[event] = handler;
   bindEvent(event, handler);
   return () => {
+    if (handlers[event] !== handler) return;
     delete handlers[event];
     const wrapper = boundListeners.get(event);
     if (wrapper) {
