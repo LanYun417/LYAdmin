@@ -6,11 +6,11 @@
  */
 export const BUILD_INFO = {
   "version": "1.0.0",
-  "commit": "1971b29865ef5a366a68ec5f1d4930a811782c42",
-  "shortCommit": "1971b29",
+  "commit": "886e1666082def6fff15f203ac3ee1b5c6d68a1e",
+  "shortCommit": "886e166",
   "branch": "main",
-  "buildTime": "2026-12-05T16:12:26.732Z",
-  "node": "v24.22.3"
+  "buildTime": "2026-12-29T14:30:28.148Z",
+  "node": "v24.24.0"
 } as const;
 
 export type BuildInfo = typeof BUILD_INFO;
