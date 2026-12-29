@@ -40,6 +40,23 @@ describe('gen-api-docs 确定性', () => {
     expect(second.openapi).toBe(first.openapi);
   });
 
+  it('分片使用 multipart 与简短确认，监控订阅列出连接标识', () => {
+    const { docs, openapi } = generateOnce();
+    expect(docs).toContain('/files/chunk?ack=1');
+    expect(docs).toContain('file=@demo.txt');
+    expect(docs).toContain('"name": "streamId"');
+    const spec = JSON.parse(
+      openapi
+        .slice(openapi.indexOf('= {') + 2)
+        .trim()
+        .replace(/;$/, ''),
+    );
+    const chunk = spec.paths['/api/files/chunk'].post;
+    expect(chunk.requestBody.content['multipart/form-data'].schema.allOf[1].properties.file.format).toBe('binary');
+    expect(chunk.responses[200].content['application/json'].schema.properties.data.required).toEqual(['received']);
+    expect(spec.components.schemas.SseTopicDto.required).toEqual(['topic', 'enabled']);
+  });
+
   it('产物不含生成期内部字段（bodyDto/queryDto/isRaw）', () => {
     const { docs } = generateOnce();
     expect(docs).not.toMatch(/"bodyDto"/);

@@ -236,6 +236,17 @@ const USER_LIST_SAMPLE = {
   roleIds: [3],
 };
 
+// 同名字段可能因接口不同而使用不同取值。分片示例使用单个 1 字节文件。
+const CHUNK_SAMPLE = { identifier: 'example-file-0001', filename: 'demo.txt', totalChunks: 1, totalSize: 1 };
+const DTO_SAMPLES = {
+  ImportUserListDto: USER_LIST_SAMPLE,
+  ChunkAckQueryDto: { ack: '1' },
+  ChunkUploadDto: { ...CHUNK_SAMPLE, chunkIndex: 0 },
+  MergeChunkDto: { ...CHUNK_SAMPLE, mimeType: 'text/plain' },
+  ChunkStatusQueryDto: { identifier: CHUNK_SAMPLE.identifier },
+  SseTopicDto: { topic: 'metrics', streamId: '53c394df-1d98-4c5c-9d97-d4b0ae81b16c' },
+};
+
 /** 收集 DTO 源文件（同样按路径排序，保证 dtoMap 的插入顺序确定）。 */
 function collectDtoFiles(dir) {
   const out = [];
@@ -274,7 +285,7 @@ function parseDtoFile(file, into) {
       }
       fields.push({
         name,
-        sample: node.name.text === 'ImportUserListDto' ? USER_LIST_SAMPLE[name] : undefined,
+        sample: DTO_SAMPLES[node.name.text]?.[name],
         type: member.type ? member.type.getText(sf) : 'unknown',
         optional: getDecorators(member).some((dec) => decoratorName(dec) === 'IsOptional'),
         comment: leadingJsDoc(source, member),
@@ -373,10 +384,15 @@ function pathParamSample(name) {
 }
 
 /** 拼 curl 示例。 */
-function buildCurl({ method, url, isPublic, body }) {
+function buildCurl({ method, url, isPublic, body, bodyDto }) {
   const parts = [`curl -X ${method} "${url}"`];
   if (!isPublic) {
     parts.push(`  -H "Authorization: Bearer <accessToken>"`);
+  }
+  if (bodyDto === 'ChunkUploadDto') {
+    parts.push('  -F "file=@demo.txt"');
+    for (const [key, value] of Object.entries(body)) parts.push(`  -F "${key}=${value}"`);
+    return parts.join(' \\\n');
   }
   if (body) {
     parts.push('  -H "Content-Type: application/json"');
@@ -419,7 +435,7 @@ function buildExamples({ method, fullPath, isPublic, bodyDto, queryDto, dtoMap, 
   const url = `${DOC_BASE_URL}${concretePath}${queryString ? `?${queryString}` : ''}`;
 
   return {
-    curl: buildCurl({ method, url, isPublic, body }),
+    curl: buildCurl({ method, url, isPublic, body, bodyDto }),
     pathParams: Object.keys(pathExample).length ? pathExample : undefined,
     query: Object.keys(query).length ? query : undefined,
     requestBody: body,
@@ -496,6 +512,15 @@ function buildParams({ method, fullPath, bodyDto, queryDto, isRaw, dtoMap, dynam
 
   // 3) 请求体（来自 @Body() 的 DTO）
   const bodyFields = bodyDto && dtoMap.has(bodyDto) ? dtoMap.get(bodyDto) : null;
+  if (bodyDto === 'ChunkUploadDto')
+    params.push({
+      name: 'file',
+      in: 'body',
+      type: 'binary',
+      required: true,
+      description: 'multipart/form-data 单个分片。示例使用 1 字节的 demo.txt。',
+      example: '@demo.txt',
+    });
   if (bodyFields) {
     for (const f of bodyFields) {
       params.push({
@@ -887,6 +912,30 @@ function buildOpenApi(groups, dtoMap, version) {
   };
 
   const dataSchemaFor = (ep, dm, sc) => {
+    if (ep.method === 'GET' && ep.queryDto === 'ChunkStatusQueryDto')
+      return {
+        type: 'object',
+        required: ['uploaded', 'maxTotalSize'],
+        properties: {
+          uploaded: { type: 'array', items: { type: 'integer' } },
+          maxTotalSize: { type: 'integer', description: '单个分片上传任务可保存的最大字节数', example: 2147483647 },
+        },
+      };
+    if (ep.bodyDto === 'ChunkUploadDto')
+      return {
+        type: 'object',
+        required: ['received'],
+        properties: {
+          received: { type: 'integer', example: 0 },
+          uploaded: { type: 'array', items: { type: 'integer' }, description: 'ack=1 时省略' },
+        },
+      };
+    if (ep.bodyDto === 'SseTopicDto')
+      return {
+        type: 'object',
+        required: ['topic', 'enabled'],
+        properties: { topic: { type: 'string', example: 'metrics' }, enabled: { type: 'boolean' } },
+      };
     if (ep.bodyDto && dm.has(ep.bodyDto) && ['POST', 'PUT', 'PATCH'].includes(ep.method)) {
       ensureSchema(ep.bodyDto, dm, sc);
       return { $ref: `#/components/schemas/${ep.bodyDto}` };
@@ -963,10 +1012,25 @@ function buildOpenApi(groups, dtoMap, version) {
 
       if (ep.bodyDto && dtoMap.has(ep.bodyDto)) {
         ensureSchema(ep.bodyDto, dtoMap, schemas);
-        op.requestBody = {
-          required: true,
-          content: { 'application/json': { schema: { $ref: `#/components/schemas/${ep.bodyDto}` } } },
-        };
+        const ref = { $ref: `#/components/schemas/${ep.bodyDto}` };
+        const content =
+          ep.bodyDto === 'ChunkUploadDto'
+            ? {
+                'multipart/form-data': {
+                  schema: {
+                    allOf: [
+                      ref,
+                      {
+                        type: 'object',
+                        required: ['file'],
+                        properties: { file: { type: 'string', format: 'binary' } },
+                      },
+                    ],
+                  },
+                },
+              }
+            : { 'application/json': { schema: ref } };
+        op.requestBody = { required: true, content };
       }
 
       if (ep.isRaw) {

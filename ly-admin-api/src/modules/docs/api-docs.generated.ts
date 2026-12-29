@@ -3519,7 +3519,7 @@ export const API_DOCS: ApiDocGroup[] = [
       {
         "method": "GET",
         "path": "/api/files/chunk/status",
-        "summary": "分片状态：已上传的序号列表（断点续传的依据）",
+        "summary": "分片状态：已收序号与单文件大小上限（字节）",
         "permission": [
           "file:upload"
         ],
@@ -3532,13 +3532,13 @@ export const API_DOCS: ApiDocGroup[] = [
             "type": "string",
             "required": true,
             "description": "",
-            "example": "示例值"
+            "example": "example-file-0001"
           }
         ],
         "examples": {
-          "curl": "curl -X GET \"http://localhost:3100/api/files/chunk/status?identifier=%E7%A4%BA%E4%BE%8B%E5%80%BC\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "curl": "curl -X GET \"http://localhost:3100/api/files/chunk/status?identifier=example-file-0001\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
           "query": {
-            "identifier": "示例值"
+            "identifier": "example-file-0001"
           }
         }
       },
@@ -3658,12 +3658,28 @@ export const API_DOCS: ApiDocGroup[] = [
         "action": "",
         "params": [
           {
+            "name": "ack",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "1 仅返回 received，0 或不传时同时返回 uploaded。",
+            "example": "1"
+          },
+          {
+            "name": "file",
+            "in": "body",
+            "type": "binary",
+            "required": true,
+            "description": "multipart/form-data 单个分片。示例使用 1 字节的 demo.txt。",
+            "example": "@demo.txt"
+          },
+          {
             "name": "identifier",
             "in": "body",
             "type": "string",
             "required": true,
             "description": "上传标识：同一文件的各分片必须一致（建议用文件内容的采样哈希）",
-            "example": "示例值"
+            "example": "example-file-0001"
           },
           {
             "name": "chunkIndex",
@@ -3671,7 +3687,7 @@ export const API_DOCS: ApiDocGroup[] = [
             "type": "number",
             "required": true,
             "description": "分片序号（从 0 开始）",
-            "example": 1
+            "example": 0
           },
           {
             "name": "totalChunks",
@@ -3687,7 +3703,7 @@ export const API_DOCS: ApiDocGroup[] = [
             "type": "string",
             "required": true,
             "description": "原始文件名（决定落盘扩展名分组与对外名称，按扩展名白名单校验）",
-            "example": "示例值"
+            "example": "demo.txt"
           },
           {
             "name": "totalSize",
@@ -3699,12 +3715,15 @@ export const API_DOCS: ApiDocGroup[] = [
           }
         ],
         "examples": {
-          "curl": "curl -X POST \"http://localhost:3100/api/files/chunk\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"identifier\": \"示例值\",\n      \"chunkIndex\": 1,\n      \"totalChunks\": 1,\n      \"filename\": \"示例值\",\n      \"totalSize\": 1\n    }'",
+          "curl": "curl -X POST \"http://localhost:3100/api/files/chunk?ack=1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -F \"file=@demo.txt\" \\\n  -F \"identifier=example-file-0001\" \\\n  -F \"chunkIndex=0\" \\\n  -F \"totalChunks=1\" \\\n  -F \"filename=demo.txt\" \\\n  -F \"totalSize=1\"",
+          "query": {
+            "ack": "1"
+          },
           "requestBody": {
-            "identifier": "示例值",
-            "chunkIndex": 1,
+            "identifier": "example-file-0001",
+            "chunkIndex": 0,
             "totalChunks": 1,
-            "filename": "示例值",
+            "filename": "demo.txt",
             "totalSize": 1
           }
         }
@@ -3725,7 +3744,7 @@ export const API_DOCS: ApiDocGroup[] = [
             "type": "string",
             "required": true,
             "description": "",
-            "example": "示例值"
+            "example": "example-file-0001"
           },
           {
             "name": "totalChunks",
@@ -3741,7 +3760,7 @@ export const API_DOCS: ApiDocGroup[] = [
             "type": "string",
             "required": true,
             "description": "",
-            "example": "示例值"
+            "example": "demo.txt"
           },
           {
             "name": "totalSize",
@@ -3757,7 +3776,7 @@ export const API_DOCS: ApiDocGroup[] = [
             "type": "string",
             "required": false,
             "description": "文件 MIME（决定白名单校验；浏览器 `file.type`，为空串时按不允许处理，与直传同口径）",
-            "example": "示例值"
+            "example": "text/plain"
           },
           {
             "name": "bizType",
@@ -3777,13 +3796,13 @@ export const API_DOCS: ApiDocGroup[] = [
           }
         ],
         "examples": {
-          "curl": "curl -X POST \"http://localhost:3100/api/files/chunk/merge\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"identifier\": \"示例值\",\n      \"totalChunks\": 1,\n      \"filename\": \"示例值\",\n      \"totalSize\": 1,\n      \"mimeType\": \"示例值\",\n      \"bizType\": \"示例值\",\n      \"bizId\": 1\n    }'",
+          "curl": "curl -X POST \"http://localhost:3100/api/files/chunk/merge\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"identifier\": \"example-file-0001\",\n      \"totalChunks\": 1,\n      \"filename\": \"demo.txt\",\n      \"totalSize\": 1,\n      \"mimeType\": \"text/plain\",\n      \"bizType\": \"示例值\",\n      \"bizId\": 1\n    }'",
           "requestBody": {
-            "identifier": "示例值",
+            "identifier": "example-file-0001",
             "totalChunks": 1,
-            "filename": "示例值",
+            "filename": "demo.txt",
             "totalSize": 1,
-            "mimeType": "示例值",
+            "mimeType": "text/plain",
             "bizType": "示例值",
             "bizId": 1
           }
@@ -3866,13 +3885,13 @@ export const API_DOCS: ApiDocGroup[] = [
             "type": "string",
             "required": true,
             "description": "",
-            "example": "示例值"
+            "example": "example-file-0001"
           }
         ],
         "examples": {
-          "curl": "curl -X DELETE \"http://localhost:3100/api/files/chunk?identifier=%E7%A4%BA%E4%BE%8B%E5%80%BC\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "curl": "curl -X DELETE \"http://localhost:3100/api/files/chunk?identifier=example-file-0001\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
           "query": {
-            "identifier": "示例值"
+            "identifier": "example-file-0001"
           }
         }
       }
@@ -6297,11 +6316,44 @@ export const API_DOCS: ApiDocGroup[] = [
         "method": "POST",
         "path": "/api/sse/topics",
         "summary": "订阅 / 退订主题（当前仅 metrics；前端监控页挂载/卸载时调用）",
-        "permission": [],
+        "permission": [
+          "monitor:server:list"
+        ],
         "isPublic": false,
         "action": "",
+        "params": [
+          {
+            "name": "topic",
+            "in": "body",
+            "type": "'metrics'",
+            "required": true,
+            "description": "监控指标主题。",
+            "example": "metrics"
+          },
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "boolean",
+            "required": true,
+            "description": "开启或暂停本连接的指标推送。",
+            "example": true
+          },
+          {
+            "name": "streamId",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "connected 帧返回的连接标识，用于隔离同一账号的标签页。",
+            "example": "53c394df-1d98-4c5c-9d97-d4b0ae81b16c"
+          }
+        ],
         "examples": {
-          "curl": "curl -X POST \"http://localhost:3100/api/sse/topics\" \\\n  -H \"Authorization: Bearer <accessToken>\""
+          "curl": "curl -X POST \"http://localhost:3100/api/sse/topics\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"topic\": \"metrics\",\n      \"enabled\": true,\n      \"streamId\": \"53c394df-1d98-4c5c-9d97-d4b0ae81b16c\"\n    }'",
+          "requestBody": {
+            "topic": "metrics",
+            "enabled": true,
+            "streamId": "53c394df-1d98-4c5c-9d97-d4b0ae81b16c"
+          }
         }
       }
     ]

@@ -5984,7 +5984,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "tags": [
           "文件管理"
         ],
-        "summary": "分片状态：已上传的序号列表（断点续传的依据）",
+        "summary": "分片状态：已收序号与单文件大小上限（字节）",
         "operationId": "get__api_files_chunk_status",
         "parameters": [
           {
@@ -5993,7 +5993,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "required": true,
             "schema": {
               "type": "string",
-              "example": "示例值"
+              "example": "example-file-0001"
             }
           }
         ],
@@ -6016,22 +6016,21 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                     },
                     "data": {
                       "type": "object",
+                      "required": [
+                        "uploaded",
+                        "maxTotalSize"
+                      ],
                       "properties": {
-                        "list": {
+                        "uploaded": {
                           "type": "array",
-                          "items": {}
+                          "items": {
+                            "type": "integer"
+                          }
                         },
-                        "total": {
+                        "maxTotalSize": {
                           "type": "integer",
-                          "example": 0
-                        },
-                        "page": {
-                          "type": "integer",
-                          "example": 1
-                        },
-                        "pageSize": {
-                          "type": "integer",
-                          "example": 10
+                          "description": "单个分片上传任务可保存的最大字节数",
+                          "example": 2147483647
                         }
                       }
                     }
@@ -6315,12 +6314,41 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ],
         "summary": "分片上传（单片）。 前端把大文件切成 chunkSize 的片后逐片提交（字段名 `file`）， 中断后凭 identifier 查 chunk/status 续传，全部到齐后调 chunk/merge",
         "operationId": "post__api_files_chunk",
+        "parameters": [
+          {
+            "name": "ack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "1 仅返回 received，0 或不传时同时返回 uploaded。",
+              "example": "1"
+            },
+            "description": "1 仅返回 received，0 或不传时同时返回 uploaded。"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/ChunkUploadDto"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ChunkUploadDto"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "file"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "format": "binary"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -6343,7 +6371,23 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "example": "success"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/ChunkUploadDto"
+                      "type": "object",
+                      "required": [
+                        "received"
+                      ],
+                      "properties": {
+                        "received": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "uploaded": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "description": "ack=1 时省略"
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -6375,7 +6419,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "required": true,
             "schema": {
               "type": "string",
-              "example": "示例值"
+              "example": "example-file-0001"
             }
           }
         ],
@@ -10323,6 +10367,16 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ],
         "summary": "订阅 / 退订主题（当前仅 metrics；前端监控页挂载/卸载时调用）",
         "operationId": "post__api_sse_topics",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SseTopicDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "成功（统一信封 { code, message, data }）",
@@ -10340,7 +10394,22 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                       "type": "string",
                       "example": "success"
                     },
-                    "data": {}
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "topic",
+                        "enabled"
+                      ],
+                      "properties": {
+                        "topic": {
+                          "type": "string",
+                          "example": "metrics"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
                   },
                   "required": [
                     "code",
@@ -14756,12 +14825,12 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "identifier": {
             "type": "string",
             "description": "上传标识：同一文件的各分片必须一致（建议用文件内容的采样哈希）",
-            "example": "示例值"
+            "example": "example-file-0001"
           },
           "chunkIndex": {
             "type": "number",
             "description": "分片序号（从 0 开始）",
-            "example": 1
+            "example": 0
           },
           "totalChunks": {
             "type": "number",
@@ -14771,7 +14840,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "filename": {
             "type": "string",
             "description": "原始文件名（决定落盘扩展名分组与对外名称，按扩展名白名单校验）",
-            "example": "示例值"
+            "example": "demo.txt"
           },
           "totalSize": {
             "type": "number",
@@ -14792,7 +14861,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "properties": {
           "identifier": {
             "type": "string",
-            "example": "示例值"
+            "example": "example-file-0001"
           },
           "totalChunks": {
             "type": "number",
@@ -14800,7 +14869,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           },
           "filename": {
             "type": "string",
-            "example": "示例值"
+            "example": "demo.txt"
           },
           "totalSize": {
             "type": "number",
@@ -14809,7 +14878,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "mimeType": {
             "type": "string",
             "description": "文件 MIME（决定白名单校验；浏览器 `file.type`，为空串时按不允许处理，与直传同口径）",
-            "example": "示例值"
+            "example": "text/plain"
           },
           "bizType": {
             "type": "string",
@@ -15330,6 +15399,30 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           "url",
           "bindDn",
           "baseDn"
+        ]
+      },
+      "SseTopicDto": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "监控指标主题。",
+            "example": "metrics"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "开启或暂停本连接的指标推送。",
+            "example": true
+          },
+          "streamId": {
+            "type": "string",
+            "description": "connected 帧返回的连接标识，用于隔离同一账号的标签页。",
+            "example": "53c394df-1d98-4c5c-9d97-d4b0ae81b16c"
+          }
+        },
+        "required": [
+          "topic",
+          "enabled"
         ]
       },
       "CreateExportTaskDto": {
