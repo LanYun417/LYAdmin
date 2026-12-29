@@ -118,7 +118,7 @@ LYAdmin 面向企业内部运营 / 管理场景，提供一套可直接二次开
 | 字典管理        | 字典类型 + 字典项两表；类型编码创建后不可改；内置字典保护；业务侧 `useDict` 缓存取数                                                                                                                                                                                                                                              |
 | 参数管理        | 单值可调的系统参数；键名创建后不可改；内置参数禁删                                                                                                                                                                                                                                                                                |
 | 日志管理        | 登录日志 / 操作日志 / HTTP 访问日志；条件筛选 + 导出 + 单条 / 多选删除；自动归档 + 按保留天数与条数清理、磁盘日志分片与总容量限制；敏感接口仅采集元数据；traceId 全链路贯穿（响应头 `X-Request-Id` 回带，HTTP ↔ 操作 ↔ 错误日志同号可对齐）；**异步导出中心**（大数据量导出转后台任务，完成后站内通知领取，文件按保留期自动清理） |
-| 文件管理        | 多文件上传、哈希秒传预检、按扩展名分目录存储、类型 / 大小白名单、列表多条件筛选、下载、删除、静态访问（防盗链 + 图片按需缩放）；**大文件分片上传**（5MB 切片、并发 3、失败重试、暂停 / 恢复、断点续传、合并时流式哈希秒传）与**分片下载**（Range 断点续传 + 进度）                                                                |
+| 文件管理        | 多文件上传、哈希秒传预检、按扩展名分目录存储、类型 / 大小白名单、列表多条件筛选、下载、删除、静态访问（防盗链 + 图片按需缩放）；**大文件分片上传**（5 MiB 切片、常规 3 路 / 弱网 1 路、短暂故障重试、暂停 / 恢复、断点续传、合并时流式哈希秒传）与**分片下载**（Range 分段重试 + 进度）                                           |
 | 代码生成        | 读取数据表结构 → 预览 → 生成前后端 CRUD 骨架（下载 ZIP 或写入项目目录，含 Prisma model 与 NestJS 模块接线）                                                                                                                                                                                                                       |
 | 前端组件库      | 可搜索的组件目录、交互演示、Vue 单文件源码和接口说明，支持配置式和插槽式开发                                                                                                                                                                                                                                                      |
 | 接口文档        | `GET /api/docs` 扫描控制器自动生成接口清单（方法 / 路径 / 权限码 / 说明）；前端「接口文档」页按模块检索浏览                                                                                                                                                                                                                       |
@@ -380,7 +380,7 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 | `pnpm run guard:imports`     | 校验已入库文件的相对导入可解析（干净克隆可构建）             |
 | `pnpm run guard:locale`      | 校验 zh-CN / en-US 语言包 key 与占位符一致                   |
 | `pnpm run guard:perf`        | 前端性能反模式门禁（包根全量引入 / 命令 API / 路由静态引用） |
-| `pnpm run guard:bundle`      | 前端产物体积预算门禁（超预算即失败，见下）                   |
+| `pnpm run guard:bundle`      | 前端 JS/CSS 总量、分包和入口 Brotli/gzip 体积预算            |
 | `pnpm run slow-sql`          | 慢 SQL 聚合报告（读 `ly-admin-api/logs/db-*.log`）           |
 | `pnpm run backup:db`         | 数据库备份（mysqldump → gzip，默认保留 7 份）                |
 | `pnpm run commit`            | cz-git 交互式生成规范提交                                    |
@@ -441,6 +441,10 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 | `DATABASE_URL`                      | `mysql://…`                   | 可选。Prisma CLI 用的完整连接串（优先于 `DB_*` 拼装）                                                                                              |
 | `DB_LOGGING`                        | `true`                        | 是否订阅 Prisma 查询事件（慢 SQL 日志 `db-*.log`）                                                                                                 |
 | `DB_CONNECTION_LIMIT`               | `10`                          | 数据库连接池上限（1~100）                                                                                                                          |
+| `API_MAX_CONCURRENT`                | 自动                          | 单进程普通接口并发。默认连接数 × 8，自动值范围 12～64                                                                                              |
+| `API_QUEUE_LIMIT`                   | 自动                          | 普通等待队列默认并发数 × 4，设为 0 关闭排队                                                                                                        |
+| `API_QUEUE_TIMEOUT_MS`              | `2000`                        | 请求进业务逻辑前的最长等待时间（毫秒）                                                                                                             |
+| `API_TRANSFER_CONCURRENCY`          | 自动                          | 上传、分片合并、同步导出和下载的独立并发，自动值为 1～4                                                                                            |
 | `JWT_ACCESS_SECRET`                 | `<32 字节随机 hex>`           | accessToken 密钥（**必填**，无默认值）                                                                                                             |
 | `JWT_REFRESH_SECRET`                | `<32 字节随机 hex>`           | refreshToken 密钥（**必填**，须与上方不同）                                                                                                        |
 | `JWT_ACCESS_EXPIRES_IN`             | `2h`                          | accessToken 有效期                                                                                                                                 |
@@ -454,10 +458,10 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 | `UPLOAD_MAX_SIZE`                   | `10485760`                    | 单文件上限（字节，10MB）                                                                                                                           |
 | `UPLOAD_MAX_COUNT`                  | `10`                          | 单次最多文件数                                                                                                                                     |
 | `UPLOAD_USER_QUOTA_MB`              | `512`                         | 单用户累计上传配额（MB），`0` = 不限                                                                                                               |
-| `UPLOAD_CHUNK_SIZE`                 | `5242880`                     | 分片上传单片大小（字节，5MB；前端切片与后端单片上限共用）                                                                                          |
+| `UPLOAD_CHUNK_SIZE`                 | `5242880`                     | 分片上传单片大小（字节，默认 5 MiB，调整时同步修改前端 CHUNK_SIZE）                                                                                |
 | `UPLOAD_CHUNK_DIR`                  | `cache/chunks`                | 分片暂存目录（须位于 `UPLOAD_DIR` 之外，半成品不可公开访问）                                                                                       |
 | `UPLOAD_CHUNK_TTL_HOURS`            | `24`                          | 分片暂存保留小时数，超过视为废弃由定时任务清理                                                                                                     |
-| `UPLOAD_CHUNK_MAX_TOTAL_SIZE`       | `5368709120`                  | 分片上传的单文件总大小上限（字节，5GB）                                                                                                            |
+| `UPLOAD_CHUNK_MAX_TOTAL_SIZE`       | `2147483647`                  | 分片上传的单文件字节上限，超过 `sys_file.size` 的有符号 INT 范围会按字段上限计算，用户配额另计                                                     |
 | `UPLOAD_CHUNK_SWEEP_ENABLED`        | `true`                        | 分片清理任务开关                                                                                                                                   |
 | `UPLOAD_CHUNK_SWEEP_INTERVAL_HOURS` | `6`                           | 分片清理间隔（小时）                                                                                                                               |
 | `UPLOAD_CACHE_DIR`                  | `cache/images`                | 图片缩放缓存目录（须位于 `UPLOAD_DIR` 之外）                                                                                                       |
@@ -515,6 +519,14 @@ pnpm run dev:web   # 前端 http://localhost:5173（等价 cd ly-admin-web && pn
 
 ## 部署
 
+### 低带宽与小规格服务器
+
+- 浏览器开启节省流量、检测到慢速网络或首屏资源传输较慢时，工作台优先用轻量图表。可在首页随时切换到完整图表。统计范围与数据来源保持一致。
+- 同源部署会协商 Brotli 或 gzip，发布前端时同时保留原文件、`.br` 和 `.gz`。自定义菜单图标、富文本和完整图表按需加载。
+- 可用 `DB_CONNECTION_LIMIT=3` 作为小规格单进程的试测起点。留空并发配置时，普通接口最多同时处理 24 个，另有 96 个等待位置，文件传输同时处理 2 个。队满或等待超时会在执行前返回 503 和 `Retry-After`。请按实际 CPU、内存、数据库延迟与实例数复测后定值。
+- 文件传输单次请求超时为 240 秒。临时分片按企业和上传账号隔离，**从旧版升级时，尚未合并的文件需重新上传**，已保存的文件不受影响。
+- 详见[部署与调优](./deploy/README.md#低配服务器与并发保护)和[性能与并发测试指南](./.agents/skills/ly-admin-dev/references/performance.md)。配置调整后需重启 API 服务。
+
 ### 方式一：同源部署（推荐）
 
 前端产物直接构建进后端目录，由后端一并托管：
@@ -533,7 +545,7 @@ NODE_ENV=production node dist/main.js
 - 后端启动时若 `web/` 存在，会自动托管该目录，并对前端 history 路由做 `index.html` 回退。
 - 产物目录可用 `WEB_DIST_DIR` 覆盖（相对 `ly-admin-api/`）。
 - 同源部署下静态资源的防盗链「同源放行」天然成立，无需配置 `UPLOAD_ALLOWED_REFERERS`。
-- 后端已内置响应压缩与静态缓存：构建产物优先返回 `.br` / `.gz`（1 年 immutable），上传文件缓存 30 天，`index.html` 每次校验；无需再为预压缩单独配置 Nginx。
+- 后端可直接提供 `.br` 和 `.gz` 副本。带哈希的 `assets/` 文件缓存 1 年，`index.html` 等根目录文件每次校验。公开上传文件可缓存 30 天，企业文件需要会话和归属校验，禁止共享缓存。
 
 ### 方式二：前后端分离部署
 
@@ -572,7 +584,7 @@ pnpm run backup:db -- --list      # 查看已有备份
 
 ## AI 辅助二次开发
 
-仓库自带 [ly-admin-dev 开发技能](./.agents/skills/ly-admin-dev/SKILL.md)，覆盖模块定位、前后端开发、数据库迁移、菜单权限、多租户和测试交付。用 AI 打开仓库根目录后，支持 `$` 技能调用的工具可以使用 `$ly-admin-dev`。其他能读取仓库文件的工具可直接使用下面的提示词。
+仓库自带 [ly-admin-dev 开发技能](./.agents/skills/ly-admin-dev/SKILL.md)，覆盖模块定位、前后端开发、数据库迁移、菜单权限、多租户、性能调优、并发验证和测试交付。用 AI 打开仓库根目录后，支持 `$` 技能调用的工具可以使用 `$ly-admin-dev`。其他能读取仓库文件的工具可直接使用下面的提示词。
 
 > 请先阅读 `.agents/skills/ly-admin-dev/SKILL.md`，按需查看它链接的参考文件。给参数管理增加“是否内置”筛选，沿用现有分页和权限，验证筛选、重置和手机布局，说明实际运行的检查。
 

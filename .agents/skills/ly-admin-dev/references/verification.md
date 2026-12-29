@@ -60,10 +60,10 @@ git diff --cached --check
 
 ## 使用真实服务的检查
 
-1. `pnpm --dir ly-admin-api run test:e2e` 使用 `vitest.config.e2e.ts`，会启动应用、执行种子并写真实数据。使用独立、已迁移的测试库，按实际需要隔离 Redis、日志、上传和导出目录。测试配置关闭部分限流，只在测试环境使用。筛选单文件可运行 `pnpm --dir ly-admin-api exec vitest run --config ./vitest.config.e2e.ts test/contract.e2e-spec.ts`。
+1. `pnpm --dir ly-admin-api run test:e2e` 使用 `vitest.config.e2e.ts`，会启动应用、执行种子并写真实数据。使用独立测试库，迁移后执行 `pnpm --dir ly-admin-api run prisma:comments`，契约测试会核对表注释。设备数限制与会话画像需要独立 Redis，另行隔离日志、上传和导出目录。测试配置关闭部分限流，只在测试环境使用。筛选单文件可运行 `pnpm --dir ly-admin-api exec vitest run --config ./vitest.config.e2e.ts test/contract.e2e-spec.ts`。
 2. `ly-admin-api/test/tenants.e2e-spec.ts` 仅在 `TENANT_E2E=1` 时启用。按测试开头的断言准备独立临时库，主机为 `localhost`，库名匹配 `^ly_admin_tenant_test_[a-z0-9]+$`。要求 Redis 主机为空、验证码关闭、日志保留开启且 MFA 可用。使用临时测试密钥，检查 `DATABASE_URL` 与 `DB_*` 指向一致，迁移后再跑该文件。检查输出中真实执行的用例，跳过不算通过。
 3. Web E2E 见 `ly-admin-web/playwright.config.ts` 和 `e2e/global-setup.ts`。准备可用 Chromium 与测试管理员，按需设置 `E2E_ADMIN_PASSWORD`。该配置会复用现有服务，先确认端口上是测试环境。运行 `pnpm --dir ly-admin-web run test:e2e:web`，或用 `pnpm --dir ly-admin-web exec playwright test e2e/mobile.spec.ts --project=mobile-chromium`。桌面项目为 `desktop-chromium`。检查新增页面是否实际在用例覆盖范围内，补充用例或手工交互。
-4. 性能比较使用相同数据量、筛选条件和缓存状态。API 记录耗时分布、SQL 次数和响应大小，Web 记录请求数、路由资源和可用时间。无可比测量时只说明实现和预期，不声称具体提升。
+4. `PERF_E2E=1` 的并发回归会改租户开关并写队列，先按[性能与并发](performance.md)准备专用测试库，勿复用普通 E2E 数据或日常开发库。性能比较使用相同数据量、筛选条件和缓存状态。API 记录耗时分布、SQL 次数和响应大小，Web 记录请求数、路由资源和可用时间。无可比测量时只说明实现和预期，不声称具体提升。
 
 ## 常见现象与定位顺序
 

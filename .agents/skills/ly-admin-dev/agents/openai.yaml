@@ -1,4 +1,4 @@
 interface:
   display_name: 'ly-admin 二次开发'
-  short_description: '沿用 ly-admin 现有模块完成前后端开发、权限接入与验证'
+  short_description: '面向 ly-admin 的前后端开发、租户权限、性能优化与回归验证'
   default_prompt: '请用 $ly-admin-dev 按项目现有模式实现我的需求，并验证受影响的功能。'

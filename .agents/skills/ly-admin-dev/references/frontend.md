@@ -53,6 +53,7 @@ const { loading, list, total, query, search, reset, getList, changePage, changeP
 - 沿用现有 Tailwind、组件样式和主题变量，支持亮暗主题。内容列可收缩，筛选与按钮可换行。表格在自身容器横向滚动，宽操作列用 `useWideActionColumn()` 绑定 `:fixed`。按需复用 `useFillContentHeight` 和 `useResponsiveSize`，避免给页面固定桌面宽度。
 - 至少覆盖任务相关的窄屏和桌面。建议另测 320、390、768、1024、1440 像素及手机横屏。实际点开弹窗、下拉、日期选择、分页和确认按钮，检查键盘焦点、滚动、长内容及加载、空态和失败重试。不要仅靠隐藏整页溢出修复布局。
 - 页面路由懒加载。命令式 `ElMessage`、`ElMessageBox` 从 `@/utils/element` 引入。图表查 `utils/echarts.ts`、`composables/useChart.ts`。避免从包根全量导入 ECharts、Element Plus 或 lodash。高频请求去重，隐藏或销毁时释放订阅、计时器与图表。
-- 性能需求用同一数据规模和环境比较首屏请求、构建产物、交互等待及重复请求。运行 `pnpm run guard:perf` 和构建后的 `pnpm run guard:bundle`。门禁通过不能证明真实加载时间已改善。
+- 工作台内置图标走 `styles/workspace-icons.scss`，自定义菜单仍可触发字体回退。首页图表参考 `views/home/connection.ts` 与 `views/home/components/LiteTrend.vue`，保留手动切换和数值读取。变更拆包后检查首次登录、首页刷新和按需弹出的主题色面板。
+- 入口体积与低带宽实测步骤见[性能与并发](performance.md)。性能需求用同一数据规模和环境比较首屏请求、构建产物、交互等待及重复请求。运行 `pnpm run guard:perf` 和构建后的 `pnpm run guard:bundle`。门禁通过不能证明真实加载时间已改善。
 
 扩展阅读见 `knowledge/前端开发规范/` 的 `07-VueRouter路由.md`、`11-Axios请求封装.md`、`17-性能优化规范.md` 和 `20-业务组件封装.md`。

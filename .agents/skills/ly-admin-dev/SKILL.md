@@ -1,6 +1,6 @@
 ---
 name: ly-admin-dev
-description: 在 ly-admin 仓库中进行二次开发、修复和验证。用于定位 Vue 3 页面与 NestJS 接口，新增或调整业务模块、Prisma 数据模型、动态菜单、角色权限和多租户功能，以及排查本项目的联调、构建和部署问题。
+description: 在 ly-admin 仓库中进行二次开发、修复和验证。用于定位 Vue 3 页面与 NestJS 接口，新增或调整业务模块、Prisma 数据模型、动态菜单、角色权限和多租户功能，优化弱网加载、小连接池、并发写入和实时推送，以及排查本项目的联调、构建和部署问题。
 ---
 
 # ly-admin 二次开发
@@ -33,6 +33,7 @@ description: 在 ly-admin 仓库中进行二次开发、修复和验证。用于
 | Prisma 模型、迁移、种子和已有库升级        | [数据变更](references/database.md)                  |
 | 身份、菜单、授权、数据权限、租户开关和隔离 | [权限与多租户](references/access.md)                |
 | 日志、文件、批量导入、导出、任务、推送     | [公共能力](references/services.md)                  |
+| 首屏与弱网、接口性能、连接池、过载与并发   | [性能测量与并发回归](references/performance.md)     |
 | 选择测试、排错、CI、构建与部署             | [验证与交付](references/verification.md)            |
 
 跨端需求先看实例，再按缺口查对应专题。已有详细规范位于 `knowledge/`，用各专题末尾的文件名定位，避免一次加载全部文档、生成代码或构建产物。

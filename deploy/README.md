@@ -107,19 +107,22 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 ## 4. 必需 / 关键环境变量（写入 `deploy/.env`）
 
-| 变量                                       | 必需 | 说明                                                                           |
-| ------------------------------------------ | ---- | ------------------------------------------------------------------------------ |
-| `DB_PASSWORD`                              | ✅   | MySQL root 口令；compose 里用 `${DB_PASSWORD:?}` 强制，缺失直接报错退出        |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | ✅   | 两个密钥无默认值，缺失后端拒绝启动（刻意如此）；用 `openssl rand -hex 32` 生成 |
-| `SEED_ADMIN_PASSWORD`                      | 建议 | 超管初始口令。**不设置时用开发默认弱口令，并在 production 打 warn**            |
-| `DB_NAME`                                  | 否   | 默认 `ly_admin`                                                                |
-| `HOST_PORT`                                | 否   | 宿主机映射端口，默认 `3000`                                                    |
-| `CORS_ORIGIN`                              | 否   | 同源部署留空，其他同站来源需逐个列出完整来源地址                               |
-| `APP_VERSION` / `GIT_COMMIT`               | 否   | 会出现在 `/api/health/live` 里，便于确认线上跑的是哪个提交                     |
-| `UPLOAD_MAX_SIZE`                          | 否   | 默认 10MB；改了要同步 nginx 的 `client_max_body_size`                          |
-| `UPLOAD_USER_QUOTA_MB`                     | 否   | 单用户累计上传配额（MB），默认 512，`0` = 不限；防止单个账号塞满磁盘           |
-| `CAPTCHA_ENABLED`                          | 否   | 默认开启登录图形验证码                                                         |
-| `SECURITY_HSTS` / `CSP_POLICY`             | 否   | 生产默认启用 HSTS，CSP 默认仅允许同源脚本                                      |
+| 变量                                                | 必需 | 说明                                                                           |
+| --------------------------------------------------- | ---- | ------------------------------------------------------------------------------ |
+| `DB_PASSWORD`                                       | ✅   | MySQL root 口令；compose 里用 `${DB_PASSWORD:?}` 强制，缺失直接报错退出        |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`          | ✅   | 两个密钥无默认值，缺失后端拒绝启动（刻意如此）；用 `openssl rand -hex 32` 生成 |
+| `SEED_ADMIN_PASSWORD`                               | 建议 | 超管初始口令。**不设置时用开发默认弱口令，并在 production 打 warn**            |
+| `DB_NAME`                                           | 否   | 默认 `ly_admin`                                                                |
+| `DB_CONNECTION_LIMIT`                               | 否   | 单进程连接池上限，默认 10                                                      |
+| `API_MAX_CONCURRENT` / `API_QUEUE_LIMIT`            | 否   | 普通接口在途与等候上限，留空自动计算                                           |
+| `API_QUEUE_TIMEOUT_MS` / `API_TRANSFER_CONCURRENCY` | 否   | 排队超时默认 2000 毫秒，文件传输并发留空自动计算                               |
+| `HOST_PORT`                                         | 否   | 宿主机映射端口，默认 `3000`                                                    |
+| `CORS_ORIGIN`                                       | 否   | 同源部署留空，其他同站来源需逐个列出完整来源地址                               |
+| `APP_VERSION` / `GIT_COMMIT`                        | 否   | 会出现在 `/api/health/live` 里，便于确认线上跑的是哪个提交                     |
+| `UPLOAD_MAX_SIZE`                                   | 否   | 默认 10MB；改了要同步 nginx 的 `client_max_body_size`                          |
+| `UPLOAD_USER_QUOTA_MB`                              | 否   | 单用户累计上传配额（MB），默认 512，`0` = 不限；防止单个账号塞满磁盘           |
+| `CAPTCHA_ENABLED`                                   | 否   | 默认开启登录图形验证码                                                         |
+| `SECURITY_HSTS` / `CSP_POLICY`                      | 否   | 生产默认启用 HSTS，CSP 默认仅允许同源脚本                                      |
 
 其余可调项见 `knowledge/后端开发规范/03-环境与配置.md`。
 
@@ -139,6 +142,25 @@ docker compose -f deploy/docker-compose.yml up -d --build
 在「系统管理 → 参数管理」按键名搜索 `sys.log.`，可分别调整 HTTP 访问、操作、登录和任务执行日志的保留条数，默认每表 5 万条。
 启动时用 `LOG_*_MAX_ROWS` 补齐缺失的内置参数，重新创建容器不会覆盖已有值。保存后无需重启，后台按 10 秒窗口合并检查，
 按时间和主键优先保留最新记录。每日任务还会按 `LOG_*_RETENTION_DAYS` 删除过期记录。
+
+### 低配服务器与并发保护
+
+下表按单个进程给出自动值。数据库还要为迁移、维护和其他实例保留连接。先在隔离环境按真实读写比例复测，观察接口 P95、队列拒绝数、连接等待、内存与磁盘延迟，再调整配置并重启 API。
+
+| DB_CONNECTION_LIMIT | 普通接口并发 | 普通队列 | 文件传输并发 | 文件传输队列 |
+| ------------------- | ------------ | -------- | ------------ | ------------ |
+| 1                   | 12           | 48       | 1            | 4            |
+| 3                   | 24           | 96       | 2            | 8            |
+| 10                  | 64           | 256      | 4            | 16           |
+
+- `API_MAX_CONCURRENT` 可设 1～1024，自动值取数据库连接数乘 8 并限制在 12～64。`API_QUEUE_LIMIT` 可设 0～4096，默认并发乘 4，设为 0 时没有等候位置。`API_QUEUE_TIMEOUT_MS` 可设 1～30000，默认 2000。
+- `API_TRANSFER_CONCURRENCY` 可设 1～64，自动值取数据库连接数的一半向上取整，至多 4。multipart 上传、分片合并、同步导出和下载单独排队，等待上限取传输并发乘 4 和普通队列上限中的较小值。慢速网络下如大量用户同时上传，应同时观察代理超时与磁盘负载。
+- 超出容量时服务会在开始业务处理前返回 503、`Retry-After: 1` 与繁忙提示。过载拒绝发生在访问日志入队之前，建议在反代按状态码统计。遇到 503 同时核对 `/api/health/ready`、Redis 和数据库。避免对有副作用的请求盲目重试，429 仍按频率限制处理。
+- 文件上传、合并和下载的浏览器超时为单次请求 240 秒。默认每片 5 MiB，在 1 Mbps 网络下纯传输约需 42 秒。`deploy/nginx.conf` 示例限制整次请求体为 11 MiB，多文件直传需按总大小调整，给 multipart 留出余量，并检查读写超时及暂存盘空间。`UPLOAD_CHUNK_MAX_TOTAL_SIZE` 超过 `sys_file.size` 有符号 INT 上限时按 2,147,483,647 字节执行，累计用户配额另计。
+- **升级时请先完成在途分片上传。** 新版按企业和上传账号隔离暂存目录，旧版未合并文件需重新选择上传。已保存的文件不受影响。旧目录由分片清理任务按 `UPLOAD_CHUNK_TTL_HOURS` 回收，须开启清理并设置正数。
+- 监控推送按连接订阅，浏览器切到后台会暂停刷新。多实例时开启粘性会话，让 `/api/sse/stream` 与 `/api/sse/topics` 到达同一进程。分片写入、合并和取消也依赖进程内互斥，须为同一批分片保持路由一致并规划共享存储。
+- 同源托管自动使用可用的 `.br`、`.gz`。`deploy/nginx.conf` 直出前端的示例使用 `gzip_static`，自编译 Nginx 需确认含 `ngx_http_gzip_static_module`。无该模块时可去掉此指令并保留常规 gzip。禁止共享缓存用户接口、企业文件或带认证信息的响应。
+- 性能测试使用[专用临时库和测试目录](../.agents/skills/ly-admin-dev/references/performance.md)，勿在业务库运行。
 
 ### 多租户性能与数据刷新
 
