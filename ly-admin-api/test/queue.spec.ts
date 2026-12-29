@@ -19,7 +19,8 @@ describe('QueueService', () => {
     rows = [];
     idSeq = 1;
     /** 简易 where 匹配：支持等值、{ lte }、{ OR: [...] }。BigInt 转字符串比较（对象引用不可比）。 */
-    const norm = (value: unknown): unknown => (typeof value === 'bigint' ? value.toString() : value);
+    const norm = (value: unknown): unknown =>
+      value instanceof Date ? value.getTime() : typeof value === 'bigint' ? value.toString() : value;
     const matches = (row: Record<string, unknown>, where: Record<string, unknown>): boolean => {
       for (const [key, value] of Object.entries(where)) {
         if (key === 'OR') {
@@ -66,16 +67,19 @@ describe('QueueService', () => {
           lastError: null,
           startedAt: null,
           finishedAt: null,
+          updatedAt: new Date(),
           createdBy: 0n,
           createdAt: new Date(),
           ...args.data,
         };
+        if (rows.some((r) => r.idemKey === args.data.idemKey))
+          throw Object.assign(new Error('Duplicate'), { code: 'P2002' });
         rows.push(row);
         return row;
       }),
       update: vi.fn(async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
         const row = rows.find((item) => matches(item, args.where));
-        if (!row) throw new Error('not found');
+        if (!row) throw Object.assign(new Error('not found'), { code: 'P2025' });
         Object.assign(row, args.data);
         return row;
       }),
@@ -109,6 +113,29 @@ describe('QueueService', () => {
     const second = await service.enqueue({ type: 'test.ok', title: 't2', payload: {}, idemKey: 'k1' });
     expect(second.id).toBe(first.id);
     expect(rows).toHaveLength(1);
+  });
+
+  it('无键入队互不冲突，同键同时入队只创建一个，其他提交者不能取得其载荷', async () => {
+    const data = { type: 'test.ok', title: 't', payload: {}, createdBy: 1 };
+    const solo = await Promise.all([service.enqueue(data), service.enqueue(data)]);
+    expect(solo.map((r) => r.idemKey)).toEqual(['', '']);
+    const same = await Promise.all(Array.from({ length: 8 }, () => service.enqueue({ ...data, idemKey: 'batch' })));
+    expect(new Set(same.map((r) => r.id)).size).toBe(1);
+    expect(rows).toHaveLength(3);
+    await expect(service.enqueue({ ...data, createdBy: 2, idemKey: 'batch' })).rejects.toThrow('占用');
+  });
+
+  it('旧执行者晚到的成功和失败均不能覆盖已重新领取的任务', async () => {
+    for (const fails of [false, true]) {
+      service.registerHandler('test.pause', async () => {
+        Object.assign(rows.at(-1)!, { attempts: 2, startedAt: new Date(Date.now() + 50) });
+        if (fails) throw new Error('late');
+      });
+      await service.enqueue({ type: 'test.pause', title: 'pause', payload: {} });
+      const row = rows.at(-1)!;
+      expect(await service.consumeDue()).toEqual({ processed: 1, succeeded: 0, failed: 0, dead: 0 });
+      expect(row.status).toBe('running');
+    }
   });
 
   it('消费：成功 → done；未注册类型 → pending 重试', async () => {
