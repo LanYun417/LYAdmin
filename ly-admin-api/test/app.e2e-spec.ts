@@ -1,8 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import express from 'express';
+import { once } from 'node:events';
 import request from 'supertest';
+import { createRequestCapacity } from '../src/common/http/request-capacity.js';
 import { createTestApp } from './setup-app.js';
 
 /**
@@ -108,6 +112,8 @@ describe('同源部署静态托管 (e2e)', () => {
   });
 
   it('history 回退不吞掉 /api 路由', async () => {
+    mkdirSync(join(webDistDir, 'api'), { recursive: true });
+    writeFileSync(join(webDistDir, 'api', 'users'), 'never serve');
     const health = await request(app.getHttpServer()).get('/api').expect(200);
     expect(health.body).toMatchObject({ code: 200 });
 
@@ -121,6 +127,7 @@ describe('同源部署静态托管 (e2e)', () => {
       .set('Accept', 'text/html,application/xhtml+xml')
       .expect(200);
     expect(res.text).toContain('static-fallback');
+    expect(res.headers['cache-control']).toBe('no-cache');
   });
 
   it('构建产物下发长期缓存头，index.html 保持不缓存', async () => {
@@ -134,6 +141,24 @@ describe('同源部署静态托管 (e2e)', () => {
     expect(index.headers['cache-control']).toContain('no-cache');
   });
 
+  it('预压缩协商尊重 q=0、可回退 .gz，非哈希资源允许重新校验', async () => {
+    const path = join(webDistDir, 'loading-theme.js');
+    writeFileSync(path, 'original');
+    writeFileSync(path + '.gz', gzipSync('gzip copy'));
+    const get = (encoding: string) =>
+      request(app.getHttpServer()).get('/loading-theme.js').set('Accept-Encoding', encoding).expect(200);
+    const fallback = await get('gzip, deflate, br');
+    expect(fallback.headers['content-encoding']).toBe('gzip');
+    expect(fallback.text).toBe('gzip copy');
+    writeFileSync(path + '.br', brotliCompressSync('brotli copy'));
+    const br = await get('gzip, deflate, br');
+    expect(br.headers['content-encoding']).toBe('br');
+    expect(br.headers['cache-control']).toBe('no-cache');
+    expect(br.headers.vary).toContain('Accept-Encoding');
+    expect((await get('br;q=0, gzip')).text).toBe('gzip copy');
+    expect((await get('gzip;q=0, br;q=0')).text).toBe('original');
+  });
+
   it('站点根 robots.txt 直出（禁止收录），且不被 history 回退吞成 index.html', async () => {
     // 爬虫取 robots.txt 时 Accept 不含 text/html，必须由静态托管返回真实文件而非回退壳
     const res = await request(app.getHttpServer()).get('/robots.txt').set('Accept', 'text/plain,*/*').expect(200);
@@ -142,4 +167,55 @@ describe('同源部署静态托管 (e2e)', () => {
     // robots 响应同样带 noindex 头（全局安全头中间件覆盖静态响应）
     expect(res.headers['x-robots-tag']).toBe('noindex, nofollow, noarchive, nosnippet');
   });
+});
+
+describe('并发保护 HTTP 回归', () => {
+  it('队满请求不进入业务，等待的请求恢复后只执行一次', async () => {
+    const api = express();
+    let resume!: () => void;
+    const block = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const seen: number[] = [];
+    let peak = 0,
+      active = 0,
+      rejected = 0;
+    api.use(createRequestCapacity({ concurrent: 2, queueLimit: 2, transfers: 1, timeoutMs: 5000 }));
+    api.use(express.json());
+    api.post('/api/work', async (req, res) => {
+      peak = Math.max(peak, ++active);
+      seen.push(req.body.id);
+      await block;
+      active--;
+      res.json({ id: req.body.id });
+    });
+    const server = api.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const replies = await Promise.all(
+        Array.from({ length: 8 }, async (_, id) => {
+          const response = await request(server).post('/api/work').send({ id }).timeout(8000);
+          if (response.status === 503 && ++rejected === 4) resume();
+          return { response, id };
+        }),
+      );
+      expect(peak).toBe(2);
+      expect(rejected).toBe(4);
+      expect(seen).toHaveLength(4);
+      for (const { response, id } of replies) {
+        if (response.status === 503) {
+          expect(response.headers['retry-after']).toBe('1');
+          expect(seen).not.toContain(id);
+        } else {
+          expect(response.status).toBe(200);
+          expect(response.body.id).toBe(id);
+          expect(seen).toContain(id);
+        }
+      }
+      await request(server).post('/api/work').send({ id: 9 }).expect(200);
+    } finally {
+      resume();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 10000);
 });

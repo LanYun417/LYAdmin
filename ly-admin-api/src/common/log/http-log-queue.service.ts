@@ -80,9 +80,13 @@ export class HttpLogQueueService implements OnModuleDestroy {
       group.data.push(row);
       groups.set(id, group);
     }
-    this.pendingFlush = Promise.all(
-      [...groups.values()].map(({ scope, data }) => withinTenant(scope, () => this.writeBatch(data))),
-    )
+    // 大量企业同时产生日志时，最多使用两条连接，给前台查询留出连接。
+    const queue = groups.values();
+    const drain = async () => {
+      for (const { scope, data } of queue) await withinTenant(scope, () => this.writeBatch(data));
+    };
+    const workers = Math.min(groups.size, config.db.connectionLimit >= 4 ? 2 : 1);
+    this.pendingFlush = Promise.all(Array.from({ length: workers }, drain))
       .then(() => undefined)
       .finally(() => {
         this.pendingFlush = null;

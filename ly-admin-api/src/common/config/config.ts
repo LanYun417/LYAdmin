@@ -29,6 +29,23 @@ function logLimit(name: string, fallback: number): number {
   throw new Error(`[LogRetention] ${name} 必须是 1 到 ${max} 之间的整数`);
 }
 
+function capacityLimit(name: string, fallback: number, max: number, min = 1): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (Number.isSafeInteger(value) && value >= min && value <= max) return value;
+  throw new Error(`[RequestCapacity] ${name} 必须是 ${min} 到 ${max} 之间的整数`);
+}
+
+const API_CONCURRENT = capacityLimit(
+  'API_MAX_CONCURRENT',
+  Math.min(64, Math.max(12, Math.floor(dbConfig.connectionLimit) * 8)),
+  1024,
+);
+
+// sys_file.size 当前使用 MySQL 有符号 INT。先限制请求，避免大文件传完才在入库时报错。
+const MAX_STORED_FILE_BYTES = 2_147_483_647;
+
 const LOG_FILE_BYTES = logLimit('LOG_FILE_MAX_SIZE_MB', 100) * 1024 ** 2;
 const LOG_TOTAL_BYTES = logLimit('LOG_TOTAL_MAX_SIZE_MB', 2048) * 1024 ** 2;
 if (LOG_TOTAL_BYTES < LOG_FILE_BYTES) {
@@ -139,6 +156,16 @@ export const config = {
    * （`prisma:comments` 等）不必 import 本文件、从而不被下面的 JWT fail-fast 拦住。
    */
   db: dbConfig,
+  requestCapacity: {
+    concurrent: API_CONCURRENT,
+    queueLimit: capacityLimit('API_QUEUE_LIMIT', API_CONCURRENT * 4, 4096, 0),
+    timeoutMs: capacityLimit('API_QUEUE_TIMEOUT_MS', 2000, 30000),
+    transfers: capacityLimit(
+      'API_TRANSFER_CONCURRENCY',
+      Math.max(1, Math.min(4, Math.ceil(dbConfig.connectionLimit / 2))),
+      64,
+    ),
+  },
   /** JWT 配置（密钥必填：缺失、为空或两者相同均抛错拒绝启动） */
   jwt: {
     accessSecret: JWT_ACCESS_SECRET,
@@ -179,7 +206,7 @@ export const config = {
     /** 缓存清理间隔（小时，默认 6） */
     cacheSweepIntervalHours: toNumber(process.env.UPLOAD_CACHE_SWEEP_INTERVAL_HOURS, 6),
     /** 单文件大小上限（字节） */
-    maxSize: toNumber(process.env.UPLOAD_MAX_SIZE, 10 * 1024 * 1024),
+    maxSize: Math.min(MAX_STORED_FILE_BYTES, toNumber(process.env.UPLOAD_MAX_SIZE, 10 * 1024 * 1024)),
     /** 单次最多文件数 */
     maxCount: toNumber(process.env.UPLOAD_MAX_COUNT, 10),
     /**
@@ -191,8 +218,11 @@ export const config = {
     chunkSize: toNumber(process.env.UPLOAD_CHUNK_SIZE, 5 * 1024 * 1024),
     /** 分片暂存保留小时数（默认 24）：超过视为废弃，由定时任务清理 */
     chunkTtlHours: toNumber(process.env.UPLOAD_CHUNK_TTL_HOURS, 24),
-    /** 分片上传的单文件总大小上限（字节，默认 5GB）：防磁盘被超大文件打满 */
-    chunkMaxTotalSize: toNumber(process.env.UPLOAD_CHUNK_MAX_TOTAL_SIZE, 5 * 1024 * 1024 * 1024),
+    /** 分片上传上限（字节）。旧配置高于字段上限时仍可启动，按字段上限生效。 */
+    chunkMaxTotalSize: Math.min(
+      MAX_STORED_FILE_BYTES,
+      toNumber(process.env.UPLOAD_CHUNK_MAX_TOTAL_SIZE, MAX_STORED_FILE_BYTES),
+    ),
     /** 是否启用分片清理任务（false 为紧急刹车） */
     chunkSweepEnabled: toBoolean(process.env.UPLOAD_CHUNK_SWEEP_ENABLED, true),
     /** 分片清理间隔（小时，默认 6） */

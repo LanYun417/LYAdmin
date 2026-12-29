@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthCacheService } from '../src/common/auth/auth-cache.service.js';
 import { DataScopeService } from '../src/common/auth/data-scope.service.js';
 import { HttpLogQueueService } from '../src/common/log/http-log-queue.service.js';
-import { withinTenant } from '../src/common/tenant/tenant-context.js';
+import { tenantId, withinTenant } from '../src/common/tenant/tenant-context.js';
 import { DataScope } from '../src/common/config/constants.js';
 import { config } from '../src/common/config/config.js';
 
@@ -27,6 +27,26 @@ function httpLogRecord() {
 }
 
 describe('HttpLogQueueService', () => {
+  it('多家企业同时写入时限制并发并保留各自的上下文', async () => {
+    const seen: bigint[] = [];
+    let active = 0,
+      peak = 0;
+    const createMany = async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      seen.push(tenantId());
+      active--;
+    };
+    const service = new HttpLogQueueService({ httpLog: { createMany } } as never, { written: vi.fn() } as never);
+    const ids = [1n, 2n, 3n, 4n, 5n, 6n];
+    for (const id of ids)
+      await withinTenant({ id, code: String(id), name: 'test', epoch: '1', features: [] }, () =>
+        service.enqueue(httpLogRecord()),
+      );
+    await service.onModuleDestroy();
+    expect(peak).toBe(config.db.connectionLimit >= 4 ? 2 : 1);
+    expect(new Set(seen)).toEqual(new Set(ids));
+  });
   it('数据库慢时每批最多写 50 条，队列满后保留最新记录并在退出时排空', async () => {
     const original = config.log.httpQueueMaxSize;
     Object.assign(config.log, { httpQueueMaxSize: 51 });

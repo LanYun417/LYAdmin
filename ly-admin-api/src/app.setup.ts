@@ -12,7 +12,8 @@ import { withinTenant } from './common/tenant/tenant-context.js';
  * 对 uploads / 前端产物目录的文件系统依赖）。
  */
 import { existsSync } from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
+import { extname, relative, resolve, sep } from 'node:path';
+import { constants } from 'node:zlib';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
@@ -20,6 +21,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { config } from './common/config/config.js';
 import { HotlinkGuardMiddleware, ImageScaleMiddleware } from './common/file/file-guards.js';
 import { protectTenantAssets } from './common/file/tenant-assets.js';
+import { createRequestCapacity } from './common/http/request-capacity.js';
 import { securityHeaders } from './common/http/security-headers.js';
 import { traceIdMiddleware } from './common/log/trace-id.middleware.js';
 
@@ -35,55 +37,62 @@ const PRECOMPRESSED_TYPES: Record<string, string> = {
 /** 带内容哈希的构建产物可长期缓存。 */
 const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
 
-/**
- * 预压缩资源中间件：优先返回构建期生成的 `.br` / `.gz`。
- *
- * 构建已产出压缩副本（vite-plugin-compression2），但 `express.static` 不会做内容协商，
- * 默认仍发送原文件。这里按 `Accept-Encoding` 直接命中同目录压缩副本，既省带宽也避免
- * 每次请求做运行时压缩。
- * @param app Nest 应用
- * @param root 静态根目录
- */
-function mountPrecompressed(app: NestExpressApplication, root: string): void {
+/** 仅构建产物 assets/ 使用内容哈希，根目录文件如 loading-theme.js 可能原地更新。 */
+function webCache(root: string, file: string): string {
+  return relative(root, file).startsWith(`assets${sep}`) ? IMMUTABLE_CACHE : 'no-cache';
+}
+
+/** API 不探测前端文件。压缩副本由 sendFile 异步打开，缺失时才回落到其他编码或原件。 */
+function mountWebAssets(app: NestExpressApplication, root: string): void {
   const rootDir = resolve(root);
+  const serve = express.static(rootDir, {
+    setHeaders: (res, path) => {
+      res.setHeader('Cache-Control', webCache(rootDir, path));
+    },
+  });
+
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      next();
-      return;
-    }
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || /^\/api(?:\/|$)/i.test(req.path)) return next();
+    const original = () => serve(req, res, next);
     const type = PRECOMPRESSED_TYPES[extname(req.path).toLowerCase()];
-    if (!type) {
-      next();
-      return;
-    }
+    if (!type) return original();
+    res.vary('Accept-Encoding');
+    const accept = req.headers['accept-encoding'];
+    if (!accept) return original();
     let relPath: string;
     try {
       relPath = decodeURIComponent(req.path).replace(/^\/+/, '');
     } catch {
-      next();
-      return;
+      return next();
     }
-    // 防目录穿越：解析后的绝对路径必须仍在静态根目录内
-    if (!resolve(rootDir, relPath).startsWith(`${rootDir}${sep}`)) {
-      next();
-      return;
-    }
-    const accept = String(req.headers['accept-encoding'] ?? '');
-    const encoding = accept.includes('br') ? 'br' : accept.includes('gzip') ? 'gzip' : null;
-    if (!encoding) {
-      next();
-      return;
-    }
-    const file = `${relPath}.${encoding}`;
-    if (!existsSync(join(rootDir, file))) {
-      next();
-      return;
-    }
-    res.setHeader('Content-Type', type);
-    res.setHeader('Content-Encoding', encoding);
-    res.setHeader('Vary', 'Accept-Encoding');
-    res.setHeader('Cache-Control', IMMUTABLE_CACHE);
-    res.sendFile(file, { root: rootDir, dotfiles: 'deny' });
+    const absolute = resolve(rootDir, relPath);
+    if (!absolute.startsWith(`${rootDir}${sep}`)) return next();
+
+    const choices = ['br', 'gzip', 'identity'];
+    const send = () => {
+      // 浏览器通常按 gzip、deflate、br 排列。同权重时优先较小的 br，带权重时按标准协商。
+      const encoding =
+        choices.includes('br') && !accept.includes(';') && /(?:^|,)\s*br\s*(?:,|$)/i.test(accept)
+          ? 'br'
+          : req.acceptsEncodings(...choices);
+      if (!encoding || encoding === 'identity') return original();
+      const file = `${relPath}.${encoding === 'gzip' ? 'gz' : 'br'}`;
+      res.sendFile(
+        file,
+        {
+          root: rootDir,
+          dotfiles: 'deny',
+          headers: { 'Content-Type': type, 'Content-Encoding': encoding, 'Cache-Control': webCache(rootDir, absolute) },
+        },
+        (error?: NodeJS.ErrnoException & { statusCode?: number }) => {
+          if (!error) return;
+          if (res.headersSent || (error.code !== 'ENOENT' && error.statusCode !== 404)) return next(error);
+          choices.splice(choices.indexOf(encoding), 1);
+          send();
+        },
+      );
+    };
+    send();
   });
 }
 
@@ -125,6 +134,7 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
             .map((item) => item.trim())
             .filter(Boolean),
     credentials: config.corsOrigin !== '*',
+    exposedHeaders: ['Content-Range', 'Retry-After', 'X-Request-Id'],
   });
 
   // traceId 上下文：必须在所有中间件之前建立，保证后续任何环节（限流、访问日志、
@@ -137,14 +147,16 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
   app.use(
     compression({
       threshold: 1024,
+      level: 3,
+      brotli: { params: { [constants.BROTLI_PARAM_QUALITY]: 3 } },
       filter: (req, res) => {
         const contentType = String(res.getHeader('Content-Type') ?? '');
-        if (contentType.includes('text/event-stream')) {
+        if (req.headers.range || contentType.includes('text/event-stream')) {
           return false;
         }
         // 初始阶段响应头还没设，按路径排除 SSE 端点（事件流由 handler 自行设置响应头）
         const url = req.originalUrl ?? req.url ?? '';
-        return !url.split('?')[0].endsWith('/api/sse/stream');
+        return !url.split('?')[0].endsWith('/api/sse/stream') && compression.filter(req, res);
       },
     }),
   );
@@ -152,6 +164,9 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
   // 安全响应头：nosniff / 点击劫持 / Referrer / 权限策略（+ 可选 HSTS、CSP）
   // 放在最前，保证错误响应（401/403/429/503）也带上这些头
   app.use(securityHeaders());
+
+  // 在解析大请求体、进入鉴权和数据库之前，限制每进程在途与排队数量。
+  app.use(createRequestCapacity(config.requestCapacity));
 
   // 请求体上限 2mb
   app.useBodyParser('json', { limit: '2mb' });
@@ -210,20 +225,7 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
   // 前端构建产物（同源部署）：存在时由后端一并托管，含 history 回退
   const webDistDir = options.webDistDir ?? config.web.distDir;
   if (existsSync(webDistDir)) {
-    // 优先命中预压缩副本（.br / .gz），未命中再回落到原文件
-    mountPrecompressed(app, webDistDir);
-    app.useStaticAssets(webDistDir, {
-      // Vite 产物名带内容哈希，可长期缓存；index.html 必须每次校验
-      maxAge: '1y',
-      immutable: true,
-      setHeaders: (res, filePath) => {
-        if (filePath.endsWith('index.html')) {
-          res.setHeader('Cache-Control', 'no-cache');
-          return;
-        }
-        res.setHeader('Vary', 'Accept-Encoding');
-      },
-    });
+    mountWebAssets(app, webDistDir);
     // history 回退：非 /api 的页面导航回退 index.html（刷新子路由不 404）。
     //
     // ⚠️ 该中间件注册在 Nest 控制器路由**之前**（listen/init 时才挂载路由），因此 /api 与静态前缀
@@ -239,6 +241,7 @@ export function configureApp(app: NestExpressApplication, options: AppSetupOptio
         next();
         return;
       }
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile('index.html', { root: webDistDir });
     });
     logger.log(`前端产物已托管: ${webDistDir}`);
