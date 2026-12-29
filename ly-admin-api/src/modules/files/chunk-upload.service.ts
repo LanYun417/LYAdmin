@@ -4,7 +4,7 @@
  * 取消与过期清理（sweep，由定时任务调度，不在此处自带定时器）。
  *
  * 关键决策：
- * - 暂存目录 `cache/chunks/<identifier>/`，刻意在 uploads/ **之外**——分片是半成品，
+ * - 暂存目录 `cache/chunks/v2.<企业>.<账号>.<identifier>/`，刻意在 uploads/ **之外**——分片是半成品，
  *   绝不能被 /static 公开访问；
  * - 单片经 multer memoryStorage 进入内存（几 MB 级），由本服务负责落盘与合并，
  *   避免 diskStorage 的扩展名分组逻辑（分片本身没有目标扩展名，分组按
@@ -16,7 +16,8 @@
  * - 同标识合并加进程内锁：并发双合并时第二个请求拿到 400，而不是把文件合两遍。
  */
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import { promises as fsp } from 'node:fs';
 import type { Dirent } from 'node:fs';
 import { createReadStream, createWriteStream } from 'node:fs';
@@ -36,12 +37,20 @@ const IDENTIFIER_PATTERN = /^[a-zA-Z0-9_-]{16,128}$/;
 export class ChunkUploadService implements OnModuleInit {
   private readonly logger = new Logger(ChunkUploadService.name);
 
-  /**
-   * 同标识合并锁（进行中的合并 → 其 Promise）。
-   * 第二个同标识请求等它结束后直接抛 400：锁定期间分片目录随时可能被第一个
-   * 请求清理掉，让后来者重扫一遍比放它进去把文件合两遍更安全。
-   */
-  private readonly mergeLocks = new Map<string, Promise<FileItem>>();
+  /** 同一目录允许并行写不同分片；合并、取消与清理均需独占。 */
+  private readonly exclusive = new Set<string>();
+  private readonly writes = new Map<string, Set<number>>();
+
+  private async withDirectory<T>(dir: string, task: () => Promise<T>): Promise<T> {
+    if (this.writes.has(dir) || this.exclusive.has(dir))
+      throw AppException.badRequest('分片正在写入、合并或清理，请稍后再试');
+    this.exclusive.add(dir);
+    try {
+      return await task();
+    } finally {
+      this.exclusive.delete(dir);
+    }
+  }
 
   constructor(private readonly filesService: FilesService) {}
 
@@ -57,12 +66,14 @@ export class ChunkUploadService implements OnModuleInit {
    * 保存单个分片（内存 → 分片目录）。
    * @param file multer 解析出的分片（memoryStorage）
    * @param input 分片元信息（标识 / 序号 / 总数 / 目标文件名 / 总大小）
-   * @returns 已收到的序号 + 当前全部已收序号（客户端可不另查状态）
+   * @param uploaderId 当前账号 ID，从鉴权上下文提取
+   * @returns 已收到的序号 + 可选的全部已收序号（兼容旧客户端）
    */
   async saveChunk(
     file: Express.Multer.File | undefined,
-    input: { identifier: string; chunkIndex: number; totalChunks: number; filename: string },
-  ): Promise<{ received: number; uploaded: number[] }> {
+    input: { identifier: string; chunkIndex: number; totalChunks: number; filename: string; ackOnly?: boolean },
+    uploaderId: number,
+  ): Promise<{ received: number; uploaded?: number[] }> {
     const { identifier, chunkIndex, totalChunks, filename } = input;
     if (!IDENTIFIER_PATTERN.test(identifier)) {
       throw AppException.badRequest('上传标识非法');
@@ -80,21 +91,41 @@ export class ChunkUploadService implements OnModuleInit {
       throw AppException.badRequest(`不支持的文件类型: ${ext || '未知'}`);
     }
 
-    const dir = this.chunkDir(identifier);
-    await fsp.mkdir(dir, { recursive: true });
-    await fsp.writeFile(this.chunkPath(dir, chunkIndex), file.buffer);
-    return { received: chunkIndex, uploaded: await this.scanIndexes(dir) };
+    const dir = this.chunkDir(identifier, uploaderId);
+    const active = this.writes.get(dir) ?? new Set<number>();
+    if (this.exclusive.has(dir) || active.has(chunkIndex)) throw AppException.badRequest('分片正在处理，请稍后再试');
+    this.writes.set(dir, active);
+    active.add(chunkIndex);
+    const temp = path.join(dir, `${randomUUID()}.tmp`);
+    try {
+      await fsp.mkdir(dir, { recursive: true });
+      // 写完再原子替换，status 和 merge 看不到只写了一半的分片。
+      await fsp.writeFile(temp, file.buffer);
+      await fsp.rename(temp, this.chunkPath(dir, chunkIndex));
+      // 新客户端在续传时统一查询，避免每写一片都扫描、排序并传回全部序号。
+      if (input.ackOnly) return { received: chunkIndex };
+      return { received: chunkIndex, uploaded: await this.scanIndexes(dir) };
+    } catch (error) {
+      await fsp.rm(temp, { force: true }).catch(() => undefined);
+      throw error;
+    } finally {
+      active.delete(chunkIndex);
+      if (!active.size) this.writes.delete(dir);
+    }
   }
 
   /**
    * 查询已上传分片序号（断点续传的依据）。
    * 标识从未用过 / 已被合并清理时返回空数组——客户端据此从 0 开始重传。
    */
-  async status(identifier: string): Promise<{ uploaded: number[] }> {
+  async status(identifier: string, uploaderId: number): Promise<{ uploaded: number[]; maxTotalSize: number }> {
     if (!IDENTIFIER_PATTERN.test(identifier)) {
       throw AppException.badRequest('上传标识非法');
     }
-    return { uploaded: await this.scanIndexes(this.chunkDir(identifier)) };
+    return {
+      uploaded: await this.scanIndexes(this.chunkDir(identifier, uploaderId)),
+      maxTotalSize: config.upload.chunkMaxTotalSize,
+    };
   }
 
   /**
@@ -103,29 +134,22 @@ export class ChunkUploadService implements OnModuleInit {
    */
   async merge(
     input: { identifier: string; totalChunks: number; filename: string; totalSize: number; mimeType?: string },
-    uploaderId: number | null,
+    uploaderId: number,
     biz: { bizType?: string; bizId?: number } = {},
   ): Promise<FileItem> {
     const { identifier } = input;
-    const inflight = this.mergeLocks.get(this.chunkDir(identifier));
-    if (inflight) {
-      // 等前一次合并落地（含其清理）再拒绝，避免两个请求同时读同一批分片
-      await inflight.catch(() => undefined);
-      throw AppException.badRequest('合并已在进行中或已完成，请勿重复提交');
-    }
-    const task = this.doMerge(input, uploaderId, biz).finally(() => {
-      this.mergeLocks.delete(this.chunkDir(identifier));
-    });
-    this.mergeLocks.set(this.chunkDir(identifier), task);
-    return task;
+    if (!IDENTIFIER_PATTERN.test(identifier)) throw AppException.badRequest('上传标识非法');
+    this.filesService.validateUpload(input.filename, input.mimeType ?? '');
+    return this.withDirectory(this.chunkDir(identifier, uploaderId), () => this.doMerge(input, uploaderId, biz));
   }
 
   /** 取消上传：清理该标识的全部分片（幂等，目录不存在也返回成功）。 */
-  async cancel(identifier: string): Promise<void> {
+  async cancel(identifier: string, uploaderId: number): Promise<void> {
     if (!IDENTIFIER_PATTERN.test(identifier)) {
       throw AppException.badRequest('上传标识非法');
     }
-    await fsp.rm(this.chunkDir(identifier), { recursive: true, force: true });
+    const dir = this.chunkDir(identifier, uploaderId);
+    await this.withDirectory(dir, () => fsp.rm(dir, { recursive: true, force: true }));
   }
 
   /**
@@ -158,9 +182,15 @@ export class ChunkUploadService implements OnModuleInit {
         if (now - stats.mtimeMs <= ttlMs) {
           continue;
         }
-        result.freedBytes += await this.dirSize(dir);
-        await fsp.rm(dir, { recursive: true, force: true });
-        result.removed += 1;
+        if (this.exclusive.has(dir) || this.writes.has(dir)) continue;
+        await this.withDirectory(dir, async () => {
+          // 等待 stat 时可能刚好有分片上传完成，独占之后重新核对时间。
+          if (now - (await fsp.stat(dir)).mtimeMs <= ttlMs) return;
+          const bytes = await this.dirSize(dir);
+          await fsp.rm(dir, { recursive: true, force: true });
+          result.freedBytes += bytes;
+          result.removed++;
+        });
       } catch (error) {
         // 单个目录失败（占用 / 权限）不影响整体清理
         this.logger.warn(
@@ -174,43 +204,46 @@ export class ChunkUploadService implements OnModuleInit {
   /** 合并主流程（锁由 merge 控制，这里假定已拿到执行权）。 */
   private async doMerge(
     input: { identifier: string; totalChunks: number; filename: string; totalSize: number; mimeType?: string },
-    uploaderId: number | null,
+    uploaderId: number,
     biz: { bizType?: string; bizId?: number },
   ): Promise<FileItem> {
     const { identifier, totalChunks, filename, totalSize } = input;
-    const dir = this.chunkDir(identifier);
+    const dir = this.chunkDir(identifier, uploaderId);
 
     // 完整性：序号必须恰好 0..totalChunks-1 全覆盖（重传统战场景靠 status 对齐）
     const uploaded = await this.scanIndexes(dir);
-    if (uploaded.length !== totalChunks) {
-      const missing = Array.from({ length: totalChunks }, (_, i) => i).filter((i) => !uploaded.includes(i));
-      throw AppException.badRequest(
-        `分片不完整：已收 ${uploaded.length}/${totalChunks}，缺少第 ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ' 等' : ''} 片`,
-      );
+    if (uploaded.length !== totalChunks || uploaded.some((value, i) => value !== i)) {
+      const have = new Set(uploaded);
+      const missing: number[] = [];
+      for (let i = 0; i < totalChunks && missing.length < 11; i++) if (!have.has(i)) missing.push(i);
+      const reason = missing.length
+        ? `缺少第 ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? ' 等' : ''} 片`
+        : '包含超出范围的分片';
+      throw AppException.badRequest(`分片不完整：已收 ${uploaded.length}/${totalChunks}，${reason}`);
     }
 
-    // 流式拼合 + 流式哈希：按序号从小到大读，边写边算，内存占用恒定
-    const mergedPath = path.join(dir, 'merged.part');
+    // pipeline 在输出缓冲区满时暂停读取，磁盘写满、读取失败都走同一清理路径。
+    const mergedPath = path.join(dir, `merged-${randomUUID()}.part`);
     const hash = createHash('sha256');
     let written = 0;
-    const out = createWriteStream(mergedPath);
-    try {
-      for (let index = 0; index < totalChunks; index += 1) {
-        const stream = createReadStream(this.chunkPath(dir, index));
-        for await (const chunk of stream) {
-          hash.update(chunk);
+    const partPath = (index: number) => this.chunkPath(dir, index);
+    async function* concatenate() {
+      for (let index = 0; index < totalChunks; index++) {
+        for await (const chunk of createReadStream(partPath(index))) {
           written += chunk.length;
-          out.write(chunk);
+          if (written > totalSize) throw AppException.badRequest(`文件大小不符：超过声明的 ${totalSize} 字节`);
+          hash.update(chunk);
+          yield chunk;
         }
       }
-      await new Promise<void>((resolve, reject) => {
-        out.on('error', reject);
-        out.end(() => resolve());
-      });
+    }
+    try {
+      await pipeline(concatenate(), createWriteStream(mergedPath, { flags: 'wx' }));
     } catch (error) {
-      out.destroy();
-      await fsp.rm(mergedPath, { force: true });
-      throw AppException.serviceUnavailable(`合并分片失败: ${error instanceof Error ? error.message : String(error)}`);
+      await fsp.rm(mergedPath, { force: true }).catch(() => undefined);
+      if (error instanceof AppException) throw error;
+      this.logger.warn(`合并分片失败: ${error instanceof Error ? error.message : String(error)}`);
+      throw AppException.serviceUnavailable('合并分片失败，请稍后重试');
     }
 
     // 大小核对：防缺片伪装、防客户端改 totalSize
@@ -222,14 +255,18 @@ export class ChunkUploadService implements OnModuleInit {
     // 移入正式目录（与直传同一布局：uploads/<扩展名分组>/<时间戳_随机><ext>）
     const ext = path.extname(filename).toLowerCase();
     const destDir = path.join(config.upload.dir, extensionFolder(ext));
-    await fsp.mkdir(destDir, { recursive: true });
-    const destPath = path.join(destDir, `${Date.now()}_${Math.random().toString(36).slice(2, 10)}${ext}`);
+    const destPath = path.join(destDir, `${Date.now()}_${randomUUID()}${ext}`);
     try {
-      await fsp.rename(mergedPath, destPath);
-    } catch {
-      // 跨设备 rename 失败（极少见：tmp 与 uploads 不在同一文件系统）：退回复制
-      await fsp.copyFile(mergedPath, destPath);
-      await fsp.rm(mergedPath, { force: true });
+      await fsp.mkdir(destDir, { recursive: true });
+      try {
+        await fsp.rename(mergedPath, destPath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+        // 不同文件系统只能复制，失败时仍需保留原始分片供重试。
+        await fsp.copyFile(mergedPath, destPath);
+      }
+    } finally {
+      await fsp.rm(mergedPath, { force: true }).catch(() => undefined);
     }
 
     // 委托 FilesService：类型/MIME/幻数校验 → 秒传去重 → 配额预检 → 落库。
@@ -248,16 +285,19 @@ export class ChunkUploadService implements OnModuleInit {
     );
 
     // 成功（含秒传命中）即清分片：目录留着只会被 sweep 二次处理
-    await fsp.rm(dir, { recursive: true, force: true });
+    await fsp
+      .rm(dir, { recursive: true, force: true })
+      .catch(() => this.logger.warn('文件已保存，残留分片将在下次过期清理时移除'));
     this.logger.log(
       `[ChunkUpload] 合并完成：${filename}（${totalChunks} 片 / ${totalSize} 字节${item.deduplicated ? '，秒传命中' : ''}）`,
     );
     return item;
   }
 
-  /** 分片目录：cache/chunks/<identifier>。 */
-  private chunkDir(identifier: string): string {
-    return path.join(config.upload.chunkDir, tenantId() ? 't' + tenantId() + '-' + identifier : identifier);
+  /** 同名文件也按企业和上传者隔离。旧目录没有所有者信息，交给过期清理，不接管旧分片。 */
+  private chunkDir(identifier: string, uploaderId: number): string {
+    if (!Number.isSafeInteger(uploaderId) || uploaderId <= 0) throw AppException.unauthorized('上传账号无效');
+    return path.join(config.upload.chunkDir, `v2.${tenantId()}.${uploaderId}.${identifier}`);
   }
 
   /** 分片文件路径：chunk-<8 位序号>.part（定宽保证字典序 = 序号序）。 */

@@ -34,6 +34,8 @@ NProgress.configure({ showSpinner: false, trickleSpeed: 120 });
 interface RetryableConfig extends InternalAxiosRequestConfig {
   /** 是否已重试过（避免无限循环） */
   _retry?: boolean;
+  /** 资料和菜单遇到短暂繁忙或断网时，允许一次独立于凭据刷新的只读重试。 */
+  _retriedRead?: boolean;
   /**
    * 是否已计入顶部进度条的请求数。
    * 响应阶段据此判断要不要回减——静默请求不计数，若照样回减会把计数减成负数
@@ -270,11 +272,37 @@ service.interceptors.request.use(
   (error: AxiosError) => Promise.reject(error),
 );
 
+/** 只重试首次初始化依赖的两种 GET，拒绝重放写操作或跨登录态重试。 */
+function retryDelay(error: AxiosError, config?: RetryableConfig): number | null {
+  if (
+    !config ||
+    config._retriedRead ||
+    config.method !== 'get' ||
+    !['/auth/profile', '/auth/menus'].includes(config.url ?? '')
+  )
+    return null;
+  if (config.signal?.aborted || !getSessionKey() || config.headers.get(SESSION_HEADER) !== getSessionKey()) return null;
+  const jitter = Math.floor(Math.random() * 200);
+  if (!error.response && ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '')) return 500 + jitter;
+  if (error.response?.status !== 503) return null;
+  const seconds = Number(error.response.headers['retry-after']);
+  return seconds >= 0 && seconds <= 2 ? Math.max(300, seconds * 1000) + jitter : null;
+}
+
+/** 路由初始化遇到暂时性故障时保留会话标记，凭据失效仍由 401 流程处理。 */
+export function temporaryLoadFailure(error: unknown): boolean {
+  return (
+    axios.isAxiosError(error) && (!error.response || error.response.status === 429 || error.response.status >= 500)
+  );
+}
+
 // 响应拦截：统一解包 + 401 无感刷新 + 403 跳转
 service.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => {
     // 请求已返回，先归还它占用的进度（与业务码无关）
     finishCountedProgress(response.config as RetryableConfig | undefined);
+    // Range 需要状态码和 Content-Range 来校验分段，普通附件仍只返回 Blob。
+    if (response.config.responseType === 'blob' && response.config.headers.has('Range')) return response;
     const res = response.data;
     // 非标准响应（如文件流）直接返回
     if (res === null || res === undefined || typeof res.code === 'undefined') {
@@ -303,6 +331,16 @@ service.interceptors.response.use(
 
     // 请求已失败返回，先归还它占用的进度（401 重放会在请求拦截器里重新计入）
     finishCountedProgress(originalConfig);
+
+    if (axios.isCancel(error)) return Promise.reject(error);
+    const delay = retryDelay(error, originalConfig);
+    if (originalConfig && delay !== null) {
+      originalConfig._retriedRead = true;
+      await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      if (originalConfig.signal?.aborted || originalConfig.headers.get(SESSION_HEADER) !== getSessionKey())
+        return Promise.reject(error);
+      return service(originalConfig);
+    }
 
     // 无响应（网络异常 / 超时）：浏览器到不了服务端，没有响应头可读，只能报网络错误
     if (!response) {

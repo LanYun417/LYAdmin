@@ -3,16 +3,26 @@
  * 模块职责：上传（含幻数校验/哈希秒传预检）、列表、类型/上传人选项、下载、删除。
  */
 import { Injectable } from '@nestjs/common';
-import { existsSync, mkdirSync } from 'node:fs';
-import { promises as fsp } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { AppException } from '../../common/exception/app.exception.js';
 import { config } from '../../common/config/config.js';
 import { UPLOAD_ALLOWED_EXT, UPLOAD_ALLOWED_MIME } from '../../common/config/constants.js';
-import { sha256 } from '../../common/utils/utils.js';
+import { tenantId } from '../../common/tenant/tenant-context.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { resolveStoredPath, storageRelativePath, toPosixPath } from '../../common/file/storage-layout.js';
 import { ImageScaleService } from '../../common/file/file-guards.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+
+interface PreparedFile {
+  absPath: string;
+  relPath: string;
+  originName: string;
+  mimeType: string;
+  size: number;
+  hash: string;
+}
 
 /** 文件列表项（对外返回，含前端契约字段）。 */
 export interface FileItem {
@@ -228,209 +238,130 @@ export class FilesService {
     return ext;
   }
 
-  /**
-   * 校验一个已落盘（diskStorage）的 multer 文件：类型白名单 + 幻数校验。
-   * 校验失败清理本文件并向上抛出，避免磁盘残留。
-   * @returns 相对存储路径（`<扩展名分组>/<文件名>`）、扩展名与绝对路径
-   */
-  private async persist(
-    file: Express.Multer.File,
-    originalName: string,
-  ): Promise<{ relPath: string; ext: string; absPath: string }> {
-    const ext = this.validateUpload(originalName, file.mimetype);
-    const absPath = file.path; // diskStorage 已落盘到 config.upload.dir/<扩展名分组>/
-    try {
-      await assertFileMagic(absPath, ext);
-    } catch (error) {
-      await fsp.unlink(absPath).catch(() => undefined);
-      throw error;
-    }
-    const relPath = storageRelativePath(ext, path.basename(absPath));
-    return { relPath, ext, absPath };
-  }
-
-  /**
-   * 保存上传文件（多文件）。先逐文件落盘 + 幻数校验，再按内容哈希秒传去重。
-   * 任一文件内容与扩展名不匹配 → 清理本批全部已落盘文件并抛 400。
-   */
+  /** 逐文件流式取摘要。Multer 已经写完本批全部文件，任何校验失败都要清理整批。 */
   async saveFiles(
     files: Express.Multer.File[],
     uploaderId: number | null,
     biz: FileBizInput = {},
   ): Promise<FileItem[]> {
-    if (!files || files.length === 0) {
-      throw AppException.badRequest('未接收到文件');
-    }
-
-    // 第一阶段：逐文件落盘并幻数校验（失败即清理本批）
-    const prepared: Array<{
-      relPath: string;
-      ext: string;
-      absPath: string;
-      originName: string;
-      mimeType: string;
-      size: number;
-    }> = [];
+    if (!files?.length) throw AppException.badRequest('未接收到文件');
+    const prepared: PreparedFile[] = [];
     try {
       for (const file of files) {
-        // multipart 的 filename 默认按 latin1 解析，中文名需按 UTF-8 回正后再入库
-        const originalName = decodeMultipartName(file.originalname);
-        const { relPath, ext, absPath } = await this.persist(file, originalName);
+        const originName = decodeMultipartName(file.originalname);
+        const ext = this.validateUpload(originName, file.mimetype);
+        await assertFileMagic(file.path, ext);
+        const hash = createHash('sha256');
+        for await (const part of createReadStream(file.path)) hash.update(part);
         prepared.push({
-          relPath,
-          ext,
-          absPath,
-          originName: originalName,
+          absPath: file.path,
+          relPath: storageRelativePath(ext, path.basename(file.path)),
+          originName,
           mimeType: file.mimetype,
           size: file.size,
+          hash: hash.digest('hex'),
         });
       }
     } catch (error) {
-      for (const item of prepared) {
-        await fsp.unlink(item.absPath).catch(() => undefined);
-      }
+      await Promise.all(files.map((file) => fsp.unlink(file.path).catch(() => undefined)));
       throw error;
     }
+    return this.storePrepared(prepared, uploaderId, biz);
+  }
 
-    // 第二阶段：内容哈希 → 秒传去重（先把「秒传命中」筛掉，再对真正要落盘的做配额预检）
-    const items: FileItem[] = [];
-    const pending: Array<{
-      relPath: string;
-      absPath: string;
-      originName: string;
-      mimeType: string;
-      size: number;
-      hash: string;
-      fileUrl: string;
-    }> = [];
-
-    for (const item of prepared) {
-      const buffer = await fsp.readFile(item.absPath);
-      const hash = sha256(buffer);
-      const existing = await this.prisma.file.findFirst({ where: { hash }, orderBy: { id: 'asc' } });
-      if (existing) {
-        // 命中秒传：删除本次落盘的物理文件，复用既有记录
-        await fsp.unlink(item.absPath).catch(() => undefined);
-        // 已有业务归属时不覆盖（同一份内容可能被多个业务引用，先来先得）；
-        // 既有无归属而本次带了归属 → 补写一次，避免「先上传后关联」的调用拿不到归属
-        if (existing.bizType === null && biz.bizType) {
-          const bound = await this.prisma.file.update({
-            where: { id: existing.id },
-            data: { bizType: biz.bizType, bizId: toOptionalBigInt(biz.bizId) },
-          });
-          items.push({ ...this.toFileItem(bound), deduplicated: true });
-          continue;
-        }
-        items.push({ ...this.toFileItem(existing), deduplicated: true });
-        continue;
-      }
-      pending.push({
-        relPath: item.relPath,
-        absPath: item.absPath,
-        originName: item.originName,
-        mimeType: item.mimeType,
-        size: item.size,
-        hash,
-        fileUrl: `/${config.upload.route}/${item.relPath}`,
-      });
-    }
-
-    // 配额预检：只统计真正要落盘的字节（秒传命中的不占新空间，不该因此被拒）
-    const incomingBytes = pending.reduce((sum, item) => sum + item.size, 0);
+  /** 分片已在合并时计算完整摘要，与直传共享校验、配额与入库逻辑。 */
+  async adoptMergedFile(input: PreparedFile, uploaderId: number | null, biz: FileBizInput = {}): Promise<FileItem> {
     try {
-      await this.assertWithinQuota(uploaderId, incomingBytes);
+      const ext = this.validateUpload(input.originName, input.mimeType);
+      await assertFileMagic(input.absPath, ext);
     } catch (error) {
-      // 预检失败必须清掉本批已落盘的物理文件，否则会留下无记录可寻的孤儿文件
-      for (const item of pending) {
-        await fsp.unlink(item.absPath).catch(() => undefined);
-      }
+      await fsp.unlink(input.absPath).catch(() => undefined);
       throw error;
     }
-
-    for (const item of pending) {
-      const record = await this.prisma.file.create({
-        data: {
-          originName: item.originName.slice(0, 255),
-          // fileName 存相对路径（含扩展名分组），单条记录自带定位信息
-          fileName: item.relPath,
-          filePath: toPosixPath(path.join(config.upload.dirName, item.relPath)),
-          fileUrl: item.fileUrl,
-          mimeType: item.mimeType.slice(0, 100),
-          size: item.size,
-          hash: item.hash,
-          uploaderId: uploaderId === null ? null : BigInt(uploaderId),
-          bizType: biz.bizType ?? null,
-          bizId: toOptionalBigInt(biz.bizId),
-        },
-      });
-      items.push(this.toFileItem(record));
-    }
-    return items;
+    const [item] = await this.storePrepared([input], uploaderId, biz);
+    return item;
   }
 
   /**
-   * 分片上传的合并落库（saveFiles 的单文件版后段）。
-   *
-   * 调用方（ChunkUploadService）已完成：分片拼合 → 大小核对 → 流式哈希 → 移入正式目录。
-   * 本方法负责：类型/幻数校验 → 秒传去重 → 配额预检 → 落库，与直传完全同口径。
-   * 任一校验失败都会清理**传入的物理文件**（防止无记录可寻的孤儿文件）。
-   *
-   * @param input 已移入正式目录的临时文件信息（含流式计算出的内容哈希）
-   * @param uploaderId 上传人 id
-   * @param biz 业务归属
-   * @returns 文件记录（秒传命中时 `deduplicated: true`）
+   * 每个空间取稳定的一行作为短事务互斥点，避免两次上传都看到相同的剩余配额、同时插入相同内容。
+   * 平台没有企业行，取其首个内置账号（tenant_id, id 索引）。所有文件 I/O 均在事务外。
    */
-  async adoptMergedFile(
-    input: { absPath: string; relPath: string; originName: string; mimeType: string; size: number; hash: string },
-    uploaderId: number | null,
-    biz: FileBizInput = {},
-  ): Promise<FileItem> {
-    const { absPath, relPath, originName, size, hash } = input;
-    const ext = this.validateUpload(originName, input.mimeType);
-    try {
-      await assertFileMagic(absPath, ext);
-    } catch (error) {
-      await fsp.unlink(absPath).catch(() => undefined);
-      throw error;
-    }
-
-    // 秒传去重：同一份内容只保留一份物理文件与一条记录
-    const existing = await this.prisma.file.findFirst({ where: { hash }, orderBy: { id: 'asc' } });
-    if (existing) {
-      await fsp.unlink(absPath).catch(() => undefined);
-      // 与直传一致：已有业务归属不覆盖；既有无归属而本次带了归属 → 补写
-      if (existing.bizType === null && biz.bizType) {
-        const bound = await this.prisma.file.update({
-          where: { id: existing.id },
-          data: { bizType: biz.bizType, bizId: toOptionalBigInt(biz.bizId) },
-        });
-        return { ...this.toFileItem(bound), deduplicated: true };
-      }
-      return { ...this.toFileItem(existing), deduplicated: true };
-    }
-
-    try {
-      await this.assertWithinQuota(uploaderId, size);
-    } catch (error) {
-      await fsp.unlink(absPath).catch(() => undefined);
-      throw error;
-    }
-
-    const record = await this.prisma.file.create({
-      data: {
-        originName: originName.slice(0, 255),
-        fileName: relPath,
-        filePath: toPosixPath(path.join(config.upload.dirName, relPath)),
-        fileUrl: `/${config.upload.route}/${relPath}`,
-        mimeType: input.mimeType.slice(0, 100),
-        size,
-        hash,
-        uploaderId: uploaderId === null ? null : BigInt(uploaderId),
-        bizType: biz.bizType ?? null,
-        bizId: toOptionalBigInt(biz.bizId),
-      },
+  private withFileLock<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    const space = tenantId();
+    return this.prisma.$transaction(async (tx) => {
+      const locks = space
+        ? await tx.$queryRaw<{ id: bigint }[]>`SELECT id FROM sys_tenant WHERE id = ${space} FOR UPDATE`
+        : await tx.$queryRaw<
+            { id: bigint }[]
+          >`SELECT id FROM sys_user WHERE tenant_id = 0 ORDER BY id LIMIT 1 FOR UPDATE`;
+      if (!locks.length) throw AppException.serviceUnavailable('文件存储空间不可用');
+      return work(tx);
     });
-    return this.toFileItem(record);
+  }
+
+  private async storePrepared(
+    prepared: PreparedFile[],
+    uploaderId: number | null,
+    biz: FileBizInput,
+  ): Promise<FileItem[]> {
+    const hashes = [...new Set(prepared.map((file) => file.hash))];
+    let readyToCommit = false;
+    let items: FileItem[];
+    try {
+      items = await this.withFileLock(async (tx) => {
+        const existing = await tx.file.findMany({ where: { hash: { in: hashes } }, orderBy: { id: 'asc' } });
+        const known = new Map<string, (typeof existing)[number]>();
+        for (const row of existing) {
+          if (row.hash && !known.has(row.hash)) known.set(row.hash, row);
+        }
+        const unique = new Map(prepared.map((file) => [file.hash, file]));
+        let incoming = 0;
+        for (const file of unique.values()) if (!known.has(file.hash)) incoming += file.size;
+        if (incoming > 0) await this.assertWithinQuota(tx, uploaderId, incoming);
+        const result: FileItem[] = [];
+        for (const file of prepared) {
+          let row = known.get(file.hash);
+          const duplicate = !!row;
+          if (!row) {
+            row = await tx.file.create({
+              data: {
+                originName: file.originName.slice(0, 255),
+                fileName: file.relPath,
+                filePath: toPosixPath(path.join(config.upload.dirName, file.relPath)),
+                fileUrl: `/${config.upload.route}/${file.relPath}`,
+                mimeType: file.mimeType.slice(0, 100),
+                size: file.size,
+                hash: file.hash,
+                uploaderId: uploaderId === null ? null : BigInt(uploaderId),
+                bizType: biz.bizType ?? null,
+                bizId: toOptionalBigInt(biz.bizId),
+              },
+            });
+          } else if (row.bizType === null && biz.bizType) {
+            row = await tx.file.update({
+              where: { id: row.id },
+              data: { bizType: biz.bizType, bizId: toOptionalBigInt(biz.bizId) },
+            });
+          }
+          known.set(file.hash, row);
+          const item = this.toFileItem(row);
+          if (duplicate) item.deduplicated = true;
+          result.push(item);
+        }
+        readyToCommit = true;
+        return result;
+      });
+    } catch (error) {
+      // 若 COMMIT 途中断线，提交结果可能未知。不能删除可能已经被引用的文件。
+      if (!readyToCommit) await Promise.all(prepared.map((file) => fsp.unlink(file.absPath).catch(() => undefined)));
+      throw error;
+    }
+    for (const [index, item] of items.entries()) {
+      if (item.deduplicated && item.fileName !== prepared[index].relPath) {
+        await fsp.unlink(prepared[index].absPath).catch(() => undefined);
+      }
+    }
+    return items;
   }
 
   /**
@@ -447,11 +378,14 @@ export class FilesService {
   }
 
   /** 单用户已占用字节数（按 uploader_id 聚合，走 uploader_id 索引）。 */
-  private async usageBytesOf(uploaderId: number | null): Promise<number> {
+  private async usageBytesOf(
+    uploaderId: number | null,
+    db: Pick<Prisma.TransactionClient, 'file'> = this.prisma,
+  ): Promise<number> {
     if (uploaderId === null) {
       return 0;
     }
-    const aggregated = await this.prisma.file.aggregate({
+    const aggregated = await db.file.aggregate({
       _sum: { size: true },
       where: { uploaderId: BigInt(uploaderId) },
     });
@@ -464,12 +398,16 @@ export class FilesService {
    * @param incomingBytes 本批将要落盘的字节数
    * @throws AppException 400 配额不足（消息里带上已用/本次/上限，便于用户自助处理）
    */
-  private async assertWithinQuota(uploaderId: number | null, incomingBytes: number): Promise<void> {
+  private async assertWithinQuota(
+    tx: Prisma.TransactionClient,
+    uploaderId: number | null,
+    incomingBytes: number,
+  ): Promise<void> {
     const quotaBytes = Math.round(config.upload.userQuotaMb * 1024 * 1024);
     if (quotaBytes <= 0) {
       return;
     }
-    const usedBytes = await this.usageBytesOf(uploaderId);
+    const usedBytes = await this.usageBytesOf(uploaderId, tx);
     if (usedBytes + incomingBytes <= quotaBytes) {
       return;
     }
@@ -599,15 +537,14 @@ export class FilesService {
 
   /** 删除文件（引用计数语义：仅最后一条引用才删磁盘文件）。 */
   async deleteFile(id: number): Promise<void> {
-    const record = await this.prisma.file.findUnique({ where: { id: BigInt(id) } });
-    if (!record) {
-      throw AppException.notFound('文件不存在');
-    }
-    const sameRefCount = await this.prisma.file.count({ where: { filePath: record.filePath } });
-    await this.prisma.file.delete({ where: { id: BigInt(id) } });
-    if (sameRefCount > 1) {
-      return;
-    }
+    const record = await this.withFileLock(async (tx) => {
+      const row = await tx.file.findUnique({ where: { id: BigInt(id) } });
+      if (!row) throw AppException.notFound('文件不存在');
+      await tx.file.delete({ where: { id: row.id } });
+      const remaining = await tx.file.findFirst({ where: { filePath: row.filePath }, select: { id: true } });
+      return remaining ? null : row;
+    });
+    if (!record) return;
     const absolutePath = resolveStoredPath(record.fileName);
     if (absolutePath !== null && existsSync(absolutePath)) {
       await fsp.unlink(absolutePath).catch(() => undefined);

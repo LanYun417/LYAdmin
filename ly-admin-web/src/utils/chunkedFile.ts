@@ -8,6 +8,7 @@
  *   真正的秒传发生在合并时（服务端流式全量哈希），采样哈希只做暂存目录名；
  * - 序号从 0 开始，恢复上传前先查 status 对齐已收分片。
  */
+import { transferWithRetry } from './fileTransfer';
 import type { FileItem } from '@/types/api';
 
 /** 分片大小（字节，与后端 UPLOAD_CHUNK_SIZE 默认值一致）。 */
@@ -28,14 +29,14 @@ export type ChunkUploadPhase = 'idle' | 'hashing' | 'uploading' | 'paused' | 'me
 
 /** 单个文件的上传状态（UI 直接渲染）。 */
 export interface ChunkUploadState {
-  /** 上传标识（采样哈希，即服务端分片目录名） */
+  /** 上传标识（采样哈希，与企业和上传者一起确定服务端暂存目录） */
   identifier: string;
   file: File;
   phase: ChunkUploadPhase;
   /** 已上传分片数 */
   uploadedChunks: number;
   totalChunks: number;
-  /** 已上传字节（含历史分片，按 `CHUNK_SIZE × 已收片数 + 末片` 近似即可） */
+  /** 已上传字节（按实际分片大小累计，包含续传对齐的历史分片） */
   uploadedBytes: number;
   error: string | null;
 }
@@ -50,8 +51,8 @@ export interface ChunkUploadDeps {
     filename: string;
     totalSize: number;
     signal?: AbortSignal;
-  }) => Promise<{ received: number; uploaded: number[] }>;
-  status: (identifier: string) => Promise<{ uploaded: number[] }>;
+  }) => Promise<{ received: number; uploaded?: number[] }>;
+  status: (identifier: string, signal?: AbortSignal) => Promise<{ uploaded: number[]; maxTotalSize?: number }>;
   merge: (input: {
     identifier: string;
     totalChunks: number;
@@ -66,7 +67,7 @@ export interface ChunkUploadDeps {
   onDone?: (item: FileItem) => void;
   /** 失败回调（相位进入 error 时调用一次）。 */
   onError?: (message: string) => void;
-  /** 并发上传数（默认 3）。 */
+  /** 并发上传数（默认 3，检测到弱网或节省流量时为 1）。 */
   concurrency?: number;
   /** 单分片失败重试次数（默认 2）。 */
   retries?: number;
@@ -143,16 +144,28 @@ export function formatChunkFileSize(bytes: number): string {
 export class ChunkUploadController {
   /** 已上传序号集合（进度与续传对齐的唯一事实来源）。 */
   private readonly marked = new Set<number>();
-  /** 在途请求的中断器（暂停 / 取消时统一 abort）。 */
-  private readonly abortControllers = new Set<AbortController>();
+  /** 每次恢复都分配新的信号。旧请求即使忽略 abort 并晚到，也不能推进新一轮状态。 */
+  private run?: AbortController;
   private readonly deps: ChunkUploadDeps & { concurrency: number; retries: number };
   private readonly chunks: FileChunk[];
-  private stopped = false;
 
   readonly state: ChunkUploadState;
 
   constructor(file: File, deps: ChunkUploadDeps) {
-    this.deps = { ...deps, concurrency: deps.concurrency ?? 3, retries: deps.retries ?? 2 };
+    const connection = (
+      globalThis.navigator as
+        (Navigator & { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }) | undefined
+    )?.connection;
+    const slow =
+      connection?.saveData ||
+      ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '') ||
+      (connection?.downlink ?? Infinity) < 2;
+    const concurrency = deps.concurrency ?? (slow ? 1 : 3);
+    this.deps = {
+      ...deps,
+      concurrency: Number.isFinite(concurrency) ? Math.max(1, Math.floor(concurrency)) : 1,
+      retries: deps.retries ?? 2,
+    };
     this.chunks = splitIntoChunks(file);
     this.state = {
       identifier: '',
@@ -167,131 +180,87 @@ export class ChunkUploadController {
 
   /** 开始上传（哈希 → 续传对齐 → 并发上传 → 合并）。 */
   async start(): Promise<void> {
-    this.stopped = false;
+    if (!['idle', 'paused', 'error'].includes(this.state.phase)) return;
+    const run = new AbortController();
+    this.run = run;
+    const { signal } = run;
+    this.state.error = null;
     try {
       this.setPhase('hashing');
-      const identifier = await sampledFileHash(this.state.file);
+      const identifier = this.state.identifier || (await sampledFileHash(this.state.file));
+      if (signal.aborted) return;
       this.state.identifier = identifier;
-
-      // 续传对齐：服务端已有分片不重传（换浏览器 / 断网重进都靠它）
-      const { uploaded } = await this.deps.status(identifier);
-      for (const index of uploaded) {
-        this.markUploaded(index);
+      const { uploaded, maxTotalSize } = await this.deps.status(identifier, signal);
+      if (signal.aborted) return;
+      if (maxTotalSize !== undefined && this.state.file.size > maxTotalSize) {
+        throw new Error(`文件超过分片上传上限（${maxTotalSize.toLocaleString()} 字节）`);
       }
-
-      if (this.isFinished()) {
-        await this.runMerge();
-        return;
+      // 暂停期间服务端可能已经清理过期分片，进度以本次查询为准。
+      this.resetProgress();
+      for (const index of uploaded) this.markUploaded(index, false);
+      if (this.marked.size < this.chunks.length) {
+        this.setPhase('uploading');
+        await this.uploadPending(signal);
       }
-
-      this.setPhase('uploading');
-      await this.uploadPending();
-      if (this.stopped) {
-        return;
-      }
-      await this.runMerge();
+      if (!signal.aborted) await this.runMerge();
     } catch (error) {
-      if (this.stopped) {
-        return;
-      }
+      if (signal.aborted) return;
+      run.abort();
       this.fail(error);
+    } finally {
+      if (this.run === run) this.run = undefined;
     }
   }
 
-  /** 暂停：中断在途请求，已收分片保留（恢复时靠 status 续传）。 */
   pause(): void {
-    if (this.state.phase !== 'uploading') {
-      return;
-    }
-    this.stopped = true;
-    for (const controller of this.abortControllers) {
-      controller.abort();
-    }
-    this.abortControllers.clear();
+    if (this.state.phase !== 'uploading') return;
+    this.run?.abort();
     this.setPhase('paused');
   }
 
-  /** 恢复：重新查询状态并继续上传。 */
   async resume(): Promise<void> {
-    if (this.state.phase !== 'paused') {
-      return;
-    }
-    this.stopped = false;
-    await this.start();
+    if (this.state.phase === 'paused') await this.start();
   }
 
-  /** 取消：中断请求并清理服务端分片。 */
-  async cancel(): Promise<void> {
-    this.stopped = true;
-    for (const controller of this.abortControllers) {
-      controller.abort();
+  async cancel(options: { localOnly?: boolean } = {}): Promise<void> {
+    // 已提交的合并可能已经写入数据库，不显示虚假的取消成功。
+    if (this.state.phase === 'merging' || this.state.phase === 'canceled') return;
+    this.run?.abort();
+    if (this.state.phase !== 'done') {
+      this.resetProgress();
+      this.setPhase('canceled');
     }
-    this.abortControllers.clear();
-    if (this.state.identifier) {
+    // 会话结束时只能本地中止，不能用新账号清理同标识的分片。
+    if (!options.localOnly && this.state.identifier)
       await this.deps.cancel(this.state.identifier).catch(() => undefined);
-    }
-    this.state.uploadedChunks = 0;
-    this.state.uploadedBytes = 0;
-    this.setPhase('canceled');
   }
 
-  /** 全部目标分片是否已收齐。 */
-  private isFinished(): boolean {
-    return this.state.uploadedChunks >= this.state.totalChunks;
-  }
-
-  /** 并发上传未完成的分片（工作池模式）。 */
-  private async uploadPending(): Promise<void> {
-    const pending = this.chunks.filter((chunk) => !this.isChunkUploaded(chunk.index));
-    const workers: Promise<void>[] = [];
-    for (let i = 0; i < this.deps.concurrency; i += 1) {
-      workers.push(
-        (async () => {
-          // 逐个领取任务（闭包共享索引游标），比预分配更均匀
-          while (!this.stopped) {
-            const next = pending.shift();
-            if (!next) {
-              return;
-            }
-            await this.uploadWithRetry(next);
-            if (this.stopped) {
-              return;
-            }
-          }
-        })(),
-      );
-    }
-    await Promise.all(workers);
-  }
-
-  /** 单分片上传 + 失败重试（最后一次失败抛出，由 start 收敛为 error 相位）。 */
-  private async uploadWithRetry(chunk: FileChunk): Promise<void> {
-    let lastError: unknown;
-    for (let attempt = 0; attempt <= this.deps.retries; attempt += 1) {
-      if (this.stopped) {
-        return;
-      }
-      const controller = new AbortController();
-      this.abortControllers.add(controller);
-      try {
-        await this.deps.uploadChunk({
-          file: chunk.blob,
-          identifier: this.state.identifier,
-          chunkIndex: chunk.index,
-          totalChunks: this.state.totalChunks,
-          filename: this.state.file.name,
-          totalSize: this.state.file.size,
-          signal: controller.signal,
-        });
+  private async uploadPending(signal: AbortSignal): Promise<void> {
+    const pending = this.chunks.filter((chunk) => !this.marked.has(chunk.index));
+    let cursor = 0;
+    const worker = async () => {
+      while (!signal.aborted && cursor < pending.length) {
+        const chunk = pending[cursor++];
+        const ack = await transferWithRetry(
+          () =>
+            this.deps.uploadChunk({
+              file: chunk.blob,
+              identifier: this.state.identifier,
+              chunkIndex: chunk.index,
+              totalChunks: this.state.totalChunks,
+              filename: this.state.file.name,
+              totalSize: this.state.file.size,
+              signal,
+            }),
+          this.deps.retries,
+          signal,
+        );
+        if (signal.aborted) return;
+        if (ack.received !== chunk.index) throw new Error('服务端确认的分片序号与请求不一致');
         this.markUploaded(chunk.index);
-        return;
-      } catch (error) {
-        lastError = error;
-      } finally {
-        this.abortControllers.delete(controller);
       }
-    }
-    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    };
+    await Promise.all(Array.from({ length: Math.min(pending.length, this.deps.concurrency) }, worker));
   }
 
   /** 合并 → 完成（秒传命中由服务端判定并返回既有记录）。 */
@@ -308,18 +277,20 @@ export class ChunkUploadController {
     this.deps.onDone?.(item);
   }
 
-  /** 标记某片已传（以「序号集合」判断，重复响应天然幂等）。 */
-  private markUploaded(index: number): void {
-    this.marked.add(index);
-    this.state.uploadedChunks = this.marked.size;
-    this.state.uploadedBytes = this.chunks
-      .filter((chunk) => this.marked.has(chunk.index))
-      .reduce((sum, chunk) => sum + chunk.size, 0);
-    this.deps.onState?.({ ...this.state });
+  private resetProgress(): void {
+    this.marked.clear();
+    this.state.uploadedBytes = 0;
+    this.state.uploadedChunks = 0;
   }
 
-  private isChunkUploaded(index: number): boolean {
-    return this.marked.has(index);
+  /** 每个有效序号只累计一次，续传对齐和正常上传都是线性开销。 */
+  private markUploaded(index: number, notify = true): void {
+    const chunk = this.chunks[index];
+    if (!chunk || this.marked.has(index)) return;
+    this.marked.add(index);
+    this.state.uploadedChunks = this.marked.size;
+    this.state.uploadedBytes += chunk.size;
+    if (notify) this.deps.onState?.({ ...this.state });
   }
 
   private setPhase(phase: ChunkUploadPhase): void {

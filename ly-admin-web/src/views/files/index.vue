@@ -9,6 +9,7 @@ import FileUpload from '@/components/FileUpload/index.vue';
 import { deleteFileApi, getFileListApi, getFileQuotaApi, getFileTypesApi, getFileUploadersApi } from '@/api/file';
 import { useTable } from '@/composables/useTable';
 import { downloadFileResumable } from '@/utils/download';
+import { getSessionKey } from '@/utils/auth';
 import { formatFileSize, formatDateTime } from '@/utils/format';
 import type { FileItem, FileQuota, FileUploaderOption } from '@/types/api';
 import SearchForm from '@/components/SearchForm/index.vue';
@@ -107,16 +108,30 @@ function handleUploaded() {
   void handleChunkUploaded();
 }
 
+let activeDownload: AbortController | undefined;
+function stopDownload() {
+  activeDownload?.abort();
+}
+watch(getSessionKey, stopDownload, { flush: 'sync' });
+onScopeDispose(stopDownload);
+
 /** 下载文件：分片（Range）拉取，断点续传 + 进度提示 */
 async function handleDownload(row: FileItem): Promise<void> {
+  if (activeDownload) return;
+  const controller = new AbortController();
+  activeDownload = controller;
   const loading = ElLoading.service({ text: `下载中 0%`, background: 'transparent' });
   try {
     await downloadFileResumable(row.id, row.originName, {
+      signal: controller.signal,
       onProgress: (loaded, total) => {
         loading.setText(`下载中 ${Math.round((loaded / total) * 100)}%`);
       },
     });
+  } catch (error) {
+    if (!controller.signal.aborted) ElMessage.error(error instanceof Error ? error.message : '文件下载失败');
   } finally {
+    activeDownload = undefined;
     loading.close();
   }
 }

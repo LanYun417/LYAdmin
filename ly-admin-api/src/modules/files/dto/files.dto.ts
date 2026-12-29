@@ -4,7 +4,7 @@
  * hash 为必填：缺失 / 空串同样返回 400「hash 非法」，故不做 @IsOptional 放行。
  */
 import { Transform, Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Matches, MaxLength, Min, Max } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, Max } from 'class-validator';
 import { config } from '../../../common/config/config.js';
 
 /** 秒传预检查询（hash 为 SHA-256 十六进制 64 位，必填）。 */
@@ -45,7 +45,7 @@ export class UploadBizDto {
   bizId?: number;
 }
 
-/** 上传标识（客户端采样哈希，作为分片暂存目录名）：限长 + 安全字符集，防目录穿越。 */
+/** 上传标识（客户端采样哈希，作为分片暂存目录名的一部分）：限长 + 安全字符集，防目录穿越。 */
 const IDENTIFIER_PATTERN = /^[a-zA-Z0-9_-]{16,128}$/;
 
 /**
@@ -84,6 +84,14 @@ export class ChunkUploadDto {
   @Min(1, { message: '文件大小必须为正' })
   @Max(config.upload.chunkMaxTotalSize, { message: '文件大小超出分片上传上限' })
   totalSize!: number;
+}
+
+/** 新客户端只需确认当前序号，缺省保留旧客户端的完整已收列表。 */
+export class ChunkAckQueryDto {
+  /** 1 仅返回 received，0 或不传时同时返回 uploaded。 */
+  @IsOptional()
+  @IsIn(['0', '1'], { message: 'ack 必须是 0 或 1' })
+  ack?: string;
 }
 
 /** 分片状态查询（断点续传：告诉客户端哪些序号已收）。 */

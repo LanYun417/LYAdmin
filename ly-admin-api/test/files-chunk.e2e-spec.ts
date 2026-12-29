@@ -18,6 +18,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { RedisService } from '../src/common/redis/redis.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resolveSeedAdminPassword } from '../src/prisma/seed.service.js';
+import { ChunkUploadService } from '../src/modules/files/chunk-upload.service.js';
 import { createTestApp } from './setup-app.js';
 import { config } from '../src/common/config/config.js';
 
@@ -58,8 +59,11 @@ describe('分片上传与 Range 下载 (e2e)', () => {
   let redis: RedisService;
   let prisma: PrismaService;
   let token: string;
+  let account: number;
   /** 本用例创建的记录，afterAll 统一清库清盘。 */
   const createdFileIds = new Set<number>();
+  const chunks = new Set<string>();
+  const newId = () => 'e2e-chunk-' + randomBytes(10).toString('hex');
 
   /** 登录（验证码答案从 Redis 取，与 contract e2e 同构）。 */
   async function login(): Promise<string> {
@@ -84,6 +88,7 @@ describe('分片上传与 Range 下载 (e2e)', () => {
     body = chunkAt(index),
     totalSize = FILE_SIZE,
   ): request.Test {
+    chunks.add(identifier);
     return request(app.getHttpServer())
       .post(`${API}/files/chunk`)
       .set('authorization', `Bearer ${token}`)
@@ -118,6 +123,7 @@ describe('分片上传与 Range 下载 (e2e)', () => {
     redis = app.get(RedisService);
     prisma = app.get(PrismaService);
     token = await login();
+    account = Number((await prisma.user.findFirstOrThrow({ where: { username: 'admin' } })).id);
   });
 
   afterAll(async () => {
@@ -129,12 +135,36 @@ describe('分片上传与 Range 下载 (e2e)', () => {
         await prisma.file.delete({ where: { id: BigInt(id) } }).catch(() => undefined);
       }
     }
-    await fsp.rm(config.upload.chunkDir, { recursive: true, force: true }).catch(() => undefined);
+    for (const id of chunks) await app.get(ChunkUploadService).cancel(id, account);
     await app?.close();
   });
 
+  it('上传前可获取实际大小上限，超过数据库字段范围的文件在写片前被拒绝', async () => {
+    const identifier = newId();
+    const status = await request(app.getHttpServer())
+      .get(`${API}/files/chunk/status`)
+      .set('authorization', `Bearer ${token}`)
+      .query({ identifier })
+      .expect(200);
+    expect(status.body.data.maxTotalSize).toBe(config.upload.chunkMaxTotalSize);
+    expect(status.body.data.maxTotalSize).toBeLessThanOrEqual(2_147_483_647);
+    await uploadChunk(identifier, 0, 1, Buffer.from('x'), 2_147_483_648).expect(400);
+    expect(await chunkStatus(identifier)).toEqual([]);
+  });
+
+  it('仅确认本片时省略序号列表，旧客户端与续传查询仍能看到全部分片', async () => {
+    const identifier = newId();
+    const part = Buffer.from('part');
+    const ack = await uploadChunk(identifier, 1, 2, part, 8).query({ ack: '1' }).expect(200);
+    expect(ack.body.data).toEqual({ received: 1 });
+    const legacy = await uploadChunk(identifier, 0, 2, part, 8).expect(200);
+    expect(legacy.body.data).toEqual({ received: 0, uploaded: [0, 1] });
+    expect(await chunkStatus(identifier)).toEqual([0, 1]);
+    await uploadChunk(identifier, 0, 2, part, 8).query({ ack: 'unexpected' }).expect(400);
+  });
+
   it('分片上传 → 状态齐全 → 合并落库（大小 / 哈希 / 磁盘核对）', async () => {
-    const identifier = 'e2e-chunk-flow-a1b2c3d4';
+    const identifier = newId();
     for (let index = 0; index < TOTAL_CHUNKS; index += 1) {
       await uploadChunk(identifier, index, TOTAL_CHUNKS).expect(200);
     }
@@ -160,7 +190,7 @@ describe('分片上传与 Range 下载 (e2e)', () => {
   });
 
   it('秒传：同内容换标识重传，复用既有记录不产生新物理文件', async () => {
-    const identifier = 'e2e-chunk-flow-e5f6a7b8';
+    const identifier = newId();
     const before = await prisma.file.count({ where: { hash: FILE_HASH } });
     const beforePath = (await prisma.file.findFirstOrThrow({ where: { hash: FILE_HASH }, orderBy: { id: 'asc' } }))
       .fileName;
@@ -181,7 +211,7 @@ describe('分片上传与 Range 下载 (e2e)', () => {
   });
 
   it('断点续传：缺片时状态只返回已收序号，补齐后合并成功', async () => {
-    const identifier = 'e2e-chunk-flow-c9d0e1f2';
+    const identifier = newId();
     // 只传第 0、2 片，模拟「传到一半断了」
     await uploadChunk(identifier, 0, TOTAL_CHUNKS).expect(200);
     await uploadChunk(identifier, 2, TOTAL_CHUNKS).expect(200);
@@ -200,14 +230,15 @@ describe('分片上传与 Range 下载 (e2e)', () => {
     createdFileIds.add((response.body.data as MergedFile).id);
   });
 
-  it('totalSize 虚报 → 400 且不留记录与分片残留', async () => {
-    const identifier = 'e2e-chunk-flow-a3b4c5d6';
+  it('totalSize 虚报 → 400，保留分片供修正后重试', async () => {
+    const identifier = newId();
     for (let index = 0; index < TOTAL_CHUNKS; index += 1) {
       await uploadChunk(identifier, index, TOTAL_CHUNKS).expect(200);
     }
 
     // 少报 1 字节：合并时大小核对必须抓住
-    const response = await mergeChunks(identifier, 3, FILE_SIZE - 1);
+    const response = await mergeChunks(identifier, TOTAL_CHUNKS, FILE_SIZE - 1);
+    expect(response.body.message).toContain('文件大小不符');
     expect(response.status).toBe(400);
     expect(await prisma.file.count({ where: { hash: FILE_HASH } })).toBe(1);
     // 合并失败保留分片，客户端可修参重试
@@ -220,6 +251,95 @@ describe('分片上传与 Range 下载 (e2e)', () => {
       .query({ identifier })
       .expect(200);
     expect(await chunkStatus(identifier)).toEqual([]);
+  });
+
+  function direct(...buffers: Buffer[]) {
+    const call = request(app.getHttpServer()).post(`${API}/files/upload`).set('authorization', `Bearer ${token}`);
+    for (const bytes of buffers) call.attach('files', bytes, { filename: FILE_NAME, contentType: FILE_MIME });
+    return call;
+  }
+
+  it('同批有重复及已有文件时返回顺序与输入一致，只登记一份新内容', async () => {
+    const body = Buffer.concat([PNG_MAGIC, randomBytes(1024)]);
+    const known = Buffer.concat([PNG_MAGIC, randomBytes(1024)]);
+    const first = await direct(known).expect(200);
+    const old = first.body.data[0] as MergedFile;
+    createdFileIds.add(old.id);
+    const response = await direct(body, known, body).expect(200);
+    const files = response.body.data as MergedFile[];
+    files.forEach((file) => createdFileIds.add(file.id));
+    expect(files.map((file) => file.id)).toEqual([files[0].id, old.id, files[0].id]);
+    expect(files.map((file) => !!file.deduplicated)).toEqual([false, true, true]);
+    expect(files[0].hash).toBe(createHash('sha256').update(body).digest('hex'));
+  });
+
+  it('并发直传与分片合并同一内容，只落一条记录，重复合并不二次执行', async () => {
+    const body = Buffer.concat([PNG_MAGIC, randomBytes(256 * 1024)]);
+    const identifier = newId();
+    await uploadChunk(identifier, 0, 1, body, body.length).expect(200);
+    const [a, b, ...rest] = await Promise.all([
+      mergeChunks(identifier, 1, body.length),
+      mergeChunks(identifier, 1, body.length),
+      direct(body),
+      direct(body),
+      direct(body),
+    ]);
+    const merged = [a, b].find((r) => r.status === 200);
+    const files: MergedFile[] = [...(merged ? [merged.body.data] : []), ...rest.flatMap((r) => r.body.data ?? [])];
+    files.forEach((file) => createdFileIds.add(file.id));
+    expect([a.status, b.status].sort()).toEqual([200, 400]);
+    expect(files).toHaveLength(4);
+    expect(new Set(files.map((file) => file.id)).size).toBe(1);
+    expect(files.filter((file) => !file.deduplicated)).toHaveLength(1);
+    expect(await prisma.file.count({ where: { hash: files[0].hash } })).toBe(1);
+    expect(await fsp.readFile(path.join(config.upload.dir, files[0].fileName))).toEqual(body);
+  });
+
+  it('两个请求抢最后一份配额只放行一个，重复内容不重复扣配额', async () => {
+    const quota = async () =>
+      (await request(app.getHttpServer()).get(`${API}/files/quota`).set('authorization', `Bearer ${token}`).expect(200))
+        .body.data.usedBytes as number;
+    const used = await quota();
+    const original = config.upload.userQuotaMb;
+    const files = [0, 1].map(() => Buffer.concat([PNG_MAGIC, randomBytes(1024)]));
+    try {
+      Object.assign(config.upload, { userQuotaMb: (used + files[0].length) / 1024 / 1024 });
+      const results = await Promise.all(files.map((buf) => direct(buf)));
+      for (const result of results) if (result.status === 200) createdFileIds.add(result.body.data[0].id);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+      expect(results.find((r) => r.status === 400)?.body.message).toContain('上传配额不足');
+      const winner = results.findIndex((r) => r.status === 200);
+      const repeat = await direct(files[winner]).expect(200);
+      expect(repeat.body.data[0].deduplicated).toBe(true);
+      expect(await quota()).toBe(used + files[0].length);
+    } finally {
+      Object.assign(config.upload, { userQuotaMb: original });
+    }
+  });
+
+  it('两个账号同时上传同一标识，查询、取消与合并都不能取用另一人的分片', async () => {
+    const identifier = newId();
+    const service = app.get(ChunkUploadService);
+    const other = account + 1000;
+    const body = Buffer.concat([PNG_MAGIC, randomBytes(24)]);
+    await uploadChunk(identifier, 0, 1, body, body.length).expect(200);
+    expect((await service.status(identifier, other)).uploaded).toEqual([]);
+    await expect(
+      service.merge(
+        { identifier, totalChunks: 1, totalSize: body.length, filename: FILE_NAME, mimeType: FILE_MIME },
+        other,
+      ),
+    ).rejects.toThrow('分片不完整');
+    await service.cancel(identifier, other);
+    expect(await chunkStatus(identifier)).toEqual([0]);
+  });
+
+  it('片数相同但序号不连续时准确报出缺片', async () => {
+    const identifier = newId();
+    const body = Buffer.concat([PNG_MAGIC, randomBytes(100)]);
+    await uploadChunk(identifier, 1, 2, body, body.length * 2).expect(200);
+    const response = await mergeChunks(identifier, 1, body.length).expect(400);
+    expect(response.body.message).toContain('缺少第 0');
   });
 
   it('Range 下载：206 + Content-Range + 精确字节数', async () => {

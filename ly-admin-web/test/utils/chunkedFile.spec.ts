@@ -153,6 +153,28 @@ describe('ChunkUploadController', () => {
     return { deps, uploaded, stateLog, mergeInput, cancelSpy };
   }
 
+  it('状态查询返回上限时，超限文件不会传输任何分片', async () => {
+    const { deps } = createFakeDeps();
+    const controller = new ChunkUploadController(fakeFile(201), {
+      ...deps,
+      status: async () => ({ uploaded: [], maxTotalSize: 200 }),
+    });
+    await controller.start();
+    expect(controller.state.phase).toBe('error');
+    expect(controller.state.error).toContain('200');
+    expect(deps.uploadChunk).not.toHaveBeenCalled();
+    expect(deps.merge).not.toHaveBeenCalled();
+  });
+
+  it('确认序号与请求不一致时停止上传，不计进度也不发起合并', async () => {
+    const { deps } = createFakeDeps();
+    deps.uploadChunk.mockResolvedValue({ received: 99, uploaded: [] });
+    const controller = new ChunkUploadController(fakeFile(200), deps);
+    await controller.start();
+    expect(controller.state).toMatchObject({ phase: 'error', uploadedChunks: 0 });
+    expect(deps.merge).not.toHaveBeenCalled();
+  });
+
   it('完整流程：哈希 → 续传对齐 → 上传 → 合并 → done', async () => {
     const { deps, uploaded } = createFakeDeps();
     const done = vi.fn();
@@ -250,6 +272,65 @@ describe('ChunkUploadController', () => {
     expect(deps.uploadChunk).toHaveBeenCalledTimes(3);
   });
 
+  it('暂停后立即恢复，旧请求迟到不能再合并文件或重复累计', async () => {
+    const { deps } = createFakeDeps();
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    deps.uploadChunk.mockImplementationOnce(async () => {
+      await slow;
+      return { received: 0, uploaded: [0] };
+    });
+    const controller = new ChunkUploadController(fakeFile(500), deps);
+    const old = controller.start();
+    await vi.waitFor(() => expect(deps.uploadChunk).toHaveBeenCalledOnce());
+    controller.pause();
+    await controller.resume();
+    finish();
+    await old;
+    expect(controller.state.phase).toBe('done');
+    expect(controller.state.uploadedBytes).toBe(500);
+    expect(deps.merge).toHaveBeenCalledOnce();
+    expect(deps.onDone).toHaveBeenCalledOnce();
+  });
+
+  it('重复或异常序号不计进度，暂停后按服务器最新结果补传过期分片', async () => {
+    const { deps } = createFakeDeps();
+    deps.status.mockResolvedValueOnce({ uploaded: [0, 0, 20, -1] }).mockResolvedValueOnce({ uploaded: [] });
+    const controller = new ChunkUploadController(fakeFile(CHUNK_SIZE + 10), { ...deps, concurrency: 1 });
+    deps.uploadChunk.mockImplementationOnce(async () => {
+      controller.pause();
+      return { received: 1, uploaded: [0, 1] };
+    });
+    await controller.start();
+    expect(controller.state.uploadedBytes).toBe(CHUNK_SIZE);
+    await controller.resume();
+    expect(deps.uploadChunk.mock.calls.map(([v]) => v.chunkIndex)).toEqual([1, 0, 1]);
+    expect(controller.state.uploadedBytes).toBe(CHUNK_SIZE + 10);
+  });
+
+  it('正在获取分片状态时取消，迟到的响应不能触发上传或合并', async () => {
+    const { deps } = createFakeDeps();
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    deps.status.mockImplementationOnce(async () => {
+      await slow;
+      return { uploaded: [0] };
+    });
+    const controller = new ChunkUploadController(fakeFile(200), deps);
+    const started = controller.start();
+    await vi.waitFor(() => expect(deps.status).toHaveBeenCalledOnce());
+    await controller.cancel();
+    finish();
+    await started;
+    expect(controller.state.phase).toBe('canceled');
+    expect(deps.merge).not.toHaveBeenCalled();
+    expect(deps.uploadChunk).not.toHaveBeenCalled();
+  });
+
   it('取消：中断 + 调清理接口 + 相位 canceled', async () => {
     const { deps, cancelSpy } = createFakeDeps();
     const controller = new ChunkUploadController(fakeFile(CHUNK_SIZE * 2), deps);
@@ -258,6 +339,25 @@ describe('ChunkUploadController', () => {
     // 完成后取消仍调用清理（幂等），但相位已经是 done 不再改
     await controller.cancel();
     expect(cancelSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('会话结束时本地中止状态查询，保留原账号临时文件，不用新身份发送清理请求', async () => {
+    const { deps, cancelSpy } = createFakeDeps();
+    let signal: AbortSignal | undefined;
+    const controller = new ChunkUploadController(fakeFile(200), {
+      ...deps,
+      status: async (_, current) => {
+        signal = current;
+        await controller.cancel({ localOnly: true });
+        return { uploaded: [] };
+      },
+    });
+    await controller.start();
+    expect(signal?.aborted).toBe(true);
+    expect(controller.state.phase).toBe('canceled');
+    expect(cancelSpy).not.toHaveBeenCalled();
+    expect(deps.uploadChunk).not.toHaveBeenCalled();
+    expect(deps.merge).not.toHaveBeenCalled();
   });
 
   it('上传中取消：在途请求收到 abort 信号', async () => {

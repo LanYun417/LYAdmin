@@ -11,7 +11,8 @@
  * - 上传标识 = 采样哈希（头中尾各 2MB）：换浏览器/断网重进都能凭 status 续传；
  *   真正的秒传发生在合并时（服务端流式全量哈希）。
  */
-import { shallowRef } from 'vue';
+import { onScopeDispose, shallowRef, watch } from 'vue';
+import { getSessionKey } from '@/utils/auth';
 import { ElMessage } from '@/utils/element';
 import { cancelChunksApi, chunkStatusApi, mergeChunksApi, uploadChunkApi } from '@/api/file';
 import { ChunkUploadController, formatChunkFileSize, uploadPercent, type ChunkUploadState } from '@/utils/chunkedFile';
@@ -40,6 +41,20 @@ interface UploadEntry {
 const entries = shallowRef<UploadEntry[]>([]);
 
 let keySeed = 0;
+// 多文件排队，共用一组上传带宽，避免每个文件同时开三条请求。
+let queue = Promise.resolve();
+const queued = new Set<ChunkUploadController>();
+let generation = 0;
+
+function stopLocalUploads() {
+  generation++;
+  const previous = entries.value;
+  entries.value = [];
+  queued.clear();
+  for (const entry of previous) void entry.controller.cancel({ localOnly: true });
+}
+watch(getSessionKey, stopLocalUploads, { flush: 'sync' });
+onScopeDispose(stopLocalUploads);
 
 /** 把控制器最新状态同步进响应式条目（替换数组触发渲染，控制器实例保持原样）。 */
 function syncState(key: number): void {
@@ -48,7 +63,17 @@ function syncState(key: number): void {
   );
 }
 
-/** 选择文件：每个文件建一个控制器并立即开始。 */
+function enqueue(controller: ChunkUploadController) {
+  if (queued.has(controller)) return;
+  queued.add(controller);
+  queue = queue.then(async () => {
+    queued.delete(controller);
+    if (!entries.value.some((entry) => entry.controller === controller)) return;
+    await controller.start();
+  });
+}
+
+/** 选择文件：每个文件一个控制器，同一批次依次处理。 */
 function handleFiles(files: FileList | null): void {
   if (!files || files.length === 0) {
     return;
@@ -59,6 +84,7 @@ function handleFiles(files: FileList | null): void {
       continue;
     }
     const key = (keySeed += 1);
+    const started = generation;
     const controller = new ChunkUploadController(file, {
       uploadChunk: uploadChunkApi,
       status: chunkStatusApi,
@@ -66,17 +92,19 @@ function handleFiles(files: FileList | null): void {
       cancel: cancelChunksApi,
       onState: () => syncState(key),
       onDone: () => {
+        if (started !== generation) return;
         syncState(key);
         ElMessage.success(`「${file.name}」上传成功`);
         emit('uploaded');
       },
       onError: (message) => {
+        if (started !== generation) return;
         syncState(key);
         ElMessage.error(`「${file.name}」上传失败：${message}`);
       },
     });
     entries.value = [...entries.value, { key, controller, state: controller.state }];
-    void controller.start();
+    enqueue(controller);
   }
 }
 
@@ -87,7 +115,7 @@ function togglePause(entry: UploadEntry): void {
     return;
   }
   if (entry.state.phase === 'paused') {
-    void entry.controller.resume();
+    enqueue(entry.controller);
   }
 }
 
@@ -99,13 +127,9 @@ async function cancelOne(entry: UploadEntry): Promise<void> {
 
 /** 关闭对话框：有在途任务先取消，避免关窗后还在传。 */
 async function handleClose(): Promise<void> {
-  const active = entries.value.filter((item) =>
-    ['uploading', 'paused', 'hashing', 'merging'].includes(item.state.phase),
-  );
-  for (const entry of active) {
-    await entry.controller.cancel();
-  }
+  const active = entries.value.filter((item) => ['idle', 'uploading', 'paused', 'hashing'].includes(item.state.phase));
   entries.value = [];
+  await Promise.allSettled(active.map((entry) => entry.controller.cancel()));
 }
 
 /** 相位中文文案。 */
@@ -171,7 +195,7 @@ function phaseText(phase: ChunkUploadState['phase']): string {
               继续
             </el-button>
             <el-button
-              v-if="['uploading', 'paused', 'hashing', 'merging'].includes(entry.state.phase)"
+              v-if="['idle', 'uploading', 'paused', 'hashing'].includes(entry.state.phase)"
               size="small"
               type="danger"
               link

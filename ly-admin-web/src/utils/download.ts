@@ -1,7 +1,8 @@
 /**
  * 浏览器端文件下载工具。
  */
-import { downloadFileApi, downloadFileRangeApi } from '@/api/file';
+import { transferWithRetry } from './fileTransfer';
+import { downloadFileRangeApi } from '@/api/file';
 
 /**
  * 触发浏览器下载一个 Blob。
@@ -27,19 +28,18 @@ export function downloadBlob(blob: Blob, filename: string): void {
 }
 
 /**
- * 分片（Range）下载：探测总大小 → 分段拉取（失败可重试同段）→ Blob 组装落盘。
+ * 分片（Range）下载：首段读取总大小 → 分段拉取（失败可重试同段）→ Blob 组装落盘。
  *
  * 说明：
  * - 服务端下载基于 Express `res.download`（send 库），原生支持 Range，
  *   e2e 已验证 206 + Content-Range（见 files-chunk.e2e-spec.ts）；
  * - 每段失败自动重试同一区间（断点续传语义），重试耗尽才整体报错；
- * - 全程内存中等价于一份文件大小：超 1GB 会有内存压力，此时仍按分段拉取
- *   （承载鉴权是 Bearer 头，浏览器直连/右键另存无法带上），进度条会如实反映；
- * - 服务端不支持 Range 时（200 全量响应）自动退化为整包拉取。
+ * - 已完成的段由浏览器 Blob 保存，拼装文件时仍需考虑大文件的内存上限。
+ * - 服务端不支持 Range 时直接使用返回的 200 全量响应。
  *
  * @param id 文件 id
  * @param filename 落盘文件名
- * @param options.partSize 分段大小（默认 8MB）
+ * @param options.partSize 分段大小（默认 4 MiB）
  * @param options.onProgress 进度回调（已加载字节 / 总字节）
  * @param options.signal 外部中断信号
  */
@@ -52,58 +52,43 @@ export async function downloadFileResumable(
     signal?: AbortSignal;
   } = {},
 ): Promise<void> {
-  const partSize = options.partSize ?? 8 * 1024 * 1024;
-
-  // 探测总大小：只取 1 字节，服务端回 206 + Content-Range: bytes 0-0/<total>
-  const probe = await downloadFileRangeApi(id, 'bytes=0-0');
-  const contentRange = String(probe.headers['content-range'] ?? '');
-  const totalMatched = /bytes \d+-\d+\/(\d+)/.exec(contentRange);
-  if (probe.status !== 206 || !totalMatched) {
-    // 不支持 Range：整包兜底
-    const blob = await downloadFileApi(id);
-    downloadBlob(blob, filename);
-    return;
-  }
-
-  const total = Number(totalMatched[1]);
-  if (!Number.isFinite(total) || total <= 0) {
-    const blob = await downloadFileApi(id);
-    downloadBlob(blob, filename);
-    return;
-  }
-
+  const partSize = options.partSize ?? 4 * 1024 * 1024;
+  if (!Number.isSafeInteger(partSize) || partSize < 1) throw new RangeError('分段大小必须为正整数');
   const parts: Blob[] = [];
   let loaded = 0;
-  for (let start = 0; start < total; start += partSize) {
-    let lastError: unknown;
-    let part: Blob | null = null;
-    // 同段最多重试 2 次（网络中断后从同一区间继续，即「断点续传」）
-    for (let attempt = 0; attempt < 3 && !part; attempt += 1) {
-      try {
-        const end = Math.min(start + partSize, total) - 1;
-        const response = await downloadFileRangeApi(id, `bytes=${start}-${end}`);
-        if (response.status === 206) {
-          part = response.data;
-        } else if (response.status === 200) {
-          // 服务端对该请求降级为全量：后续没有必要再分段
-          downloadBlob(response.data, filename);
-          options.onProgress?.(response.data.size, response.data.size);
-          return;
-        }
-      } catch (error) {
-        lastError = error;
-        if (options.signal?.aborted) {
-          throw error;
-        }
-      }
+  let total: number | undefined;
+  // 首段同时得到总大小。小文件一次请求即完成，避免先下载 1 字节再重复请求整个文件。
+  while (total === undefined || loaded < total) {
+    const end = Math.min(loaded + partSize, total ?? Infinity) - 1;
+    const response = await transferWithRetry(
+      () => downloadFileRangeApi(id, `bytes=${loaded}-${end}`, options.signal),
+      2,
+      options.signal,
+    );
+    options.signal?.throwIfAborted();
+    if (response.status === 200) {
+      downloadBlob(response.data, filename);
+      options.onProgress?.(response.data.size, response.data.size);
+      return;
     }
-    if (!part) {
-      throw lastError instanceof Error ? lastError : new Error('分片下载失败');
+    const range = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(String(response.headers['content-range'] ?? ''));
+    const size = Number(range?.[3]);
+    if (
+      response.status !== 206 ||
+      !range ||
+      !Number.isSafeInteger(size) ||
+      size <= loaded ||
+      (total !== undefined && total !== size) ||
+      Number(range[1]) !== loaded ||
+      Number(range[2]) !== Math.min(end, size - 1) ||
+      response.data.size !== Number(range[2]) - loaded + 1
+    ) {
+      throw new Error('下载分段与请求不一致，请重新下载');
     }
-    parts.push(part);
-    loaded += part.size;
+    total = size;
+    parts.push(response.data);
+    loaded += response.data.size;
     options.onProgress?.(loaded, total);
   }
-
-  downloadBlob(new Blob(parts), filename);
+  downloadBlob(parts.length === 1 ? parts[0] : new Blob(parts), filename);
 }

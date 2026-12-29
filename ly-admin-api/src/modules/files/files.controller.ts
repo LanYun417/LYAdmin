@@ -28,7 +28,7 @@ import { FilesService, type FileItem } from './files.service.js';
 import { ChunkUploadService } from './chunk-upload.service.js';
 import { IdParamDto } from '../../common/dto/id-param.dto.js';
 import { CheckQueryDto, UploadBizDto } from './dto/files.dto.js';
-import { ChunkStatusQueryDto, ChunkUploadDto, MergeChunkDto } from './dto/files.dto.js';
+import { ChunkAckQueryDto, ChunkStatusQueryDto, ChunkUploadDto, MergeChunkDto } from './dto/files.dto.js';
 
 @Controller('files')
 export class FilesController {
@@ -65,21 +65,31 @@ export class FilesController {
   async uploadChunk(
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: ChunkUploadDto,
-  ): Promise<ResponseEnvelope<{ received: number; uploaded: number[] }>> {
-    const result = await this.chunkUploadService.saveChunk(file, {
-      identifier: dto.identifier,
-      chunkIndex: dto.chunkIndex,
-      totalChunks: dto.totalChunks,
-      filename: dto.filename,
-    });
+    @Query() query: ChunkAckQueryDto,
+    @CurrentUser() user: AuthUserContext,
+  ): Promise<ResponseEnvelope<{ received: number; uploaded?: number[] }>> {
+    const result = await this.chunkUploadService.saveChunk(
+      file,
+      {
+        identifier: dto.identifier,
+        chunkIndex: dto.chunkIndex,
+        totalChunks: dto.totalChunks,
+        filename: dto.filename,
+        ackOnly: query.ack === '1',
+      },
+      user.userId,
+    );
     return { __raw: true, data: result, message: '分片已接收' };
   }
 
-  /** 分片状态：已上传的序号列表（断点续传的依据）。 */
+  /** 分片状态：已收序号与单文件大小上限（字节）。 */
   @Get('chunk/status')
   @RequirePermissions('file:upload')
-  async chunkStatus(@Query() dto: ChunkStatusQueryDto): Promise<ResponseEnvelope<{ uploaded: number[] }>> {
-    const result = await this.chunkUploadService.status(dto.identifier);
+  async chunkStatus(
+    @Query() dto: ChunkStatusQueryDto,
+    @CurrentUser() user: AuthUserContext,
+  ): Promise<ResponseEnvelope<{ uploaded: number[]; maxTotalSize: number }>> {
+    const result = await this.chunkUploadService.status(dto.identifier, user.userId);
     return { __raw: true, data: result };
   }
 
@@ -108,8 +118,11 @@ export class FilesController {
   /** 取消上传：清理该标识的全部分片（幂等）。 */
   @Delete('chunk')
   @RequirePermissions('file:upload')
-  async cancelChunks(@Query() dto: ChunkStatusQueryDto): Promise<ResponseEnvelope<null>> {
-    await this.chunkUploadService.cancel(dto.identifier);
+  async cancelChunks(
+    @Query() dto: ChunkStatusQueryDto,
+    @CurrentUser() user: AuthUserContext,
+  ): Promise<ResponseEnvelope<null>> {
+    await this.chunkUploadService.cancel(dto.identifier, user.userId);
     return { __raw: true, data: null, message: '已取消上传' };
   }
 
