@@ -124,42 +124,37 @@ export class MenuService {
       (tenant ? tenant.id + ':' + tenant.epoch + ':' : '') + (isSuperAdmin ? 'super' : [...roleCodes].sort().join(','));
     const hasOverride = effectiveMenus?.hasOverride ?? overrides.length > 0;
     const cacheKey = hasOverride ? `${baseKey}||u${userId}` : baseKey;
-    const cached = this.authCache.getMenuTree(cacheKey);
-    if (cached) {
-      return cached;
-    }
+    return this.authCache.loadMenuTree(cacheKey, async () => {
+      // 计算有效菜单 id 集合：角色菜单并集 ∪ GRANT − REVOKE（超管不限制）
+      let idFilter: { id: { in: bigint[] } } = { id: { in: [] } };
+      if (effectiveMenus) {
+        idFilter = { id: { in: Array.from(effectiveMenus.menuIds, BigInt) } };
+      } else if (!isSuperAdmin) {
+        const roleMenus = await this.prisma.roleMenu.findMany({
+          where: { roleId: { in: roleIds.map((roleId) => BigInt(roleId)) } },
+          select: { menuId: true },
+        });
+        const effective = mergeEffectiveMenuIds(
+          roleMenus.map((row) => Number(row.menuId)),
+          overrides,
+        );
+        idFilter = { id: { in: Array.from(effective).map((menuId) => BigInt(menuId)) } };
+      }
 
-    // 计算有效菜单 id 集合：角色菜单并集 ∪ GRANT − REVOKE（超管不限制）
-    let idFilter: { id: { in: bigint[] } } = { id: { in: [] } };
-    if (effectiveMenus) {
-      idFilter = { id: { in: Array.from(effectiveMenus.menuIds, BigInt) } };
-    } else if (!isSuperAdmin) {
-      const roleMenus = await this.prisma.roleMenu.findMany({
-        where: { roleId: { in: roleIds.map((roleId) => BigInt(roleId)) } },
-        select: { menuId: true },
+      const rows = await this.prisma.menu.findMany({
+        where: {
+          status: Status.ENABLED,
+          menuType: { in: [MenuType.DIRECTORY, MenuType.MENU] },
+          // 超管不加此条件（看全部启用菜单）
+          ...(isSuperAdmin ? {} : tenant ? { OR: [idFilter, { path: { in: ['/profile', '/home'] } }] } : idFilter),
+        },
+        orderBy: [{ sort: 'asc' }, { id: 'asc' }],
       });
-      const effective = mergeEffectiveMenuIds(
-        roleMenus.map((row) => Number(row.menuId)),
-        overrides,
-      );
-      idFilter = { id: { in: Array.from(effective).map((menuId) => BigInt(menuId)) } };
-    }
 
-    const rows = await this.prisma.menu.findMany({
-      where: {
-        status: Status.ENABLED,
-        menuType: { in: [MenuType.DIRECTORY, MenuType.MENU] },
-        // 超管不加此条件（看全部启用菜单）
-        ...(isSuperAdmin ? {} : tenant ? { OR: [idFilter, { path: { in: ['/profile', '/home'] } }] } : idFilter),
-      },
-      orderBy: [{ sort: 'asc' }, { id: 'asc' }],
+      const nodes = rows.map((row) => this.toMenuNode(row));
+      // buildTree 会再按 sort → id 排一次每层子节点
+      return buildTree(nodes);
     });
-
-    const nodes = rows.map((row) => this.toMenuNode(row));
-    // buildTree 会再按 sort → id 排一次每层子节点
-    const tree = buildTree(nodes);
-    this.authCache.setMenuTree(cacheKey, tree);
-    return tree;
   }
 
   /** 列表查询菜单（支持按名称/状态过滤，tree=1 返回树）。 */

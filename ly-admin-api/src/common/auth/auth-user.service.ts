@@ -1,4 +1,4 @@
-import { tenantId, currentTenant, TENANT_ADMIN } from '../tenant/tenant-context.js';
+import { tenantId, currentTenant, tenantKey, TENANT_ADMIN, withinTenant } from '../tenant/tenant-context.js';
 /**
  * 鉴权用户服务：加载用户 + 角色码 + 权限码。
  * 模块职责：为鉴权守卫与 /auth/profile 等接口提供统一的用户上下文查询（带 30s 缓存）。
@@ -6,10 +6,18 @@ import { tenantId, currentTenant, TENANT_ADMIN } from '../tenant/tenant-context.
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthCacheService } from './auth-cache.service.js';
-import { resolveEffectiveMenuIds } from './effective-menu.js';
+import { resolveMenuBatch } from './effective-menu.js';
 import { Status, SUPER_ADMIN_ROLE } from '../config/constants.js';
-import { lookupDeptName } from '../utils/dept-lookup.js';
+import { lookupDeptNames } from '../utils/dept-lookup.js';
 import type { AuthContext } from '../types.js';
+
+interface WaitingUser {
+  id: bigint;
+  resolve: (value: AuthContext | null) => void;
+  reject: (error: unknown) => void;
+}
+
+const MAX_BATCH = 32;
 
 @Injectable()
 export class AuthUserService {
@@ -29,50 +37,56 @@ export class AuthUserService {
     );
   }
 
-  /**
-   * 汇总「有效菜单集合」对应的权限码。
-   *
-   * 有效菜单由 {@link resolveEffectiveMenuIds} 计算：角色菜单并集 ∪ 额外授予 − 额外撤销。
-   * 这里只负责取这些菜单的 permission 字段；不限 menuType（含 F 按钮节点）。
-   */
-  private async collectPermissions(menuIds: Set<number>): Promise<string[]> {
-    if (menuIds.size === 0) {
-      return [];
-    }
-    const menus = await this.prisma.menu.findMany({
-      where: {
-        status: Status.ENABLED,
-        id: { in: Array.from(menuIds).map((menuId) => BigInt(menuId)) },
-      },
-      select: { permission: true },
-    });
-    const permissionSet = new Set<string>();
-    menus.forEach((menu) => {
-      if (menu.permission) {
-        permissionSet.add(menu.permission);
-      }
-    });
-    return Array.from(permissionSet);
+  private reading = 0;
+  private readonly batches = new Map<string, WaitingUser[]>();
+
+  loadAuthUser(userId: number): Promise<AuthContext | null> {
+    return this.cache.loadUser(userId, () => this.schedule(BigInt(userId)));
   }
 
-  /**
-   * 加载用户鉴权上下文（角色码 + 权限码），供鉴权中间件使用。
-   *
-   * 命中进程内缓存时直接返回（TTL 30s，见 AuthCacheService）。
-   * 缓存只存「存在的用户」，不存在时不缓存。
-   *
-   * @returns 上下文；用户不存在时返回 null
-   */
-  async loadAuthUser(userId: number): Promise<AuthContext | null> {
-    const cached = tenantId() ? null : this.cache.get(userId);
-    if (cached) {
-      return cached;
-    }
+  /** 只合并同一企业和策略版本的读取。有查询在执行时给并发账号留 2ms 合批，否则下一轮立即发出。 */
+  private schedule(id: bigint): Promise<AuthContext | null> {
+    const scope = currentTenant();
+    if (!scope) return this.queryUsers([id]).then((rows) => rows.get(id) ?? null);
+    const key = tenantKey('auth');
+    return new Promise((resolve, reject) => {
+      const open = this.batches.get(key);
+      if (open) {
+        open.push({ id, resolve, reject });
+        if (open.length >= MAX_BATCH) this.batches.delete(key);
+        return;
+      }
+      const batch: WaitingUser[] = [{ id, resolve, reject }];
+      this.batches.set(key, batch);
+      const flush = () => {
+        this.reading++;
+        if (this.batches.get(key) === batch) this.batches.delete(key);
+        const ids = [...new Set(batch.map((item) => item.id))];
+        void withinTenant(scope, () => this.queryUsers(ids))
+          .then(
+            (rows) => {
+              for (const user of batch) user.resolve(rows.get(user.id) ?? null);
+            },
+            (error) => {
+              for (const user of batch) user.reject(error);
+            },
+          )
+          .finally(() => {
+            this.reading--;
+          });
+      };
+      if (this.reading) setTimeout(flush, 2);
+      else setImmediate(flush);
+    });
+  }
 
-    // 角色通过 sys_user_role 过滤。与账号并行读取，省去单独加载关联表的往返。
-    const [user, roles] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: BigInt(userId) },
+  private async queryUsers(ids: bigint[]): Promise<Map<bigint, AuthContext>> {
+    const result = new Map<bigint, AuthContext>();
+    const membership = { tenantId: tenantId(), userId: { in: ids } };
+    const single = ids.length === 1;
+    const [users, roles] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { id: { in: ids } },
         select: {
           id: true,
           username: true,
@@ -92,46 +106,82 @@ export class AuthUserService {
         },
       }),
       this.prisma.role.findMany({
-        where: { status: Status.ENABLED, userRoles: { some: { tenantId: tenantId(), userId: BigInt(userId) } } },
-        select: { id: true, roleCode: true },
+        where: { status: Status.ENABLED, userRoles: { some: membership } },
+        select: {
+          id: true,
+          roleCode: true,
+          userRoles: single ? false : { where: membership, select: { userId: true } },
+        },
         orderBy: { id: 'asc' },
       }),
     ]);
-    if (!user) return null;
-    const roleCodes = roles.map((role) => role.roleCode);
-    const roleIds = roles.map((role) => Number(role.id));
-    // 超管直通全部权限；其余按「角色并集 ∪ 用户额外授予 − 用户额外撤销」汇总
-    const isPlatformSuper = !tenantId() && roleCodes.includes(SUPER_ADMIN_ROLE);
-    const [deptName, effective] = await Promise.all([
-      lookupDeptName(this.prisma, user.deptId),
-      isPlatformSuper
-        ? { menuIds: new Set<number>(), hasOverride: false }
-        : resolveEffectiveMenuIds(this.prisma, Number(user.id), roleIds),
+    if (!users.length) return result;
+    const bindings = new Map<bigint, typeof roles>();
+    for (const role of roles) {
+      for (const userId of single ? ids : role.userRoles.map((link) => link.userId)) {
+        const list = bindings.get(userId) ?? [];
+        list.push(role);
+        bindings.set(userId, list);
+      }
+    }
+    const accounts = new Map<bigint, bigint[]>();
+    for (const user of users) {
+      const owned = bindings.get(user.id) ?? [];
+      if (!tenantId() && owned.some((role) => role.roleCode === SUPER_ADMIN_ROLE)) continue;
+      accounts.set(
+        user.id,
+        owned.map((role) => role.id),
+      );
+    }
+    const [deptNames, menus] = await Promise.all([
+      lookupDeptNames(
+        this.prisma,
+        users.map((user) => user.deptId),
+      ),
+      resolveMenuBatch(this.prisma, accounts),
     ]);
-    const permissions = isPlatformSuper ? ['*'] : await this.collectPermissions(effective.menuIds);
-
-    const context: AuthContext = {
-      effectiveMenus: tenantId() ? effective : undefined,
-      userId: Number(user.id),
-      username: user.username,
-      roleCodes,
-      permissions,
-      status: Number(user.status),
-      deptId: Number(user.deptId ?? 0),
-      deptName,
-      mustChangePassword: user.mustChangePassword === 1,
-      passwordChangedAt: user.passwordChangedAt,
-      avatar: user.avatar,
-      nickname: user.nickname,
-      email: user.email,
-      phone: user.phone,
-      gender: user.gender,
-      lastLoginAt: user.lastLoginAt,
-      remark: user.remark,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
-    if (!tenantId()) this.cache.set(userId, context);
-    return context;
+    // SQL 层仍走租户功能过滤。查询合并后的字典只用于查值，不作为任何用户的权限列表。
+    const all = new Set<bigint>();
+    for (const menu of menus.values()) for (const id of menu.menuIds) all.add(BigInt(id));
+    const entries = all.size
+      ? await this.prisma.menu.findMany({
+          where: { status: Status.ENABLED, id: { in: [...all] } },
+          select: { id: true, permission: true },
+        })
+      : [];
+    const codes = new Map(entries.map((menu) => [Number(menu.id), menu.permission]));
+    for (const user of users) {
+      const roleCodes = (bindings.get(user.id) ?? []).map((role) => role.roleCode);
+      const effective = menus.get(user.id);
+      const superAdmin = !tenantId() && roleCodes.includes(SUPER_ADMIN_ROLE);
+      const own = new Set<string>();
+      for (const id of effective?.menuIds ?? []) {
+        const code = codes.get(id);
+        if (code) own.add(code);
+      }
+      const permissions = superAdmin ? ['*'] : [...own];
+      result.set(user.id, {
+        effectiveMenus: tenantId() ? effective : undefined,
+        userId: Number(user.id),
+        username: user.username,
+        roleCodes,
+        permissions,
+        status: Number(user.status),
+        deptId: Number(user.deptId ?? 0),
+        deptName: deptNames.get(String(user.deptId)) ?? null,
+        mustChangePassword: user.mustChangePassword === 1,
+        passwordChangedAt: user.passwordChangedAt,
+        avatar: user.avatar,
+        nickname: user.nickname,
+        email: user.email,
+        phone: user.phone,
+        gender: user.gender,
+        lastLoginAt: user.lastLoginAt,
+        remark: user.remark,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      });
+    }
+    return result;
   }
 }

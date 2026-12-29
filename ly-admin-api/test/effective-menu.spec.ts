@@ -3,6 +3,7 @@ import {
   loadUserMenuOverrides,
   mergeEffectiveMenuIds,
   resolveEffectiveMenuIds,
+  resolveMenuBatch,
 } from '../src/common/auth/effective-menu.js';
 import { UserMenuType } from '../src/common/config/constants.js';
 
@@ -74,5 +75,35 @@ describe('loadUserMenuOverrides', () => {
     const prisma = { userMenu: { findMany: vi.fn().mockResolvedValue([{ menuId: 5n, type: 1 }]) } } as never;
     const rows = await loadUserMenuOverrides(prisma, 1);
     expect(rows).toEqual([{ menuId: 5, type: 1 }]);
+  });
+});
+
+describe('resolveMenuBatch', () => {
+  it('共享角色只查一次，额外授权和撤销仅应用于各自账号', async () => {
+    const roleMenus = vi.fn().mockResolvedValue([
+      { roleId: 3n, menuId: 4n },
+      { roleId: 3n, menuId: 5n },
+      { roleId: 8n, menuId: 7n },
+    ]);
+    const overrides = vi.fn().mockResolvedValue([
+      { userId: 1n, menuId: 4n, type: UserMenuType.REVOKE },
+      { userId: 1n, menuId: 6n, type: UserMenuType.GRANT },
+      { userId: 9n, menuId: 10n, type: UserMenuType.GRANT },
+    ]);
+    const prisma = { roleMenu: { findMany: roleMenus }, userMenu: { findMany: overrides } } as never;
+    const result = await resolveMenuBatch(
+      prisma,
+      new Map([
+        [1n, [3n]],
+        [2n, [3n, 8n]],
+        [9n, []],
+      ]),
+    );
+    expect(result.get(1n)).toEqual({ menuIds: new Set([5, 6]), hasOverride: true });
+    expect(result.get(2n)).toEqual({ menuIds: new Set([4, 5, 7]), hasOverride: false });
+    expect(result.get(9n)).toEqual({ menuIds: new Set([10]), hasOverride: true });
+    expect(roleMenus).toHaveBeenCalledTimes(1);
+    expect(roleMenus.mock.calls[0][0].where.roleId.in).toEqual([3n, 8n]);
+    expect(overrides).toHaveBeenCalledTimes(1);
   });
 });

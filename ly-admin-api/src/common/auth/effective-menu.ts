@@ -75,3 +75,50 @@ export async function resolveEffectiveMenuIds(
     hasOverride: overrides.length > 0,
   };
 }
+
+/** 同一企业的一批账号共享两次查询。授权 / 撤销始终按 userId 区分，角色菜单也只取该用户的角色。 */
+export async function resolveMenuBatch(
+  prisma: PrismaService,
+  accounts: Map<bigint, bigint[]>,
+): Promise<Map<bigint, EffectiveMenus>> {
+  const result = new Map<bigint, EffectiveMenus>();
+  if (!accounts.size) return result;
+  if (accounts.size === 1) {
+    const [userId, roleIds] = accounts.entries().next().value!;
+    result.set(userId, await resolveEffectiveMenuIds(prisma, Number(userId), roleIds.map(Number)));
+    return result;
+  }
+  const roleIds = [...new Set([...accounts.values()].flat())];
+  const [overrides, links] = await Promise.all([
+    prisma.userMenu.findMany({
+      where: { userId: { in: [...accounts.keys()] } },
+      select: { userId: true, menuId: true, type: true },
+    }),
+    roleIds.length
+      ? prisma.roleMenu.findMany({ where: { roleId: { in: roleIds } }, select: { roleId: true, menuId: true } })
+      : [],
+  ]);
+  const byRole = new Map<bigint, number[]>();
+  for (const link of links) {
+    const list = byRole.get(link.roleId) ?? [];
+    list.push(Number(link.menuId));
+    byRole.set(link.roleId, list);
+  }
+  const byUser = new Map<bigint, MenuOverride[]>();
+  for (const entry of overrides) {
+    const list = byUser.get(entry.userId) ?? [];
+    list.push({ menuId: Number(entry.menuId), type: Number(entry.type) });
+    byUser.set(entry.userId, list);
+  }
+  for (const [userId, roles] of accounts) {
+    const extra = byUser.get(userId) ?? [];
+    result.set(userId, {
+      menuIds: mergeEffectiveMenuIds(
+        roles.flatMap((id) => byRole.get(id) ?? []),
+        extra,
+      ),
+      hasOverride: extra.length > 0,
+    });
+  }
+  return result;
+}

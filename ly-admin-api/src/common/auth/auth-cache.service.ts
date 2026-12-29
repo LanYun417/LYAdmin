@@ -15,6 +15,7 @@
  * - menu.service：createMenu / updateMenu / deleteMenu → `invalidate()`（全清）
  * - dept/dict/config：不参与鉴权码与菜单树，不调用（数据权限的部门缓存单独失效，见 DataScopeService）
  */
+import { currentTenant, tenantKey } from '../tenant/tenant-context.js';
 import { Injectable } from '@nestjs/common';
 import type { AuthContext, MenuNode } from '../types.js';
 
@@ -43,15 +44,50 @@ const MAX_MENU_ENTRIES = 100;
 export class AuthCacheService {
   private readonly store = new Map<number, CacheEntry>();
   private readonly menuStore = new Map<string, MenuCacheEntry>();
-  private readCount = 0;
+  private readonly pendingUsers = new Map<string, Promise<AuthContext | null>>();
+  private readonly pendingMenus = new Map<string, Promise<MenuNode[]>>();
+
+  /** 只合并正在执行的查询。失效后的旧响应不得写回，也不能清除替代它的请求。 */
+  private share<T>(
+    pending: Map<string, Promise<T>>,
+    key: string,
+    load: () => Promise<T>,
+    save: (value: T) => void,
+  ): Promise<T> {
+    const running = pending.get(key);
+    if (running) return running;
+    if (pending.size >= MAX_ENTRIES) return load();
+    const task = Promise.resolve()
+      .then(load)
+      .then((value) => {
+        if (pending.get(key) === task) save(value);
+        return value;
+      })
+      .finally(() => {
+        if (pending.get(key) === task) pending.delete(key);
+      });
+    pending.set(key, task);
+    return task;
+  }
+
+  /** 每次企业请求仍单独校验企业状态、版本、会话与令牌。企业用户上下文不跨批次缓存。 */
+  loadUser(userId: number, load: () => Promise<AuthContext | null>): Promise<AuthContext | null> {
+    const platform = !currentTenant();
+    const hit = platform ? this.get(userId) : null;
+    if (hit) return Promise.resolve(hit);
+    return this.share(this.pendingUsers, tenantKey('||u' + userId), load, (context) => {
+      if (platform && context) this.set(userId, context);
+    });
+  }
+
+  loadMenuTree(key: string, load: () => Promise<MenuNode[]>): Promise<MenuNode[]> {
+    const hit = this.getMenuTree(key);
+    if (hit) return Promise.resolve(hit);
+    return this.share(this.pendingMenus, key, load, (tree) => this.setMenuTree(key, tree));
+  }
 
   /** 读取缓存（命中且未过期时返回）。 */
   get(userId: number): AuthContext | null {
-    this.readCount += 1;
-    // 每 500 次读做一次惰性清理
-    if (this.readCount % 500 === 0 && this.store.size > MAX_ENTRIES) {
-      this.evictExpired();
-    }
     const entry = this.store.get(userId);
     if (!entry) {
       return null;
@@ -65,13 +101,9 @@ export class AuthCacheService {
 
   /** 写入缓存。 */
   set(userId: number, context: AuthContext): void {
-    if (this.store.size >= MAX_ENTRIES) {
-      this.evictExpired();
-      // 仍超限则强制清空（宁可短暂多查库，也不无限增长）
-      if (this.store.size >= MAX_ENTRIES) {
-        this.store.clear();
-      }
-    }
+    // 达到上限只替换一项，避免整批失效使后续请求同时回源。
+    this.store.delete(userId);
+    if (this.store.size >= MAX_ENTRIES) this.store.delete(this.store.keys().next().value!);
     this.store.set(userId, { context, expiresAt: Date.now() + TTL_MS });
   }
 
@@ -93,17 +125,8 @@ export class AuthCacheService {
 
   /** 写入菜单树缓存。 */
   setMenuTree(key: string, tree: MenuNode[]): void {
-    if (this.menuStore.size >= MAX_MENU_ENTRIES) {
-      const now = Date.now();
-      this.menuStore.forEach((entry, entryKey) => {
-        if (entry.expiresAt < now) {
-          this.menuStore.delete(entryKey);
-        }
-      });
-      if (this.menuStore.size >= MAX_MENU_ENTRIES) {
-        this.menuStore.clear();
-      }
-    }
+    this.menuStore.delete(key);
+    if (this.menuStore.size >= MAX_MENU_ENTRIES) this.menuStore.delete(this.menuStore.keys().next().value!);
     this.menuStore.set(key, { tree, expiresAt: Date.now() + TTL_MS });
   }
 
@@ -113,6 +136,8 @@ export class AuthCacheService {
    */
   invalidate(userId?: number): void {
     if (userId === undefined) {
+      this.pendingUsers.clear();
+      this.pendingMenus.clear();
       this.store.clear();
       this.menuStore.clear();
       return;
@@ -121,20 +146,8 @@ export class AuthCacheService {
     // 菜单树缓存里带用户维度的条目（键后缀 `||u<id>`）也要清：用户的额外权限覆盖变更后，
     // 侧边栏最多会晚 30s 才更新（键规则见 MenuService.getMenusForUser）。
     const suffix = `||u${userId}`;
-    this.menuStore.forEach((_entry, key) => {
-      if (key.endsWith(suffix)) {
-        this.menuStore.delete(key);
-      }
-    });
-  }
-
-  /** 清理所有已过期条目。 */
-  private evictExpired(): void {
-    const now = Date.now();
-    this.store.forEach((entry, key) => {
-      if (entry.expiresAt < now) {
-        this.store.delete(key);
-      }
-    });
+    for (const entries of [this.pendingUsers, this.pendingMenus, this.menuStore]) {
+      for (const key of entries.keys()) if (key.endsWith(suffix)) entries.delete(key);
+    }
   }
 }

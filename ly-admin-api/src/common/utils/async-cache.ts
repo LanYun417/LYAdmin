@@ -21,12 +21,18 @@ export class AsyncCache<T> {
       if (!first.done) this.entries.delete(first.value);
     }
     const result = Promise.resolve().then(load);
-    const entry = { result, expiresAt: Date.now() + this.ttlMs };
+    // 慢查询即使超过 TTL 仍只有一份在执行，结果可用后才开始计时。
+    const entry = { result, expiresAt: Infinity };
     this.entries.set(key, entry);
     // 失效后旧查询可能才结束，不能覆盖或移除替代它的新查询。
-    void result.catch(() => {
-      if (this.entries.get(key) === entry) this.entries.delete(key);
-    });
+    void result.then(
+      () => {
+        entry.expiresAt = Date.now() + this.ttlMs;
+      },
+      () => {
+        if (this.entries.get(key) === entry) this.entries.delete(key);
+      },
+    );
     return result;
   }
 

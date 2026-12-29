@@ -6,6 +6,7 @@ import { tenantId, withinTenant } from '../src/common/tenant/tenant-context.js';
 import { forEachWorkspace } from '../src/common/tenant/tenant-directory.service.js';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service.js';
 import { LogsService } from '../src/modules/logs/logs.service.js';
+import type { AuthContext } from '../src/common/types.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 
 const scope = (id: bigint, epoch = '1.1') => ({ id, code: String(id), name: String(id), epoch, features: ['logs'] });
@@ -37,6 +38,58 @@ describe('聚合查询缓存', () => {
     expect(await cache.get('b', async () => 3)).toBe(3);
     await cache.get('c', async () => 4);
     expect(await cache.get('a', async () => 5)).toBe(5);
+  });
+
+  it('查询耗时超过 TTL 也不重复发起，完成后再过期', async () => {
+    vi.useFakeTimers();
+    const cache = new AsyncCache<number>(100, 2);
+    const pending = cache.get('a', async () => 1);
+    vi.advanceTimersByTime(200);
+    expect(cache.get('a', async () => 2)).toBe(pending);
+    await pending;
+    expect(cache.get('a', async () => 2)).toBe(pending);
+    vi.advanceTimersByTime(101);
+    expect(await cache.get('a', async () => 3)).toBe(3);
+  });
+
+  it('同企业同版本只合并同时到达的鉴权读取，完成即释放', async () => {
+    const auth = new AuthCacheService();
+    const load = vi.fn(async () => ({ userId: 1, username: String(tenantId()) }) as AuthContext);
+    const read = (id: bigint, epoch = '1.1') => withinTenant(scope(id, epoch), () => auth.loadUser(1, load));
+    const values = await Promise.all([read(1n), read(1n), read(2n), read(1n, '1.2')]);
+    expect(values.map((v) => v?.username)).toEqual(['1', '1', '2', '1']);
+    expect(load).toHaveBeenCalledTimes(3);
+    await read(1n);
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  it('并发变更权限不允许旧缓存重新生效，查询失败可重试', async () => {
+    const auth = new AuthCacheService();
+    let finish!: (v: AuthContext) => void;
+    const pending = auth.loadUser(
+      1,
+      () =>
+        new Promise<AuthContext>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await Promise.resolve();
+    auth.invalidate(1);
+    const fresh = { userId: 1, username: 'new' } as AuthContext;
+    await auth.loadUser(1, async () => fresh);
+    finish({ userId: 1, username: 'old' } as AuthContext);
+    await pending;
+    expect(auth.get(1)).toBe(fresh);
+    const oldMenu = auth.loadMenuTree('staff||u1', async () => []);
+    auth.invalidate(1);
+    await oldMenu;
+    expect(auth.getMenuTree('staff||u1')).toBeNull();
+    await expect(
+      auth.loadUser(2, async () => {
+        throw Error('unavailable');
+      }),
+    ).rejects.toThrow('unavailable');
+    expect(await auth.loadUser(2, async () => null)).toBeNull();
   });
 
   it('首页登录趋势和活跃趋势共用一次 SQL，按天数、企业、配置版本和日期隔离', async () => {
