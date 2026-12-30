@@ -617,7 +617,8 @@ pnpm run backup:db -- --list      # 查看已有备份
    ```
 
 5. **PR**：说明背景与改动点，关联相关 Issue，并确保上述检查通过。
-6. **推送**：本仓库是**双远端**（`origin` = Gitee，主远端；`github` = GitHub 镜像），
+6. **推送**：本仓库是**双远端**（`origin` = Gitee，主远端 `https://gitee.com/lanyun417/ly-admin.git`；
+   `github` = GitHub 镜像 `https://github.com/LanYun417/LanYun-Admin.git`），
    用 `git pushall` 一次推两边；fetch / pull 只走 `origin`。细节见
    [Git 提交规范/02-分支与发布](./knowledge/Git提交规范/02-分支与发布.md)。
 

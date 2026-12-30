@@ -616,7 +616,7 @@ Issues and Pull Requests are welcome.
    ```
 
 5. **PR**: explain the background and changes, link related issues, and ensure all checks above pass.
-6. **Push**: this repository has **two remotes** (`origin` = Gitee, primary; `github` = GitHub mirror). Use `git pushall` to push both at once; fetch / pull only from `origin`. See [Git conventions / 02 Branching & release (Chinese)](./knowledge/Git提交规范/02-分支与发布.md).
+6. **Push**: this repository has **two remotes** (`origin` = Gitee, primary: `https://gitee.com/lanyun417/ly-admin.git`; `github` = GitHub mirror: `https://github.com/LanYun417/LanYun-Admin.git`). Use `git pushall` to push both at once; fetch / pull only from `origin`. See [Git conventions / 02 Branching & release (Chinese)](./knowledge/Git提交规范/02-分支与发布.md).
 
 > New backend modules should follow NestJS layering (module → controller → service → dto) with all data access via `PrismaService`.
 > For schema changes, edit the domain file under `prisma/schema/` (see "File layout" in `base.prisma`), apply migrations with `pnpm run migrate:deploy` (use `pnpm run migrate:dev` to generate and commit migration SQL for new features), then run `pnpm run prisma:comments` to sync `///` comments into database COMMENTs.
