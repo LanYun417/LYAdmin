@@ -4,6 +4,10 @@
 
 <p align="center"><em>开箱即用的通用后台管理基座</em></p>
 
+<p align="center">
+  <strong>简体中文</strong> | <a href="./README.en.md">English</a>
+</p>
+
 > 一套开箱即用的通用后台管理基座：JWT 双 Token 鉴权、RBAC + 数据权限、可选多租户与管理员二次验证、系统管理（用户 / 角色 / 菜单 / 部门 / 字典 / 参数）、三类日志、文件管理、通知中心、在线用户与系统监控（CPU / 内存 / 磁盘 / 网络吞吐）、SSE 实时推送（通知 / 监控 / 在线会话）、代码生成器、ECharts 仪表盘与中英双语。前后端 TypeScript 全覆盖，遵循严格分层与统一工程规范。
 
 <p align="center">
